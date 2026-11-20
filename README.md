@@ -63,11 +63,6 @@ share links), and static checks on the web client (every id the script uses exis
 
 | Plan item | Status |
 |---|---|
-| A real language model behind `ModelClient` | Not wired. The rule planner runs instead, and the interface plus tests for model behaviour (outage fallback, invented numbers, held writes) are in place. |
-| PostgreSQL | The event log file is the store for now; the projection code is the seam for a database. |
-| Live api2 sync | The parser and an idempotent `mirror()` exist; nothing calls api2 yet. |
-| Server-Sent Events | The agent answers in one JSON reply; the pen animates it on the client. |
-| PNG share cards, PDF report, ink replay video | Cards are SVG today. |
 | Text decision model (Gemini Decision 1, GLM, Laya) | Not wired; needs the evaluation gate in the plan first. |
 
 ## Deploy
