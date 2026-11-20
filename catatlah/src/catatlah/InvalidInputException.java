@@ -1,0 +1,11 @@
+package catatlah;
+
+/** Thrown when the user types something the program cannot accept. The message is shown as-is. */
+public class InvalidInputException extends Exception {
+
+    private static final long serialVersionUID = 1L;
+
+    public InvalidInputException(String message) {
+        super(message);
+    }
+}

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CATATLAH · My Ledger</title>
+  <meta name="description" content="My Ledger 2.0: the book that writes itself, checks every purchase and asks before it changes anything.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap">
+  <link rel="stylesheet" href="css/book.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="desk" class="desk">
+
+    <!-- Cover -->
+    <section id="cover" class="cover" aria-label="Book cover">
+      <div class="leather">
+        <div class="foil-border"></div>
+        <p class="emblem" aria-hidden="true">✒</p>
+        <h1 class="cover-title">CATATLAH</h1>
+        <p class="cover-sub">My Ledger · Volume II</p>
+        <button id="open-book" class="foil-button" type="button">Open the book</button>
+        <p class="cover-note">The companion writes. The numbers decide. You approve what matters.</p>
+      </div>
+    </section>
+
+    <!-- Book -->
+    <section id="book" class="book hidden" aria-label="Ledger book">
+      <header class="page-head">
+        <div>
+          <p class="page-kicker" id="page-kicker">Today</p>
+          <h2 class="page-title" id="page-title">Your day at a glance</h2>
+        </div>
+        <span class="usage-pill" id="usage-pill" title="AI allowance today">AI …</span>
+      </header>
+
+      <div class="page" id="page">
+
+        <!-- Today -->
+        <article class="view" id="view-today" data-title="Your day at a glance" data-kicker="Today">
+          <div class="stat-row">
+            <div class="stat"><p class="stat-label">Safe to spend today</p><p class="stat-value" id="t-safe">—</p></div>
+            <div class="stat"><p class="stat-label">Spent today</p><p class="stat-value" id="t-today">—</p></div>
+            <div class="stat"><p class="stat-label">This month</p><p class="stat-value" id="t-month">—</p></div>
+          </div>
+          <div class="sticky" id="t-note-box"><p class="hand" id="t-note"></p></div>
+          <div class="row-between"><h3 class="section">Next instalment</h3></div>
+          <p class="muted" id="t-next">None due.</p>
+          <div class="row-between"><h3 class="section">Latest entries</h3></div>
+          <ul class="ruled" id="t-recent"></ul>
+          <div class="empty hidden" id="t-empty">
+            <p class="hand">Your first page is empty.</p>
+            <button class="ghost-button" id="seed" type="button">Fill with sample entries</button>
+          </div>
+        </article>
+
+        <!-- Ledger -->
+        <article class="view hidden" id="view-ledger" data-title="Every entry, written down" data-kicker="Ledger">
+          <label class="field">
+            <span class="field-label">Search</span>
+            <input id="l-search" type="search" placeholder="coffee, grab, shopee…" autocomplete="off">
+          </label>
+          <ul class="ruled" id="l-list"></ul>
+          <p class="muted hidden" id="l-empty">No entries match.</p>
+        </article>
+
+        <!-- Capture -->
+        <article class="view hidden" id="view-capture" data-title="Say what you spent" data-kicker="Capture">
+          <form id="c-form" class="capture" autocomplete="off">
+            <label class="field">
+              <span class="field-label">One sentence</span>
+              <input id="c-text" type="text" placeholder="lunch RM18 chicken rice" required maxlength="200">
+            </label>
+            <button class="foil-button" type="submit">Write a draft</button>
+          </form>
+          <div class="chips" id="c-chips">
+            <button type="button" class="chip" data-fill="nasi lemak RM8.50">nasi lemak RM8.50</button>
+            <button type="button" class="chip" data-fill="grab 12 to campus">grab 12 to campus</button>
+            <button type="button" class="chip" data-fill="allowance 800 income">allowance 800 income</button>
+          </div>
+          <div id="c-result"></div>
+          <details class="fold">
+            <summary>Scan a receipt (paste the recognised text)</summary>
+            <textarea id="r-text" rows="7" placeholder="KEDAI MAKAN ALI&#10;12/11/2026&#10;Nasi Ayam 9.50&#10;Teh Ais 2.50&#10;TOTAL 12.00"></textarea>
+            <button class="ghost-button" id="r-parse" type="button">Read the receipt</button>
+            <div id="r-result"></div>
+          </details>
+        </article>
+
+        <!-- Companion -->
+        <article class="view hidden" id="view-companion" data-title="Ask, and watch it written" data-kicker="Companion">
+          <div class="chat" id="chat" aria-live="polite"></div>
+          <form id="chat-form" class="chat-form" autocomplete="off">
+            <input id="chat-input" type="text" placeholder="can I buy shoes RM150?" maxlength="600" required>
+            <button class="foil-button small" type="submit" aria-label="Send">Send</button>
+          </form>
+          <div class="chips">
+            <button type="button" class="chip" data-say="can I buy wireless earbuds RM200">Can I afford?</button>
+            <button type="button" class="chip" data-say="how much did I spend on food">Food spending</button>
+            <button type="button" class="chip" data-say="summary this month">This month</button>
+            <button type="button" class="chip" data-say="undo">Undo</button>
+          </div>
+        </article>
+
+        <!-- Insights -->
+        <article class="view hidden" id="view-insights" data-title="Check before you commit" data-kicker="Insights">
+          <nav class="tabs" aria-label="Insights">
+            <button type="button" class="tab active" data-sub="buy">Before You Buy</button>
+            <button type="button" class="tab" data-sub="split">Split</button>
+            <button type="button" class="tab" data-sub="owed">Owed</button>
+            <button type="button" class="tab" data-sub="ink">First Ink</button>
+            <button type="button" class="tab" data-sub="wrap">Wrap</button>
+          </nav>
+
+          <section class="sub" id="sub-buy">
+            <form id="b-form" class="grid2" autocomplete="off">
+              <label class="field"><span class="field-label">Item</span><input id="b-item" type="text" placeholder="Running shoes" maxlength="80"></label>
+              <label class="field"><span class="field-label">Price (RM)</span><input id="b-amount" type="text" inputmode="decimal" placeholder="150" required></label>
+              <button class="foil-button" type="submit">Check it</button>
+            </form>
+            <div id="b-result"></div>
+            <details class="fold">
+              <summary>Your numbers (used for every check)</summary>
+              <form id="p-form" class="grid2" autocomplete="off">
+                <label class="field"><span class="field-label">Cash on hand (RM)</span><input id="p-cash" type="text" inputmode="decimal"></label>
+                <label class="field"><span class="field-label">Payday (day of month)</span><input id="p-payday" type="number" min="1" max="31"></label>
+                <label class="field"><span class="field-label">Goal</span><input id="p-goal" type="text" maxlength="60"></label>
+                <label class="field"><span class="field-label">Goal target (RM)</span><input id="p-target" type="text" inputmode="decimal"></label>
+                <label class="field"><span class="field-label">Saved so far (RM)</span><input id="p-saved" type="text" inputmode="decimal"></label>
+                <label class="field"><span class="field-label">Goal deadline</span><input id="p-deadline" type="date"></label>
+                <button class="ghost-button" type="submit">Save my numbers</button>
+              </form>
+            </details>
+          </section>
+
+          <section class="sub hidden" id="sub-split">
+            <form id="s-form" class="grid2" autocomplete="off">
+              <label class="field"><span class="field-label">Total (RM)</span><input id="s-total" type="text" inputmode="decimal" placeholder="100.00" required></label>
+              <label class="field"><span class="field-label">Paid by</span><input id="s-payer" type="text" placeholder="Me" required maxlength="40"></label>
+              <label class="field wide"><span class="field-label">People (comma separated, include the payer)</span><input id="s-people" type="text" placeholder="Me, Aisyah, Wei Jie" required></label>
+              <button class="foil-button" type="submit">Split equally</button>
+            </form>
+            <div id="s-result"></div>
+          </section>
+
+          <section class="sub hidden" id="sub-owed">
+            <form id="o-form" class="grid2" autocomplete="off">
+              <label class="field"><span class="field-label">Who owes you</span><input id="o-debtor" type="text" required maxlength="40"></label>
+              <label class="field"><span class="field-label">Amount (RM)</span><input id="o-amount" type="text" inputmode="decimal" required></label>
+              <label class="field"><span class="field-label">For</span><input id="o-item" type="text" maxlength="80"></label>
+              <label class="field"><span class="field-label">Due</span><input id="o-due" type="date"></label>
+              <button class="ghost-button" type="submit">Add to Owed</button>
+            </form>
+            <ul class="ruled" id="o-list"></ul>
+          </section>
+
+          <section class="sub hidden" id="sub-ink">
+            <ol class="steps" id="i-steps"></ol>
+            <p class="hand" id="i-message"></p>
+            <p class="muted small">Education only. CATATLAH does not recommend products. Check current terms on myASNB before you decide.</p>
+            <a class="ghost-button hidden" id="i-link" href="https://www.myasnb.com.my" target="_blank" rel="noopener noreferrer">Open myASNB</a>
+          </section>
+
+          <section class="sub hidden" id="sub-wrap">
+            <label class="toggle"><input type="checkbox" id="w-amounts"> Show exact amounts on this card</label>
+            <div class="wrap-preview"><img id="w-img" alt="Your weekly Spend Wrap card" src=""></div>
+            <button class="foil-button" id="w-share" type="button">Create a share link</button>
+            <p class="muted small" id="w-link"></p>
+          </section>
+        </article>
+      </div>
+
+      <!-- Ribbon bookmarks -->
+      <nav class="ribbons" aria-label="Chapters">
+        <button type="button" class="ribbon active" data-view="today"><span aria-hidden="true">☀</span>Today</button>
+        <button type="button" class="ribbon" data-view="ledger"><span aria-hidden="true">≡</span>Ledger</button>
+        <button type="button" class="pen-button" data-view="capture" aria-label="Capture"><span aria-hidden="true">✒</span></button>
+        <button type="button" class="ribbon" data-view="companion"><span aria-hidden="true">❦</span>Companion</button>
+        <button type="button" class="ribbon" data-view="insights"><span aria-hidden="true">◈</span>Insights</button>
+      </nav>
+    </section>
+
+    <div class="toast hidden" id="toast" role="status"></div>
+  </main>
+</body>
+</html>

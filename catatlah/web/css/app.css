@@ -1,0 +1,135 @@
+/* Additions to book.css for the CATATLAH web book. */
+
+.leather { aspect-ratio: auto; min-height: 560px; padding: 36px 28px; }
+.cover-sub { margin-bottom: 18px; }
+
+/* ---------- auth on the cover ---------- */
+.auth { width: 100%; max-width: 320px; text-align: left; }
+.auth-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+.auth-tab {
+  flex: 1; border: 1px solid rgba(220,168,66,.45); background: transparent; color: #E6CFA6;
+  border-radius: 999px; padding: 8px 10px; cursor: pointer; min-height: 40px;
+}
+.auth-tab.active { background: rgba(220,168,66,.2); color: #FAD984; font-weight: 700; }
+.auth-form .field-label { color: #D9C3A0; }
+.auth-form input { background: rgba(255,250,240,.94); color: var(--ink); }
+.auth-form .foil-button { width: 100%; margin-top: 8px; }
+.auth-note { color: #E6CFA6; font-size: 14px; margin: 0 0 6px; }
+.auth-error { color: #FFB4A8; min-height: 1.5em; font-size: 14px; margin: 8px 0 0; }
+
+/* ---------- head and navigation ---------- */
+.head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.nav { padding: 0 22px 8px; border-bottom: 1px solid var(--rule); }
+.nav .tab { display: inline-flex; align-items: center; gap: 6px; }
+.inline-link { border: 0; background: none; padding: 0; color: var(--berry); text-decoration: underline; cursor: pointer; font: inherit; }
+.tip { background: rgba(255,255,255,.65); border: 1px dashed var(--gold); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.facts p { margin: 2px 0 8px; }
+
+/* ---------- forms ---------- */
+select {
+  width: 100%; border: 1px solid var(--rule); border-radius: 10px; background: rgba(255,255,255,.85);
+  padding: 11px 12px; min-height: 44px; font: inherit; color: inherit;
+}
+.filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 10px; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.ghost-button.small { padding: 6px 12px; min-height: 36px; font-size: 13px; }
+.danger { color: var(--berry); }
+
+/* ---------- lists ---------- */
+.ruled li .row-actions { grid-column: 1 / -1; display: flex; gap: 14px; justify-content: flex-end; }
+.ruled .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--rule); color: var(--ink-2); }
+.tag.CHASE_NOW, .tag.late { color: var(--berry); border-color: rgba(163,59,56,.4); }
+.tag.CHASE_SOON { color: var(--gold); border-color: rgba(181,138,74,.5); }
+.tag.WRITE_OFF_REVIEW { color: #fff; background: var(--berry); }
+.tag.PAID, .tag.paid { color: var(--sage); border-color: rgba(59,122,87,.4); }
+.log li { grid-template-columns: 1fr; font-size: 13px; }
+
+.bars { list-style: none; padding: 0; margin: 4px 0 8px; }
+.bars li { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.bars .bar { height: 10px; border-radius: 6px; background: var(--rule); overflow: hidden; }
+.bars .bar i { display: block; height: 100%; background: var(--gold); border-radius: 6px; transform-origin: left; animation: grow .7s var(--settle); }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- report paper ---------- */
+.paper {
+  font-family: var(--mono); font-size: 12px; line-height: 1.45; white-space: pre; overflow-x: auto;
+  background: #FFFDF8; border: 1px solid var(--rule); border-radius: 10px; padding: 12px; margin: 10px 0;
+}
+.saved-to { font-size: 12px; color: var(--ink-2); }
+
+/* ---------- tables ---------- */
+.table-wrap { overflow-x: auto; margin: 8px 0; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; background: rgba(255,255,255,.55); border-radius: 10px; }
+.table th, .table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.table th { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.table select { min-height: 34px; padding: 4px 8px; width: auto; }
+
+/* ---------- companion ---------- */
+.bubble .note { display: block; font-size: 12px; color: var(--ink-2); margin-top: 6px; font-style: italic; }
+.proposal { border-left: 3px solid var(--gold); }
+.verdict-words { margin: 10px 0 0; font-size: 17px; }
+.reasons { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+.copy-text { background: #FFFDF8; border: 1px dashed var(--rule); border-radius: 10px; padding: 12px; margin: 8px 0; font-size: 16px; }
+
+@media (max-width: 460px) {
+  .filters { grid-template-columns: 1fr 1fr; }
+  .filters .wide { grid-column: 1 / -1; }
+  .bars li { grid-template-columns: 84px 1fr auto; }
+  .leather { padding: 30px 20px; }
+}
+
+/* ---------- Google Material icons (inline SVG from js/icons.js) ---------- */
+.mi { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; vertical-align: -0.2em; }
+button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-title .mi, .usage-pill .mi,
+.muted .mi, .toggle .mi, .who .mi, h4 .mi, .saved-to .mi, .cover-note .mi { margin-right: 6px; }
+.foil-button, .ghost-button, .auth-tab, .inline-link { display: inline-flex; align-items: center; justify-content: center; gap: 0; }
+.page-title { display: flex; align-items: center; }
+.page-title .mi { width: .95em; height: .95em; color: var(--gold); }
+.section .mi, .stat-label .mi, .field-label .mi { color: var(--gold); }
+.who .mi { width: 1em; height: 1em; }
+.verdict .mi { width: 1.3em; height: 1.3em; color: var(--ink-2); }
+
+/* an input with a leading icon instead of a text label */
+.icon-field { position: relative; display: block; margin: 0 0 12px; }
+.icon-field > .mi { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gold); pointer-events: none; margin: 0; }
+.icon-field input, .icon-field select {
+  width: 100%; border: 1px solid var(--rule); border-radius: 10px; background: rgba(255,255,255,.85);
+  padding: 11px 12px 11px 40px; min-height: 44px; font: inherit; color: inherit;
+}
+.icon-field .field-label { display: none; }
+.auth-form .icon-field input { background: rgba(255,250,240,.94); color: var(--ink); }
+.auth-form .icon-field > .mi { color: #8A6A3A; }
+
+/* round buttons that are only an icon (label in aria-label / title) */
+.icon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; min-height: 38px;
+  border: 1px solid var(--rule); border-radius: 999px; background: rgba(255,255,255,.7); color: var(--ink-2); cursor: pointer; padding: 0;
+}
+.icon-button .mi { margin: 0; width: 20px; height: 20px; }
+.icon-button:hover { color: var(--berry); border-color: var(--gold); }
+.icon-button:disabled { opacity: .35; cursor: default; }
+.icon-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.icon-only .mi { margin: 0; }
+.ruled li .row-actions { gap: 8px; }
+.head-right { flex-direction: row; align-items: center; gap: 8px; }
+.usage-pill { display: inline-flex; align-items: center; }
+.cover-note { display: inline-flex; align-items: center; justify-content: center; }
+.filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.filters .wide { grid-column: 1 / -1; }
+
+/* phones: icon-only chapter tabs (the word stays in the DOM for screen readers) */
+@media (max-width: 560px) {
+  .nav { display: flex; justify-content: space-between; gap: 4px; overflow-x: visible; }
+  .nav .tab { font-size: 0; gap: 0; padding: 8px; min-width: 40px; justify-content: center; }
+  .nav .tab .mi { width: 22px; height: 22px; margin: 0; }
+}
+
+/* one-tap test account on the cover */
+.demo-button {
+  width: 100%; margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  border: 1px dashed rgba(220,168,66,.6); background: rgba(220,168,66,.08); color: #FAD984;
+  border-radius: 999px; padding: 8px 12px; min-height: 40px; cursor: pointer; font-size: 14px;
+}
+.demo-button .mi { margin-right: 6px; }
+.demo-button:hover { background: rgba(220,168,66,.18); }
+.demo-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }

@@ -1,0 +1,11 @@
+# Your keys and settings: never commit
+.env
+config.txt
+# Your data (users, entries, logs, reports)
+data/
+out/
+*.tmp
+
+# Local JDK used by build.sh (about 200 MB, not part of the project)
+.jdk/
+.DS_Store

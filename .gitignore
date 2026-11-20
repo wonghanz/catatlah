@@ -1,0 +1,24 @@
+# Build output and classes
+out/
+**/out/
+*.class
+
+# User data and logs
+data/
+**/data/
+*.log
+*.tmp
+
+# Secrets and environment configs
+.env
+*.env
+config.txt
+**/config.txt
+
+# Local JDK
+.jdk/
+**/.jdk/
+
+# OS metadata
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+[Unit]
+Description=CATATLAH My Ledger server
+After=network.target
+
+[Service]
+User=catatlah
+WorkingDirectory=/opt/catatlah
+# Secrets go in this file, never in the repository.
+EnvironmentFile=/etc/catatlah.env
+Environment=PORT=8080 CATATLAH_DATA_DIR=/opt/catatlah/data CATATLAH_WEB_DIR=/opt/catatlah/web CATATLAH_SECURE_COOKIE=1
+ExecStart=/usr/bin/java -jar /opt/catatlah/catatlah.jar
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/catatlah/data
+
+[Install]
+WantedBy=multi-user.target

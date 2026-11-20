@@ -1,0 +1,5 @@
+# TLS in front of the Java server. Replace the domain with your API domain.
+api.example-catatlah.my {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

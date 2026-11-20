@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CATATLAH · My Ledger</title>
+  <meta name="description" content="A ledger book for Malaysian students. Java backend, .txt files, a pen that writes.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/book.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/glass.css">
+  <meta name="color-scheme" content="dark">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main id="desk" class="desk">
+
+    <!-- ===================== Cover: log in, sign up ===================== -->
+    <section id="cover" class="cover" aria-label="Book cover">
+      <div class="leather">
+        <div class="foil-border"></div>
+        <p class="emblem" aria-hidden="true">✒</p>
+        <h1 class="cover-title">CATATLAH</h1>
+        <p class="cover-sub">write it down, lah</p>
+
+        <div class="auth" id="auth">
+          <div id="login-box">
+            <div class="auth-tabs" role="tablist">
+              <button type="button" class="auth-tab active" data-auth="login" role="tab"><i data-i="login"></i>Log in</button>
+              <button type="button" class="auth-tab" data-auth="register" role="tab"><i data-i="person_add"></i>Sign up</button>
+            </div>
+            <form id="login-form" class="auth-form">
+              <label class="icon-field"><i data-i="person"></i>
+                <input name="username" required maxlength="20" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"></label>
+              <label class="icon-field"><i data-i="lock"></i>
+                <input name="password" type="password" required autocomplete="current-password" placeholder="Password" aria-label="Password"></label>
+              <button class="foil-button" type="submit"><i data-i="login"></i>Open</button>
+            </form>
+            <form id="register-form" class="auth-form hidden">
+              <label class="icon-field"><i data-i="person"></i>
+                <input name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" title="3–20: a–z, 0–9, _"
+                       autocomplete="username" autocapitalize="none" placeholder="Username (a–z 0–9 _)" aria-label="Username"></label>
+              <label class="icon-field"><i data-i="lock"></i>
+                <input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password (8+)" aria-label="Password"></label>
+              <button class="foil-button" type="submit"><i data-i="person_add"></i>Start</button>
+            </form>
+          </div>
+          <button type="button" class="demo-button hidden" id="demo-button"><i data-i="person"></i><span id="demo-label"></span></button>
+          <p class="auth-error" id="auth-error" role="alert"></p>
+        </div>
+        <p class="cover-note" id="cover-ai">…</p>
+      </div>
+    </section>
+
+    <!-- ===================== The book ===================== -->
+    <section id="book" class="book hidden" aria-label="Ledger book">
+      <header class="page-head">
+        <div>
+          <p class="page-kicker" id="page-kicker"></p>
+          <h2 class="page-title" id="page-title"></h2>
+        </div>
+        <div class="head-right">
+          <button class="ghost-button small tour-button" id="tour-btn" type="button" title="Guided tour"><i data-i="school"></i>Tour</button>
+          <button class="icon-button" id="logout" type="button" aria-label="Log out" title="Log out"><i data-i="logout"></i></button>
+        </div>
+      </header>
+      <nav class="tabs nav" id="nav" aria-label="Chapters"></nav>
+
+      <div class="page" id="page">
+
+        <!-- Today -->
+        <article class="view" id="view-today" data-icon="dashboard" data-title="Today">
+          <div class="stat-row">
+            <div class="stat"><p class="stat-label"><i data-i="wallet"></i>Safe / day</p><p class="stat-value" id="t-room">—</p></div>
+            <div class="stat"><p class="stat-label"><i data-i="calendar"></i>Today</p><p class="stat-value" id="t-today">—</p></div>
+            <div class="stat"><p class="stat-label"><i data-i="trending"></i>Month</p><p class="stat-value" id="t-month">—</p></div>
+          </div>
+          <div class="sticky"><p class="hand" id="t-note"></p></div>
+          <p class="tip hidden" id="t-tip"><button type="button" class="inline-link" data-go="me"><i data-i="tune"></i>Set cash + payday</button></p>
+          <div class="grid2 facts">
+            <div><h3 class="section"><i data-i="card"></i>Next due</h3><p class="muted" id="t-next">—</p></div>
+            <div><h3 class="section"><i data-i="group"></i>Owed to me</h3><p class="muted" id="t-owed">RM 0.00</p></div>
+          </div>
+          <h3 class="section"><i data-i="pie"></i>Categories</h3>
+          <ul class="bars" id="t-cats"></ul>
+          <h3 class="section"><i data-i="history"></i>Latest</h3>
+          <ul class="ruled" id="t-recent"></ul>
+          <p class="hand muted hidden" id="t-empty"><button type="button" class="inline-link" data-go="write"><i data-i="edit"></i>Write your first line</button></p>
+        </article>
+
+        <!-- Ledger -->
+        <article class="view hidden" id="view-ledger" data-icon="list" data-title="Ledger">
+          <form class="filters" id="l-form">
+            <label class="icon-field wide"><i data-i="search"></i>
+              <input id="l-q" type="search" placeholder="kopi, grab…" maxlength="40" aria-label="Search"></label>
+            <label class="icon-field"><i data-i="calendar"></i><input id="l-from" type="date" aria-label="From" title="From"></label>
+            <label class="icon-field"><i data-i="arrow"></i><input id="l-to" type="date" aria-label="To" title="To"></label>
+          </form>
+          <div class="row-between">
+            <p class="muted small" id="l-totals"></p>
+            <button class="ghost-button small" id="l-undo" type="button" title="Undo last change"><i data-i="undo"></i>Undo</button>
+          </div>
+          <ul class="ruled" id="l-list"></ul>
+          <p class="muted hidden" id="l-empty">—</p>
+          <div id="l-edit"></div>
+        </article>
+
+        <!-- Write -->
+        <article class="view hidden" id="view-write" data-icon="edit" data-title="Write">
+          <form id="w-sentence" class="capture" autocomplete="off">
+            <label class="icon-field"><i data-i="edit"></i>
+              <input name="sentence" type="text" placeholder="lunch RM12 nasi lemak" required maxlength="200" aria-label="One sentence"></label>
+            <button class="foil-button" type="submit"><i data-i="sparkle"></i>Draft</button>
+          </form>
+          <div class="chips">
+            <button type="button" class="chip" data-fill="nasi lemak RM8.50">nasi lemak RM8.50</button>
+            <button type="button" class="chip" data-fill="grab 12 semalam">grab 12 semalam</button>
+            <button type="button" class="chip" data-fill="午餐 15块">午餐 15块</button>
+            <button type="button" class="chip" data-fill="allowance 800 income">allowance 800 income</button>
+          </div>
+          <div id="w-draft"></div>
+
+          <details class="fold">
+            <summary><i data-i="tune"></i>Form</summary>
+            <form id="w-manual" class="grid2" autocomplete="off">
+              <label class="field"><span class="field-label">Type</span>
+                <select name="type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+              <label class="field"><span class="field-label">RM</span>
+                <input name="amount" inputmode="decimal" required placeholder="12.50"></label>
+              <label class="field wide"><span class="field-label">What</span>
+                <input name="description" required maxlength="60"></label>
+              <label class="field" data-for="expense"><span class="field-label">Category</span>
+                <select name="category" class="cat-select"></select></label>
+              <label class="field hidden" data-for="income"><span class="field-label">From</span>
+                <input name="from" maxlength="40" placeholder="Mum, PTPTN…"></label>
+              <label class="field"><span class="field-label">Date</span><input name="date" type="date"></label>
+              <button class="foil-button" type="submit"><i data-i="check"></i>Write</button>
+            </form>
+          </details>
+
+          <details class="fold">
+            <summary><i data-i="receipt"></i>Receipt</summary>
+            <form id="w-receipt">
+              <p class="muted small">Paste text from Google Lens / Live Text.</p>
+              <textarea name="text" rows="8" maxlength="8000" aria-label="Receipt text" placeholder="KEDAI MAMAK ALI&#10;Date: 15/11/2026&#10;Nasi Lemak 7.50&#10;Teh Tarik 2.80&#10;TOTAL 10.30"></textarea>
+              <button class="ghost-button" type="submit"><i data-i="receipt"></i>Read</button>
+            </form>
+            <div id="w-receipt-out"></div>
+          </details>
+        </article>
+
+        <!-- Decide -->
+        <article class="view hidden" id="view-decide" data-icon="cart" data-title="Afford it?">
+          <form id="d-afford" class="grid2" autocomplete="off">
+            <label class="icon-field"><i data-i="cart"></i>
+              <input name="item" required maxlength="60" placeholder="Headphones" aria-label="Item"></label>
+            <label class="icon-field"><i data-i="wallet"></i>
+              <input name="cost" inputmode="decimal" required placeholder="RM 120" aria-label="Price in RM"></label>
+            <button class="foil-button" type="submit"><i data-i="check_circle"></i>Check</button>
+          </form>
+          <div id="d-verdict"></div>
+
+          <h3 class="section"><i data-i="split"></i>Split</h3>
+          <form id="d-split" class="grid2" autocomplete="off">
+            <label class="icon-field"><i data-i="wallet"></i>
+              <input name="total" inputmode="decimal" required placeholder="Total RM" aria-label="Bill total in RM"></label>
+            <label class="icon-field"><i data-i="receipt"></i>
+              <input name="what" maxlength="40" placeholder="Dinner" aria-label="What was it"></label>
+            <label class="icon-field wide"><i data-i="group"></i>
+              <input name="names" required value="me, " maxlength="300" placeholder="me, Ali, Bala" aria-label="Names, comma separated, me for you"></label>
+            <label class="field"><span class="field-label">How</span>
+              <select name="mode"><option value="equal">Equal</option><option value="percent">%</option></select></label>
+            <label class="field"><span class="field-label">Payer #</span>
+              <input name="payer" inputmode="numeric" value="1" required aria-label="Who paid, number in the list"></label>
+            <label class="field wide hidden" id="d-percents"><span class="field-label">%</span>
+              <input name="percents" placeholder="40, 30, 30" aria-label="Percents in the same order"></label>
+            <button class="ghost-button" type="submit"><i data-i="split"></i>Split</button>
+          </form>
+          <div id="d-split-out"></div>
+        </article>
+
+        <!-- Owed + instalments -->
+        <article class="view hidden" id="view-owed" data-icon="group" data-title="Owed">
+          <h3 class="section"><i data-i="group"></i>Owed to me</h3>
+          <ul class="ruled" id="o-list"></ul>
+          <p class="muted hidden" id="o-empty"><i data-i="check_circle"></i>All settled</p>
+          <div id="o-reminder"></div>
+          <details class="fold">
+            <summary><i data-i="person_add"></i>Add</summary>
+            <form id="o-add" class="grid2" autocomplete="off">
+              <label class="icon-field"><i data-i="person"></i><input name="debtor" required maxlength="40" placeholder="Who" aria-label="Who"></label>
+              <label class="icon-field"><i data-i="wallet"></i><input name="amount" inputmode="decimal" required placeholder="RM" aria-label="Amount in RM"></label>
+              <label class="icon-field"><i data-i="receipt"></i><input name="item" maxlength="40" placeholder="For" aria-label="For what"></label>
+              <label class="icon-field"><i data-i="calendar"></i><input name="due" type="date" aria-label="Pay back by" title="Pay back by"></label>
+              <button class="ghost-button" type="submit"><i data-i="add"></i>Add</button>
+            </form>
+          </details>
+
+          <h3 class="section"><i data-i="card"></i>Instalments</h3>
+          <p class="muted small" id="b-summary"></p>
+          <ul class="ruled" id="b-list"></ul>
+          <details class="fold">
+            <summary><i data-i="add"></i>Add plan</summary>
+            <form id="b-add" class="grid2" autocomplete="off">
+              <label class="icon-field"><i data-i="card"></i>
+                <input name="provider" required maxlength="30" placeholder="Shopee PayLater" aria-label="Provider"></label>
+              <label class="icon-field"><i data-i="wallet"></i><input name="amount" inputmode="decimal" required placeholder="RM each" aria-label="Each payment in RM"></label>
+              <label class="field"><span class="field-label">Payments left</span><input name="months" inputmode="numeric" value="3" required></label>
+              <label class="field"><span class="field-label">First due</span><input name="firstDue" type="date"></label>
+              <button class="ghost-button" type="submit"><i data-i="add"></i>Add</button>
+            </form>
+          </details>
+        </article>
+
+        <!-- Companion -->
+        <article class="view hidden" id="view-chat" data-icon="chat" data-title="Companion">
+          <p class="muted small row-between"><span id="c-status"></span><span class="usage-pill hidden" id="c-usage" title="AI replies left today"></span></p>
+          <div class="chat" id="c-log" aria-live="polite"></div>
+          <form class="chat-form" id="c-form" autocomplete="off">
+            <input name="message" maxlength="300" placeholder="Food this month? / lunch RM12" required aria-label="Message">
+            <button class="foil-button small icon-only" type="submit" aria-label="Send" title="Send"><i data-i="send"></i></button>
+          </form>
+        </article>
+
+        <!-- Me -->
+        <article class="view hidden" id="view-me" data-icon="person" data-title="Me">
+          <form id="m-form" class="grid2" autocomplete="off">
+            <label class="field"><span class="field-label"><i data-i="wallet"></i>Cash RM</span><input name="cash" inputmode="decimal"></label>
+            <label class="field"><span class="field-label"><i data-i="calendar"></i>Payday (1–31)</span><input name="payday" inputmode="numeric"></label>
+            <label class="field"><span class="field-label"><i data-i="pie"></i>Budget RM</span><input name="budget" inputmode="decimal"></label>
+            <label class="field"><span class="field-label"><i data-i="lock"></i>Emergency RM</span><input name="emergency" inputmode="decimal"></label>
+            <label class="field"><span class="field-label"><i data-i="flag"></i>Goal</span><input name="goalTitle" maxlength="40" placeholder="Laptop"></label>
+            <label class="field"><span class="field-label"><i data-i="flag"></i>Target RM</span><input name="goalTarget" inputmode="decimal"></label>
+            <label class="field"><span class="field-label"><i data-i="trending"></i>Saved RM</span><input name="goalSaved" inputmode="decimal"></label>
+            <label class="field"><span class="field-label"><i data-i="calendar"></i>By</span><input name="goalDeadline" type="date"></label>
+            <label class="field"><span class="field-label"><i data-i="person"></i>Age</span><input name="age" inputmode="numeric"></label>
+            <button class="foil-button" type="submit"><i data-i="check"></i>Save</button>
+          </form>
+
+          <h3 class="section"><i data-i="trending"></i>First Ink · ready to invest?</h3>
+          <ol class="steps" id="m-steps"></ol>
+          <p class="hand" id="m-ink"></p>
+          <p class="muted small">Education, not advice.</p>
+
+          <h3 class="section"><i data-i="report"></i>My month</h3>
+          <div class="grid2">
+            <label class="icon-field"><i data-i="calendar"></i><input id="m-month" type="month" aria-label="Month"></label>
+            <div class="btn-row">
+              <button class="ghost-button" id="m-report" type="button"><i data-i="report"></i>Report</button>
+              <button class="ghost-button" id="m-wrap" type="button"><i data-i="sparkle"></i>Wrap</button>
+            </div>
+          </div>
+          <div id="m-report-out"></div>
+
+          <details class="fold">
+            <summary><i data-i="tune"></i>Settings</summary>
+            <label class="toggle"><input type="checkbox" id="m-ink-toggle" checked> <i data-i="edit"></i>Pen effect</label>
+            <form id="m-password" class="grid2" autocomplete="off">
+              <label class="icon-field"><i data-i="lock"></i>
+                <input name="current" type="password" required autocomplete="current-password" placeholder="Current password" aria-label="Current password"></label>
+              <label class="icon-field"><i data-i="lock"></i>
+                <input name="next" type="password" required minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password"></label>
+              <button class="ghost-button" type="submit"><i data-i="check"></i>Change</button>
+            </form>
+          </details>
+        </article>
+
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

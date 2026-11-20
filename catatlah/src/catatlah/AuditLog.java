@@ -1,0 +1,117 @@
+package catatlah;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+
+/**
+ * Append-only record of every change, in audit.txt:
+ * seq|time|username|action|detail|previousHash|hash
+ * Each hash is SHA-256 of the line before it plus this line, so editing or deleting an old line
+ * breaks the chain and "Verify audit log" reports where. (Tamper-evident, not tamper-proof:
+ * someone who rewrites the whole file can rebuild the chain.)
+ */
+public class AuditLog {
+
+    private static final String GENESIS = "0000000000000000";
+
+    private final Path file;
+    private long lastSeq = 0;
+    private String lastHash = GENESIS;
+
+    public AuditLog(Path file) throws IOException {
+        this.file = file;
+        if (Files.isRegularFile(file)) {
+            try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.isBlank() || line.startsWith("#")) {
+                        continue;
+                    }
+                    String[] f = TxtCodec.split(line);
+                    if (f.length == 7) {
+                        try {
+                            lastSeq = Long.parseLong(f[0]);
+                            lastHash = f[6];
+                        } catch (NumberFormatException ignored) {
+                            // a broken line is reported by verify()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public void record(String username, String action, String detail) throws IOException {
+        long seq = lastSeq + 1;
+        String time = LocalDateTime.now(LedgerApp.ZONE).withNano(0).toString();
+        String[] f = {Long.toString(seq), time, username, action, Sanitizer.clean(detail, 200), lastHash, ""};
+        f[6] = sha256(body(f));
+        if (!Files.exists(file)) {
+            Files.writeString(file, "# CATATLAH audit v1: seq|time|username|action|detail|previousHash|hash\n",
+                    StandardCharsets.UTF_8);
+        }
+        Files.writeString(file, TxtCodec.join(f) + "\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        lastSeq = seq;
+        lastHash = f[6];
+    }
+
+    private static String body(String[] f) {
+        return f[0] + "|" + f[1] + "|" + f[2] + "|" + f[3] + "|" + f[4] + "|" + f[5];
+    }
+
+    /** "OK: n entries" or a description of the first broken line. */
+    public String verify() throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return "OK: the audit log is empty.";
+        }
+        String previous = GENESIS;
+        long expectedSeq = 1;
+        int lineNo = 0;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lineNo++;
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] f = TxtCodec.split(line);
+                if (f.length != 7) {
+                    return "BROKEN at line " + lineNo + ": wrong number of fields.";
+                }
+                if (!f[0].equals(Long.toString(expectedSeq))) {
+                    return "BROKEN at line " + lineNo + ": expected entry " + expectedSeq + ", found " + f[0]
+                            + " (a line was removed or moved).";
+                }
+                if (!f[5].equals(previous)) {
+                    return "BROKEN at line " + lineNo + ": it does not follow the line before it.";
+                }
+                if (!sha256(body(f)).equals(f[6])) {
+                    return "BROKEN at line " + lineNo + ": the line was edited after it was written.";
+                }
+                previous = f[6];
+                expectedSeq++;
+            }
+        }
+        return "OK: " + (expectedSeq - 1) + " entries, chain intact.";
+    }
+
+    public long getLastSeq() {
+        return lastSeq;
+    }
+
+    static String sha256(String text) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            return PasswordHasher.hex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+}
