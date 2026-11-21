@@ -1,7 +1,8 @@
 # Impact log
 
-One entry per working day: what changed, the number that moved, and how to check it. A day counts
-only if all three impact points are code that shipped with a test — not a plan, not a draft.
+One entry per working session: what changed, the number that moved, and how to check it. A session
+counts only if all three impact points are code that shipped with a test — not a plan, not a draft.
+Two sessions on the same date are numbered Day 1, Day 2 and so on.
 
 ---
 
@@ -94,7 +95,7 @@ save that fails while the screen says it worked (`W4`, `W5`).
 
 ---
 
-## Day 2 — 2026-11-22
+## Day 2 — 2026-11-21 (second session)
 
 Starting point: `e08781c`, 150 tests green. Same three audits, next three findings: the book could
 claim a save it never made, one stalled upload could stop it answering, and one address could guess
