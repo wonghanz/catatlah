@@ -6,6 +6,126 @@ and nothing is written to the ledger without the user's confirm or approval.
 
 > **Hackathon version:** `catatlah/` is the submission. It has a Java-only backend, `.txt` files as the database, and an HTML book frontend, with a terminal version on the same core. Start with [catatlah/README.md](catatlah/README.md). The server and web client below were an earlier build.
 
+## Technical Architecture
+
+Architecture of the active `catatlah/` submission (`JDK 17+`, zero external libraries, `49` classes, `133` tests):
+
+```mermaid
+flowchart TB
+    subgraph L1["L1 · Clients"]
+        SPA["Glass Book SPA (web/ · 7 Chapters)"]
+        CLI["Terminal Mode (ConsoleUI / StudentMenu)"]
+    end
+
+    subgraph L2["L2 · HTTP & Security Gateway"]
+        WS["WebServer :8080 (CSP, SameOrigin, 256KB Cap, 8 Threads)"]
+        AUTH["Api & SessionStore (PBKDF2-SHA256, HttpOnly Strict Cookie)"]
+        SAPI["StudentApi (20+ User-Scoped Routes, JsonText / JsonWriter)"]
+        WS --> AUTH --> SAPI
+    end
+
+    subgraph L3["L3 · Deterministic Java Core (100% Rule Math)"]
+        APP["LedgerApp (Central State + 20-Step Undo + MYT Clock)"]
+        ENG["PurchaseCheck · CaptureParser · ReceiptReader · SplitBill"]
+        FIN["ReceivableBook · InstalmentBook · FirstInk · ReportWriter"]
+        APP --- ENG
+        APP --- FIN
+    end
+
+    subgraph L4["L4 · Guarded AI Bridge (Zero-Authority)"]
+        COMP["Companion + Proposal Cards (User Must Confirm)"]
+        GATES["3 Guards: UsageLimiter (20/day) · Sanitizer · NumberCheck"]
+        AIH["AIHelper (HttpURLConnection: Anthropic / OpenAI / Gemini)"]
+        COMP --> GATES --> AIH
+    end
+
+    subgraph L5["L5 · Atomic Persistence (data/*.txt)"]
+        DS["DataStore + TxtCodec (write .tmp -> atomic move, .bad-backup)"]
+        LOG["AuditLog (audit.txt SHA-256 Chain) & AiLog (ai_log.txt)"]
+    end
+
+    SPA -- "JSON + cl_session Cookie" --> WS
+    CLI --> APP
+    SAPI --> APP
+    APP <--> COMP
+    APP --> DS
+    APP --> LOG
+    COMP --> LOG
+```
+
+## Core Workflows
+
+### 1. HTTP Request, Auth & Atomic Persistence
+
+```mermaid
+flowchart LR
+    REQ["Browser POST /api/*"] --> GW{"WebServer Gate (CSP, JSON, SameOrigin, max 256KB)"}
+    GW -- "Fail" --> ERR1["403 / 413 / 415"]
+    GW -- "Pass" --> SESS{"Api + SessionStore (Valid cl_session / PBKDF2)"}
+    SESS -- "No" --> ERR2["401 Unauthorized"]
+    SESS -- "Yes" --> CORE["synchronized(app) - LedgerApp + 20-Step Undo"]
+    CORE --> SAVE["Write *.tmp -> Atomic Move + SHA-256 audit.txt"]
+```
+
+### 2. Sentence Capture & Receipt Verification
+
+```mermaid
+flowchart LR
+    IN1["Sentence (EN / BM / ZH)"] --> CP["CaptureParser (RM beats .xx beats int)"]
+    CP -- "Ambiguous" --> ASK["Ask User (Never Guess)"]
+    CP -- "Clear" --> DRAFT["Draft Card -> User Confirm"]
+    IN2["Receipt OCR Text"] --> RR["ReceiptReader (GRAND TOTAL, SST, 5-sen)"]
+    RR --> VER{"Verify Math, Date & Duplicates"}
+    VER --> RES["OCR_CONFIRMED / NEEDS_REVIEW / DUPLICATE_SUSPECT"]
+    RES --> DRAFT
+    DRAFT --> LED["Save entries.txt + audit.txt"]
+```
+
+### 3. Purchase Verdict Ladder (`PurchaseCheck`)
+
+```mermaid
+flowchart TD
+    IN["Inputs: A (Cash/Net), O (BNPL Due), C (Cost), P (Days to Payday), r (Goal/Day)"] --> MATH["M = A - O - C | S = M / P | d = ceil(C / r)"]
+    MATH --> R5{"Rank 5: !availableKnown?"}
+    R5 -- "Yes" --> V5["INSUFFICIENT_DATA"]
+    R5 -- "No" --> R4{"Rank 4: Margin M below 0?"}
+    R4 -- "Yes" --> V4["OVER_BUDGET"]
+    R4 -- "No" --> R3{"Rank 3: Room S below RM10 and P max 7d?"}
+    R3 -- "Yes" --> V3["DEFER_TO_PAYDAY"]
+    R3 -- "No" --> R2{"Rank 2: Goal delay d at least 14d?"}
+    R2 -- "Yes" --> V2["DELAYS_GOAL"]
+    R2 -- "No" --> R1{"Rank 1: M below 15% inc, S below RM15, or BNPL above 20% inc?"}
+    R1 -- "Yes" --> V1["CAUTION"]
+    R1 -- "No" --> V0["SAFE"]
+```
+
+### 4. Guarded AI Companion Pipeline
+
+```mermaid
+flowchart LR
+    MSG["User Input"] --> SAN["Sanitizer.clean()"]
+    SAN --> QUOTA{"AI On & within 20/day?"}
+    QUOTA -- "No" --> FB["FALLBACK: ruleChat()"]
+    QUOTA -- "Yes" --> AI["AIHelper.ask() (data-tag Fenced)"]
+    AI -- "AIServiceException" --> FB
+    AI -- "Reply" --> CHK{"NumberCheck & Typed-Amount Audit"}
+    CHK -- "Invented Number" --> BLK["BLOCKED: Show Java Summary"]
+    CHK -- "Pass" --> OK["AI Reply + Proposal Cards -> User Confirm (y)"]
+    FB --> LOG["Append to ai_log.txt"]
+    BLK --> LOG
+    OK --> LOG
+```
+
+### 5. Split Bill, Owed Reminders & FirstInk Readiness
+
+```mermaid
+flowchart LR
+    SB["SplitBill (Equal or % Largest-Remainder)"] --> TR["Max n-1 Transfers -> Save Share & Receivables"]
+    OW["ReceivableBook (OPEN Debt)"] --> CAP{"Under 2 Reminders in 7 Days?"}
+    CAP -- "Yes" --> REM["Draft EN / BM / ZH -> Mark Sent"]
+    FI["FirstInk Gate"] --> G1["1. Buffer min RM1k / 30d"] --> G2["2. No Late BNPL"] --> G3["3. Goal Set"] --> G4["4. Learn (Under 18 Edu Only)"]
+```
+
 ## Run it
 
 ```bash
