@@ -3,10 +3,11 @@ package catatlah;
 import java.nio.file.Path;
 
 /**
- * Settings for the AI service, read from config.txt (never from source code). config.txt is listed in
- * .gitignore; config.example.txt shows every key with no values.
+ * Settings for the AI service and optional Laya System-1 decision model, read from config.txt
+ * (never from source code). config.txt is listed in .gitignore; config.example.txt shows every key with no values.
  *
- * Keys: AI_API_KEY, AI_API_URL, AI_MODEL, AI_API_STYLE (openai | anthropic | gemini), AI_TIMEOUT_SECONDS, AI_MAX_TOKENS.
+ * Keys: AI_API_KEY, AI_API_URL, AI_MODEL, AI_API_STYLE (openai | anthropic | gemini), AI_TIMEOUT_SECONDS, AI_MAX_TOKENS,
+ *       DECISION_AI_API_KEY, DECISION_AI_API_URL, DECISION_AI_MODEL, DECISION_AI_API_STYLE (laya), DECISION_AI_TIMEOUT_SECONDS.
  */
 public final class AIConfig {
 
@@ -18,6 +19,13 @@ public final class AIConfig {
     private int maxTokens = 800;
     private String problem;
 
+    private String decisionApiKey = "";
+    private String decisionApiUrl = "";
+    private String decisionModel = "ledger";
+    private String decisionStyle = "laya";
+    private int decisionTimeoutSeconds = 10;
+    private String decisionProblem = "DECISION_AI_API_KEY is empty in config.txt";
+
     private AIConfig() {
     }
 
@@ -25,6 +33,7 @@ public final class AIConfig {
     public static AIConfig disabled(String reason) {
         AIConfig c = new AIConfig();
         c.problem = reason;
+        c.decisionProblem = reason;
         return c;
     }
 
@@ -44,6 +53,16 @@ public final class AIConfig {
         c.problem = c.check();
         if (c.problem != null && !env.isFileFound() && c.apiKey.isEmpty()) {
             c.problem = "no config.txt found (copy config.example.txt to config.txt and add AI_API_KEY)";
+        }
+
+        c.decisionApiKey = env.get("DECISION_AI_API_KEY", "");
+        c.decisionApiUrl = env.get("DECISION_AI_API_URL", "");
+        c.decisionModel = env.get("DECISION_AI_MODEL", "ledger");
+        c.decisionStyle = env.get("DECISION_AI_API_STYLE", "laya").toLowerCase();
+        c.decisionTimeoutSeconds = clampInt(env.get("DECISION_AI_TIMEOUT_SECONDS", "10"), 1, 60, 10);
+        c.decisionProblem = c.checkDecision();
+        if (c.decisionProblem != null && !env.isFileFound() && c.decisionApiKey.isEmpty()) {
+            c.decisionProblem = "no config.txt found (add DECISION_AI_API_KEY to enable Laya)";
         }
         return c;
     }
@@ -71,6 +90,26 @@ public final class AIConfig {
         }
         if (!style.equals("gemini") && model.isEmpty()) {
             return "AI_MODEL is empty in config.txt";
+        }
+        return null;
+    }
+
+    private String checkDecision() {
+        if (decisionApiKey.isEmpty() || decisionApiKey.toUpperCase().contains("PUT_YOUR")
+                || decisionApiKey.contains(" ")) {
+            return "DECISION_AI_API_KEY is empty in config.txt";
+        }
+        if (decisionApiUrl.isEmpty()) {
+            return "DECISION_AI_API_URL is empty in config.txt";
+        }
+        if (!isAllowedUrl(decisionApiUrl)) {
+            return "DECISION_AI_API_URL must start with https:// (plain http is only allowed for localhost)";
+        }
+        if (!decisionStyle.equals("laya")) {
+            return "DECISION_AI_API_STYLE must be laya";
+        }
+        if (decisionModel.isEmpty()) {
+            return "DECISION_AI_MODEL is empty in config.txt";
         }
         return null;
     }
@@ -115,6 +154,43 @@ public final class AIConfig {
 
     public int getMaxTokens() {
         return maxTokens;
+    }
+
+    public boolean isDecisionReady() {
+        return decisionProblem == null;
+    }
+
+    public String getDecisionProblem() {
+        return decisionProblem;
+    }
+
+    String getDecisionApiKey() {
+        return decisionApiKey;
+    }
+
+    public String getDecisionApiUrl() {
+        return decisionApiUrl;
+    }
+
+    public String getDecisionModel() {
+        return decisionModel;
+    }
+
+    public String getDecisionStyle() {
+        return decisionStyle;
+    }
+
+    public int getDecisionTimeoutSeconds() {
+        return decisionTimeoutSeconds;
+    }
+
+    public String decisionStatus() {
+        if (!isDecisionReady()) {
+            return "Decision AI: off - " + decisionProblem;
+        }
+        String masked = decisionApiKey.length() <= 4 ? "****"
+                : "****" + decisionApiKey.substring(decisionApiKey.length() - 4);
+        return "Decision AI: on | style " + decisionStyle + " | model " + decisionModel + " | key " + masked;
     }
 
     /** Safe to print: the key is masked. */

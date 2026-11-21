@@ -12,6 +12,14 @@ AI_MODEL=ilmu-glm-5.3-flash
 AI_TIMEOUT_SECONDS=20
 AI_MAX_TOKENS=800
 
+# ---- Decision AI (optional: Laya System-1 fast triage & classification) ----
+# Leave DECISION_AI_API_KEY empty and the app uses Java rules alone.
+DECISION_AI_API_KEY=
+DECISION_AI_API_STYLE=laya
+DECISION_AI_API_URL=https://ai.iotservices.my/api/laya/v1/systemone
+DECISION_AI_MODEL=ledger
+DECISION_AI_TIMEOUT_SECONDS=10
+
 
 # ---- Web server ----
 # 127.0.0.1 = only this computer can open the app. Use 0.0.0.0 on a server behind HTTPS.

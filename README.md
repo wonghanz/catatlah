@@ -8,7 +8,7 @@ and nothing is written to the ledger without the user's confirm or approval.
 
 ## Technical Architecture
 
-Architecture of the active `catatlah/` submission (`JDK 17+`, zero external libraries, `49` classes, `133` tests):
+Architecture of the active `catatlah/` submission (`JDK 17+`, zero external libraries, `49` classes, `134` tests):
 
 ```mermaid
 flowchart TB
@@ -35,7 +35,7 @@ flowchart TB
     subgraph L4["L4 · Guarded AI Bridge (Zero-Authority)"]
         COMP["Companion + Proposal Cards (User Must Confirm)"]
         GATES["3 Guards: UsageLimiter (20/day) · Sanitizer · NumberCheck"]
-        AIH["AIHelper (HttpURLConnection: Anthropic / OpenAI / Gemini)"]
+        AIH["AIHelper (HttpURLConnection: Anthropic / OpenAI / Gemini + Laya System-1)"]
         COMP --> GATES --> AIH
     end
 
@@ -104,12 +104,14 @@ flowchart TD
 ```mermaid
 flowchart LR
     MSG["User Input"] --> SAN["Sanitizer.clean()"]
-    SAN --> QUOTA{"AI On & within 20/day?"}
+    SAN --> LAYA["Laya System-1 Triage (Injection, Intent, Mood)"]
+    LAYA -- "Injection at least 0.65" --> BLK["BLOCKED: Show Java Summary"]
+    LAYA -- "Safe" --> QUOTA{"AI On & within 20/day?"}
     QUOTA -- "No" --> FB["FALLBACK: ruleChat()"]
-    QUOTA -- "Yes" --> AI["AIHelper.ask() (data-tag Fenced)"]
+    QUOTA -- "Yes" --> AI["AIHelper.ask() (data-tag Fenced + Laya Hints)"]
     AI -- "AIServiceException" --> FB
     AI -- "Reply" --> CHK{"NumberCheck & Typed-Amount Audit"}
-    CHK -- "Invented Number" --> BLK["BLOCKED: Show Java Summary"]
+    CHK -- "Invented Number" --> BLK
     CHK -- "Pass" --> OK["AI Reply + Proposal Cards -> User Confirm (y)"]
     FB --> LOG["Append to ai_log.txt"]
     BLK --> LOG
@@ -183,7 +185,7 @@ share links), and static checks on the web client (every id the script uses exis
 
 | Plan item | Status |
 |---|---|
-| Text decision model (Gemini Decision 1, GLM, Laya) | Not wired; needs the evaluation gate in the plan first. |
+| Text decision model (Laya System-1) | Wired in `catatlah/` via `DECISION_AI_*` (fast triage, prompt-injection block, mood context & category refinement; replaces Gemini Decision 1). |
 
 ## Deploy
 

@@ -21,6 +21,7 @@ final class FakeAi implements AutoCloseable {
     volatile String lastGoogKey = "";
     volatile String lastApiKey = "";
     volatile String lastVersion = "";
+    volatile String lastUserAgent = "";
     volatile String lastPath = "";
     volatile int calls = 0;
 
@@ -37,8 +38,10 @@ final class FakeAi implements AutoCloseable {
             lastGoogKey = goog == null ? "" : goog;
             String xKey = exchange.getRequestHeaders().getFirst("x-api-key");
             String version = exchange.getRequestHeaders().getFirst("anthropic-version");
+            String ua = exchange.getRequestHeaders().getFirst("User-Agent");
             lastApiKey = xKey == null ? "" : xKey;
             lastVersion = version == null ? "" : version;
+            lastUserAgent = ua == null ? "" : ua;
             lastPath = exchange.getRequestURI().toString();
             if (delayMs > 0) {
                 try {
@@ -85,6 +88,37 @@ final class FakeAi implements AutoCloseable {
                 + "\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user said \\\"text\\\" so...\"},"
                 + "{\"type\": \"text\", \"text\": " + JsonText.quote(text) + "}],"
                 + "\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":5,\"output_tokens\":3}}";
+    }
+
+    /** Laya System-1 triage response. */
+    void replyLayaTriage(String intent, double intentConf, double injScore, String sentiment) {
+        status = 200;
+        body = "{\"model\":\"laya-rl-agent\",\"answers\":{"
+                + "\"intent\":{\"type\":\"choice\",\"choice\":" + JsonText.quote(intent)
+                + ",\"answer_confidence\":" + intentConf + "},"
+                + "\"is_prompt_injection\":{\"type\":\"noul\",\"noul\":" + injScore + "},"
+                + "\"user_sentiment\":{\"type\":\"choice\",\"choice\":" + JsonText.quote(sentiment) + "}"
+                + "}}";
+    }
+
+    /** Laya System-1 category classification response. */
+    void replyLayaCategory(String category, double conf) {
+        status = 200;
+        body = "{\"model\":\"laya-rl-agent\",\"answers\":{"
+                + "\"category\":{\"type\":\"choice\",\"choice\":" + JsonText.quote(category)
+                + ",\"answer_confidence\":" + conf + "}"
+                + "}}";
+    }
+
+    /** Writes a config.txt-style settings file with both OpenAI and Laya Decision AI configured. */
+    Path configWithLaya(Path dir, int timeout) throws IOException {
+        Path file = dir.resolve("laya-combined-config.txt");
+        Files.writeString(file, "# test settings\nAI_API_KEY=test-key-1234\nAI_API_URL=" + url("/v1/chat/completions")
+                + "\nAI_MODEL=test-model\nAI_API_STYLE=openai\nAI_TIMEOUT_SECONDS=" + timeout
+                + "\nDECISION_AI_API_KEY=laya-key-5678\nDECISION_AI_API_URL=" + url("/api/laya/v1/systemone")
+                + "\nDECISION_AI_MODEL=ledger\nDECISION_AI_API_STYLE=laya\nDECISION_AI_TIMEOUT_SECONDS=" + timeout
+                + "\n", StandardCharsets.UTF_8);
+        return file;
     }
 
     /** Writes a config.txt-style settings file for this server and returns its path. */

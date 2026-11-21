@@ -75,6 +75,43 @@ public final class JsonText {
     }
 
     /**
+     * Finds "key": 0.95 at or after position from and returns its numeric value,
+     * or -1 when the key is missing or not a valid number.
+     */
+    public static double doubleValue(String json, String key, int from) {
+        if (json == null || from < 0) {
+            return -1;
+        }
+        String needle = "\"" + key + "\"";
+        int at = json.indexOf(needle, from);
+        while (at >= 0) {
+            int colon = skipSpaces(json, at + needle.length());
+            if (colon < json.length() && json.charAt(colon) == ':') {
+                int start = skipSpaces(json, colon + 1);
+                int end = start;
+                while (end < json.length()) {
+                    char c = json.charAt(end);
+                    if ((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E') {
+                        end++;
+                    } else {
+                        break;
+                    }
+                }
+                if (end == start) {
+                    return -1;
+                }
+                try {
+                    return Double.parseDouble(json.substring(start, end));
+                } catch (NumberFormatException e) {
+                    return -1;
+                }
+            }
+            at = json.indexOf(needle, at + 1);
+        }
+        return -1;
+    }
+
+    /**
      * Reads a flat JSON object such as {"amount":"12.50","date":"2026-11-20","save":true} into two
      * parallel arrays: result[0] holds the keys, result[1] the values as text. Nested objects or arrays
      * are refused (the web page only sends flat objects). Returns null when the text is not such an object.

@@ -125,14 +125,41 @@ public class Companion {
         return ai.status();
     }
 
+    public boolean isDecisionReady() {
+        return ai.isDecisionReady();
+    }
+
+    public String decisionStatus() {
+        return ai.decisionStatus();
+    }
+
+    /** Refines "Other" using Laya System-1 when Decision AI is enabled; otherwise returns the given category. */
+    public String refineCategory(String text, String currentCategory) {
+        if (!"Other".equals(currentCategory) || !ai.isDecisionReady()) {
+            return currentCategory;
+        }
+        String guessed = ai.classifyCategory(text);
+        return guessed == null ? currentCategory : guessed;
+    }
+
     // ---------------------------------------------------------------- chat
 
     public Reply chat(User user, String facts, String summary, String message, LocalDate today) {
         String said = Sanitizer.clean(message, 300);
+        AIHelper.Decision triage = ai.triageChat(said);
+        if (triage != null && triage.injectionScore >= 0.65) {
+            return logged(user, "chat", new Reply(summary, "BLOCKED",
+                    "Laya System-1 flagged potential prompt injection.", new Proposal[0]));
+        }
+        if (triage != null && "out_of_scope_or_abuse".equals(triage.intent) && triage.intentConfidence >= 0.75) {
+            return logged(user, "chat", ruleChat(said, summary, today, "Laya System-1 routed as out of scope"));
+        }
         String why = whyNoAi(user, today);
         if (why != null) {
             return logged(user, "chat", ruleChat(said, summary, today, why));
         }
+        String triageNote = triage == null ? ""
+                : "\nLaya triage: intent=" + triage.intent + ", mood=" + triage.sentiment;
         String prompt = "You are the CATATLAH ledger companion for a student in Malaysia. Reply in the same "
                 + "language as the user (English, Malay or Chinese), in at most 4 short sentences.\n"
                 + "Rules:\n"
@@ -148,7 +175,7 @@ public class Companion {
                 + "ACTION: SET_CASH | amount\n"
                 + "Categories: " + String.join(", ", CATEGORIES) + ". Today is " + today + ".\n"
                 + "Only suggest an ACTION when the user clearly asks to record something.\n\n"
-                + "FACTS:\n<data>\n" + facts + "\n</data>\n\nUSER MESSAGE:\n<data>\n" + said + "\n</data>";
+                + "FACTS:\n<data>\n" + facts + triageNote + "\n</data>\n\nUSER MESSAGE:\n<data>\n" + said + "\n</data>";
         String raw;
         try {
             raw = ai.ask(prompt);
@@ -180,6 +207,12 @@ public class Companion {
             // amount, Java reads it the same way as with AI off, so "record lunch RM 9.90" always gives a card.
             Proposal typed = typedEntry(said, today);
             if (typed != null) {
+                if ("ADD_EXPENSE".equals(typed.getKind())) {
+                    String refined = refineCategory(said, typed.getExtra());
+                    if (!refined.equals(typed.getExtra())) {
+                        typed = new Proposal("ADD_EXPENSE", typed.getAmountSen(), typed.getText(), refined, typed.getDate());
+                    }
+                }
                 found[count++] = typed;
             }
         }
@@ -243,7 +276,8 @@ public class Companion {
         if (p.hasAmount() && p.getQuestion() == null) {
             Proposal proposal = p.isIncome()
                     ? new Proposal("ADD_INCOME", p.getAmountSen(), p.getDescription(), "", p.getDate())
-                    : new Proposal("ADD_EXPENSE", p.getAmountSen(), p.getDescription(), p.getCategory(), p.getDate());
+                    : new Proposal("ADD_EXPENSE", p.getAmountSen(), p.getDescription(),
+                            refineCategory(said, p.getCategory()), p.getDate());
             return new Reply("I read that as an entry:", "FALLBACK", why, new Proposal[]{proposal});
         }
         if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja") || lower.contains("花")

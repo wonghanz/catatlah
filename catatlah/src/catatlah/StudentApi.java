@@ -251,10 +251,12 @@ final class StudentApi {
     }
 
     private ApiReply parse(ApiRequest r, User u) throws ApiException {
-        CaptureParser p = new CaptureParser(r.required("sentence", 200, "The sentence"), app.today());
+        String sentence = r.required("sentence", 200, "The sentence");
+        CaptureParser p = new CaptureParser(sentence, app.today());
+        String category = p.isIncome() ? p.getCategory() : app.getCompanion().refineCategory(sentence, p.getCategory());
         JsonWriter j = new JsonWriter().object().field("type", p.isIncome() ? "income" : "expense")
                 .field("hasAmount", p.hasAmount()).money("amount", Math.max(0, p.getAmountSen()))
-                .field("description", p.getDescription()).field("category", p.getCategory())
+                .field("description", p.getDescription()).field("category", category)
                 .field("date", p.getDate().toString()).field("question", p.getQuestion());
         return ApiReply.ok(j.end());
     }
@@ -527,10 +529,13 @@ final class StudentApi {
         ReceiptReader reader = new ReceiptReader(text);
         String verdict = reader.check(app.getLedger(), u.getUsername());
         CaptureParser guess = new CaptureParser(reader.getMerchant() == null ? "" : reader.getMerchant(), app.today());
+        String category = app.getCompanion().refineCategory(
+                reader.getMerchant() == null ? text.substring(0, Math.min(200, text.length())) : reader.getMerchant(),
+                guess.getCategory());
         JsonWriter j = new JsonWriter().object().field("verdict", verdict).field("merchant", reader.getMerchant())
                 .field("date", reader.getDate() == null ? null : reader.getDate().toString())
                 .money("total", Math.max(0, reader.getTotalSen())).money("tax", reader.getTaxSen())
-                .field("category", guess.getCategory()).strings("reasons", reader.getReasons()).name("items").array();
+                .field("category", category).strings("reasons", reader.getReasons()).name("items").array();
         for (int i = 0; i < reader.getItemCount(); i++) {
             j.object().field("name", reader.getItemName(i)).money("amount", reader.getItemSen(i)).end();
         }

@@ -97,6 +97,7 @@ public final class Main {
             }
             System.out.println("  Data folder: " + app.getStore().getDir().toAbsolutePath());
             System.out.println("  " + app.getCompanion().aiStatus());
+            System.out.println("  " + app.getCompanion().decisionStatus());
             System.out.println("  Open http://" + (host.equals("0.0.0.0") ? "localhost" : host) + ":" + server.getPort()
                     + "  (Ctrl+C to stop)");
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {

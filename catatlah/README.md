@@ -24,7 +24,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 133 tests, make out/catatlah.jar
+./build.sh      # compile, run all 134 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 ```
 
@@ -58,6 +58,7 @@ Without a key the app still works fully and the companion uses the book's own ru
 | `AI_API_STYLE` | `anthropic` for an Anthropic-style messages API (ILMU: `https://api.ilmu.ai/anthropic/v1/messages`, model `ilmu-glm-5.3-flash`), `openai` for an OpenAI-compatible chat API (for example Z.AI), or `gemini` |
 | `AI_API_URL` | the chat endpoint, `https://` only |
 | `AI_MODEL` | the model name from your provider's docs |
+| `DECISION_AI_API_KEY`, `DECISION_AI_API_STYLE`, `DECISION_AI_API_URL`, `DECISION_AI_MODEL` | optional **Laya System-1** gateway (`style = laya`, `model = ledger`) for fast prompt-injection defense, intent/mood triage, and category refinement |
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | the local test account (`test` / `12345678`), made on start with sample data and shown on the login page. Leave empty to turn it off. |
 | `HOST`, `PORT`, `DATA_DIR`, `WEB_DIR`, `COOKIE_SECURE`, `AI_TIMEOUT_SECONDS`, `AI_MAX_TOKENS` | defaults work locally |
 
