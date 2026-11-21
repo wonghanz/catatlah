@@ -374,6 +374,32 @@ final class HardeningTests {
             }
         });
 
+        suite("Storage: a table that is not a file is refused");
+        test("a folder where a table should be fails loudly instead of reading an empty book", () -> {
+            Path dir = TestRunner.tempDir("notafile");
+            try {
+                Files.createDirectories(dir.resolve(DataStore.ENTRIES));
+                boolean threw = false;
+                String message = "";
+                try {
+                    load(dir);
+                } catch (java.io.IOException e) {
+                    threw = true;
+                    message = e.getMessage();
+                }
+                check(threw, "the load fails instead of showing a blank ledger");
+                contains(message, "entries.txt", "and names the table");
+                Path empty = TestRunner.tempDir("empty-book");
+                try {
+                    load(empty);
+                } finally {
+                    TestRunner.deleteTree(empty);
+                }
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+
         suite("Storage: a damaged file keeps every copy");
         test("a second damage does not overwrite the first backup", () -> {
             Path dir = TestRunner.tempDir("damage-twice");

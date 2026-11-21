@@ -37,7 +37,7 @@ public final class DataStore {
     static final String COMMIT = "commit.txt";
 
     private static final String[] HEADERS = {
-            USERS, "# CATATLAH users v3: username|passwordHash|created|totpSecret|totpOn",
+            USERS, "# CATATLAH users v4: username|passwordHash|created|totpSecret|totpOn|recoveryHashes",
             ENTRIES, "# CATATLAH entries v1: id|username|type|amountSen|category-or-from|description|date|source",
             PROFILES, "# CATATLAH profiles v2: username|cashSen|paydayDay|budgetSen|goalTitle|goalTargetSen|goalSavedSen"
                     + "|goalDeadline|emergencySen|age|tourDone",
@@ -166,8 +166,13 @@ public final class DataStore {
         Path path = file(name);
         String[][] rows = new String[16][];
         int count = 0;
-        if (!Files.isRegularFile(path)) {
+        if (!Files.exists(path)) {
             return new String[0][];
+        }
+        if (!Files.isRegularFile(path)) {
+            // A folder where a table should be used to read as an empty ledger, and the next save failed
+            // half-way. Saying so is better than showing the student a blank book.
+            throw new IOException(name + " in the data folder is not a regular file: " + path);
         }
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String line;

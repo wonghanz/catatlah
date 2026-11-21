@@ -14,6 +14,8 @@ public final class User {
     /** Base32 TOTP key, empty when two-factor login was never set up. */
     private String totpSecret = "";
     private boolean totpEnabled;
+    /** SHA-256 hashes of the unused one-time recovery codes. */
+    private String[] recoveryHashes = new String[0];
 
     public User(String username, String passwordHash, LocalDate created) {
         if (!validUsername(username)) {
@@ -69,9 +71,37 @@ public final class User {
         this.totpEnabled = enabled && !this.totpSecret.isEmpty();
     }
 
-    /** users.txt: username|passwordHash|created|totpSecret|totpOn (the last two were added later). */
+    /** The hashes of the recovery codes that are still unused. */
+    public String[] getRecoveryHashes() {
+        String[] copy = new String[recoveryHashes.length];
+        for (int i = 0; i < copy.length; i++) {
+            copy[i] = recoveryHashes[i];
+        }
+        return copy;
+    }
+
+    public void setRecoveryHashes(String[] hashes) {
+        this.recoveryHashes = new String[hashes == null ? 0 : hashes.length];
+        for (int i = 0; i < this.recoveryHashes.length; i++) {
+            this.recoveryHashes[i] = hashes[i];
+        }
+    }
+
+    public int recoveryCodesLeft() {
+        return recoveryHashes.length;
+    }
+
+    /** users.txt: username|passwordHash|created|totpSecret|totpOn|recoveryHashes (the last three were added later). */
     public String[] toFields() {
-        return new String[]{username, passwordHash, created.toString(), totpSecret, totpEnabled ? "1" : "0"};
+        StringBuilder hashes = new StringBuilder();
+        for (int i = 0; i < recoveryHashes.length; i++) {
+            if (i > 0) {
+                hashes.append(';');
+            }
+            hashes.append(recoveryHashes[i]);
+        }
+        return new String[]{username, passwordHash, created.toString(), totpSecret, totpEnabled ? "1" : "0",
+                hashes.toString()};
     }
 
     public static User fromFields(String[] f) {
@@ -83,6 +113,9 @@ public final class User {
             user.setTotp(f[3], "1".equals(f[4]));
         } else if (f.length == 4) {
             user.setTotp(f[3], false);
+        }
+        if (f.length >= 6 && !f[5].isEmpty()) {
+            user.setRecoveryHashes(f[5].split(";"));
         }
         return user;
     }

@@ -212,7 +212,7 @@ final class WebTests {
                 eq(400, new Browser(port).post("/api/register", json("username", "aina", "password", "Pass1234")).status,
                         "taken");
                 String users = Files.readString(root.resolve("data").resolve("users.txt"), StandardCharsets.UTF_8);
-                contains(users, "# CATATLAH users v3: username|passwordHash|created|totpSecret|totpOn", "table header");
+                contains(users, "# CATATLAH users v4: username|passwordHash|created|totpSecret|totpOn|recoveryHashes", "table header");
                 contains(users, "aina|pbkdf2$", "row saved in users.txt");
                 check(!users.contains("Pass1234"), "password stored only as a hash");
             });

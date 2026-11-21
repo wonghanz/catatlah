@@ -275,6 +275,11 @@
                 <label class="icon-field"><i data-i="lock"></i>
                   <input id="m-2fa-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="6-digit code"></label>
                 <button class="foil-button small" id="m-2fa-enable" type="button"><i data-i="check"></i>Turn on</button>
+                <div id="m-2fa-codes" class="hidden">
+                  <p class="meta small">Write these down now: they are shown once, and one of them logs you in
+                    if you lose the phone.</p>
+                  <pre id="m-2fa-code-list" class="copy-text"></pre>
+                </div>
               </div>
               <div id="m-2fa-off-box" class="hidden">
                 <label class="icon-field"><i data-i="lock"></i>

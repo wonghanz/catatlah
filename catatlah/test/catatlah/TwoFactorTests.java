@@ -70,6 +70,42 @@ final class TwoFactorTests {
             check(!legacy.hasTotp(), "a row written before two-factor has no second step");
             eq("budi", legacy.getUsername(), "and is otherwise intact");
         });
+        test("a recovery code logs in once, and the file never stores it", () -> {
+            Path dir = TestRunner.tempDir("recovery");
+            WebServer server = null;
+            try {
+                Path web = dir.resolve("web");
+                Files.createDirectories(web);
+                Files.writeString(web.resolve("index.html"), "<!doctype html><title>t</title>", StandardCharsets.UTF_8);
+                LedgerApp app = new LedgerApp(dir.resolve("data"), AIConfig.disabled("t"), CoreTests.TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                String secret = app.twoFactorSetup(u);
+                String[] codes = app.twoFactorEnable(u, Totp.code(secret, now()));
+                eq(8, codes.length, "eight codes");
+                String stored = Files.readString(dir.resolve("data").resolve(DataStore.USERS), StandardCharsets.UTF_8);
+                check(!stored.contains(codes[0]), "the file holds hashes, not codes");
+                check(!stored.contains(codes[0].replace("-", "")), "nor the code without its dash");
+                check(app.useRecoveryCode(u, codes[0]), "the first use works");
+                check(!app.useRecoveryCode(u, codes[0]), "the same code cannot be used twice");
+                eq(7, u.recoveryCodesLeft(), "seven left");
+                check(app.useRecoveryCode(u, codes[1].toLowerCase().replace("-", "")),
+                        "typed without the dash, in lower case");
+
+                server = new WebServer(app, web, "127.0.0.1", 0, false);
+                server.start();
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/login", "{\"username\":\"aina\",\"password\":\"password123\",\"code\":\""
+                        + codes[2] + "\"}").status, "a recovery code logs in");
+                eq(401, b.post("/api/login", "{\"username\":\"aina\",\"password\":\"password123\",\"code\":\""
+                        + codes[2] + "\"}").status, "and cannot be replayed");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(dir);
+            }
+        });
+
         test("setup, enable, list and disable over HTTP, and login with the code", () -> {
             Path root = TestRunner.tempDir("twofactor");
             WebServer server = null;

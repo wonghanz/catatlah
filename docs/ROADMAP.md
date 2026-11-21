@@ -36,7 +36,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | L8 | S2 | A 0% share made the whole split unsavable (400 "Amount must be between…") | `StudentApi.split`, `StudentMenu` | done · day 1 |
 | L3 | S2 | Category percentages summed to **102%** (six equal categories) | `CategoryTotals.percent` | done · day 1 |
 | L9 | S3 | Reminder cap is per record, not per friend (README promises per friend): 4 reminders to one debtor in a week | `Receivable.canRemind` | done · day 6 |
-| L12 | S4 | A BNPL-only CAUTION is explained by a sentence that contradicts it; `facts()` omits the instalment figures so the AI cannot cite them | `PurchaseCheck.explain/facts` | todo |
+| L12 | S4 | A BNPL-only CAUTION is explained by a sentence that contradicts it; `facts()` omits the instalment figures so the AI cannot cite them | `PurchaseCheck.explain/facts` | done · day 10 |
 | L-1 | S3 | No property test proving shares always equal the total for every input | — | done · day 7 |
 
 ### Persistence and integrity
@@ -50,7 +50,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | done · day 4 |
 | S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | done · day 8 |
 | S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | done · day 4 |
-| S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | todo |
+| S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | done · day 10 |
 | S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | done · day 5 |
 | S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | done · day 4 |
 | S12 | S4 | `PORT=9090 # comment` yields 8080; a quoted `HOST` with a trailing comment keeps its quotes | `ConfigFile` | done · day 5 |
@@ -73,7 +73,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | done · day 3 |
 | W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | done · day 7 |
 | W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | done · day 9 |
-| W-4 | S3 | Recovery codes for a lost phone (8 one-time codes, hashes only) | — | todo |
+| W-4 | S3 | Recovery codes for a lost phone (8 one-time codes, hashes only) | — | done · day 10 |
 
 ## Planned order
 
@@ -100,9 +100,12 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 9 (done)** — W-3: TOTP two-factor login (JDK `HmacSHA1` + Base32, `users.txt` v3, setup /
   enable / disable, login enforcement, Settings card). Recovery codes are still open (see below).
   Theme: *the student's account can be protected beyond a password.*
-- **Day 10** — recovery codes for a lost phone (`W-4`), then the three remaining small findings: S8
-  (fsync), S9 (a data path that is not a regular file), L12 (a BNPL-only CAUTION explained wrongly).
-  Theme: *nothing left in the audit is unaddressed.*
+- **Day 10 (done)** — W-4 (eight one-time recovery codes, hashes only), S9 (a folder where a table should
+  be is refused instead of read as an empty book), L12 (a BNPL CAUTION is explained by the instalments, and
+  the AI can cite them). Theme: *nothing left in the audit is unaddressed.*
+- **Day 11** — demo polish and measured performance: a `docs/DEMO.md` three-minute script a judge can
+  follow, a p50/p95 measurement for `/api/home`, `/api/entries` and `/api/companion`, and the remaining
+  `S8` note about fsync. Theme: *it can be shown and measured, not just tested.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

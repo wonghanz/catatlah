@@ -189,24 +189,64 @@ public class LedgerApp {
         return secret;
     }
 
-    /** Turns the second step on when the given code is right; the setting is rolled back if the save fails. */
-    public boolean twoFactorEnable(User user, String code) {
+    /**
+     * Turns the second step on when the given code is right, and returns the eight one-time recovery
+     * codes. Only their hashes are stored; the codes themselves are shown once and never written down.
+     * The setting is rolled back if the save fails.
+     */
+    public String[] twoFactorEnable(User user, String code) {
         if (user.getTotpSecret().isEmpty()) {
             throw new IllegalStateException("Start the two-factor setup first.");
         }
         if (!Totp.verify(user.getTotpSecret(), code, System.currentTimeMillis() / 1000)) {
-            return false;
+            return null;
         }
         String secret = user.getTotpSecret();
+        String[] codes = RecoveryCodes.make();
+        String[] hashes = new String[codes.length];
+        for (int i = 0; i < codes.length; i++) {
+            hashes[i] = RecoveryCodes.hash(codes[i]);
+        }
         user.setTotp(secret, true);
+        user.setRecoveryHashes(hashes);
         try {
             savedOrThrow();
         } catch (SaveFailedException e) {
             user.setTotp(secret, false);
+            user.setRecoveryHashes(new String[0]);
             throw e;
         }
         audit(user.getUsername(), "2FA_ENABLED", "");
-        return true;
+        return codes;
+    }
+
+    /** Consumes a one-time recovery code; true when it was one of the unused codes. */
+    public boolean useRecoveryCode(User user, String code) {
+        String[] hashes = user.getRecoveryHashes();
+        String wanted = RecoveryCodes.hash(code);
+        for (int i = 0; i < hashes.length; i++) {
+            if (!java.security.MessageDigest.isEqual(hashes[i].getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                    wanted.getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
+                continue;
+            }
+            String[] left = new String[hashes.length - 1];
+            int k = 0;
+            for (int j = 0; j < hashes.length; j++) {
+                if (j != i) {
+                    left[k++] = hashes[j];
+                }
+            }
+            user.setRecoveryHashes(left);
+            try {
+                savedOrThrow();
+            } catch (SaveFailedException e) {
+                user.setRecoveryHashes(hashes);
+                throw e;
+            }
+            audit(user.getUsername(), "LOGIN_RECOVERY_CODE", user.recoveryCodesLeft() + " left");
+            return true;
+        }
+        return false;
     }
 
     /** Turns it off, but only with the password and a current code. */
@@ -219,11 +259,14 @@ public class LedgerApp {
             return false;
         }
         String secret = user.getTotpSecret();
+        String[] hashes = user.getRecoveryHashes();
         user.setTotp("", false);
+        user.setRecoveryHashes(new String[0]);
         try {
             savedOrThrow();
         } catch (SaveFailedException e) {
             user.setTotp(secret, true);
+            user.setRecoveryHashes(hashes);
             throw e;
         }
         audit(user.getUsername(), "2FA_DISABLED", "");

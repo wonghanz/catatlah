@@ -583,7 +583,7 @@ final class StudentApi {
                 .field("goalSaved", MoneyUtil.plain(p.getGoalSavedSen()))
                 .field("goalDeadline", p.getGoalDeadline() == null ? "" : p.getGoalDeadline().toString())
                 .field("emergency", MoneyUtil.plain(p.getEmergencySavedSen())).field("age", p.getAge())
-                .field("twoFactor", u.hasTotp())
+                .field("twoFactor", u.hasTotp()).field("recoveryCodesLeft", u.recoveryCodesLeft())
                 .field("daysToPayday", ChronoUnit.DAYS.between(app.today(), p.nextPayday(app.today())));
         aiJson(j, u);
         return ApiReply.ok(j.end());
@@ -637,14 +637,21 @@ final class StudentApi {
     }
 
     private ApiReply twoFactorEnable(ApiRequest r, User u) throws ApiException {
+        String[] codes;
         try {
-            if (!app.twoFactorEnable(u, r.raw("code"))) {
-                throw new ApiException(400, "That code is not right. Check the clock on your phone and try again.");
-            }
+            codes = app.twoFactorEnable(u, r.raw("code"));
         } catch (IllegalStateException e) {
             throw new ApiException(400, e.getMessage());
         }
-        return ApiReply.ok(new JsonWriter().object().field("enabled", true).end());
+        if (codes == null) {
+            throw new ApiException(400, "That code is not right. Check the clock on your phone and try again.");
+        }
+        JsonWriter j = new JsonWriter().object().field("enabled", true).field("recoveryCodesLeft", codes.length)
+                .name("recoveryCodes").array();
+        for (String code : codes) {
+            j.value(code);
+        }
+        return ApiReply.ok(j.end().end());
     }
 
     private ApiReply twoFactorDisable(ApiRequest r, User u) throws ApiException {

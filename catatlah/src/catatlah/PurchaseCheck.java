@@ -78,6 +78,9 @@ public class PurchaseCheck {
         return 0;
     }
 
+    /** The CAUTION sentence, built from whichever numbers actually fired (there can be two causes). */
+    private final StringBuilder cautionReason = new StringBuilder();
+
     private void found(String v, String reason) {
         if (verdict == null || rank(v) > rank(verdict)) {
             verdict = v;
@@ -109,14 +112,21 @@ public class PurchaseCheck {
             boolean thinDaily = dailyRoomSen * 10 < MIN_DAILY_ROOM_SEN * 15;
             if (thinBuffer || thinDaily) {
                 found(CAUTION, "Affordable, but it leaves " + MoneyUtil.format(marginSen) + " spare before payday.");
+                cautionReason.append("Affordable, but it leaves ").append(MoneyUtil.format(marginSen))
+                        .append(" spare before payday.");
             }
         }
         if (goalDelayDays >= GOAL_DELAY_DAYS) {
             found(DELAYS_GOAL, "This pushes your goal back about " + goalDelayDays + " days.");
         }
         if (cycleIncomeSen > 0 && bnplNext30Sen * 100 > cycleIncomeSen * BNPL_PERCENT_OF_INCOME) {
-            found(CAUTION, "Instalments due in the next 30 days are " + MoneyUtil.format(bnplNext30Sen)
-                    + ", a large share of your income.");
+            String now = "Instalments due in the next 30 days are " + MoneyUtil.format(bnplNext30Sen)
+                    + ", a large share of your income.";
+            found(CAUTION, now);
+            if (cautionReason.length() > 0) {
+                cautionReason.append(' ');
+            }
+            cautionReason.append(now);
         }
         if (verdict == null) {
             verdict = SAFE;
@@ -139,7 +149,9 @@ public class PurchaseCheck {
             return "You can afford " + item + ", but it pushes your goal back about " + goalDelayDays + " days.";
         }
         if (verdict.equals(CAUTION)) {
-            return "Affordable, but it leaves " + MoneyUtil.format(marginSen) + " spare before payday.";
+            // Never explain a CAUTION caused by instalments with a sentence about spare money: say what fired.
+            return cautionReason.length() > 0 ? cautionReason.toString()
+                    : "Affordable, but it leaves " + MoneyUtil.format(marginSen) + " spare before payday.";
         }
         return "Fits your plan: " + MoneyUtil.format(marginSen) + " spare before payday, "
                 + MoneyUtil.format(dailyRoomSen) + " a day.";
@@ -161,7 +173,9 @@ public class PurchaseCheck {
 
     /** Every number the explanation is allowed to use (for checking AI text). */
     public String facts() {
-        return workings() + " " + explain() + " " + MoneyUtil.format(costSen);
+        // The instalment and income figures are included so the AI can cite the real reason for a CAUTION.
+        return workings() + " " + explain() + " " + MoneyUtil.format(costSen) + " "
+                + MoneyUtil.format(bnplNext30Sen) + " " + MoneyUtil.format(cycleIncomeSen);
     }
 
     public String getVerdict() {

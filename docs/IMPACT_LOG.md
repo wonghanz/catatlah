@@ -738,3 +738,80 @@ cd catatlah && sh build.sh            # 194 passed, 0 failed
 No recovery path yet if the phone is lost (`W-4`: eight one-time codes stored as hashes), and three small
 findings from the original audit remain: `S8` (fsync), `S9` (a data path that is not a regular file), `L12`
 (a BNPL-only CAUTION explained by a sentence about spare money).
+
+---
+
+## Day 10 — 2026-11-21 (tenth session)
+
+Starting point: `d492e67`, 194 tests green. The last three findings, and the hole day 9 opened: a lost phone
+had no way back in.
+
+### Impact 1 · A lost phone has a way back in: eight one-time recovery codes
+
+Turning two-factor on now returns eight codes like `PQQ7U-JETNS`, shown once. Only their SHA-256 hashes are
+stored (`users.txt` v4, `;`-separated), so the file never holds a usable code. A recovery code can replace the
+6-digit code at login, and is deleted from the list the moment it is used; typing it without the dash or in
+lower case still works.
+
+| Probe | Before | After |
+|---|---|---|
+| enable 2FA, look at the reply | no `recoveryCodes` field | **8 codes** (`PQQ7U-JETNS`, …) |
+| log in with one of them | no such path | `200` |
+| log in with the same code again | — | `401` (it was deleted) |
+| `users.txt` | — | hashes only; neither `PQQ7U-JETNS` nor `PQQ7UJETNS` appears |
+
+Files: `RecoveryCodes.java` (new), `User.java`, `DataStore.java` (header v4), `LedgerApp.java`
+(`useRecoveryCode` with roll-back), `Api.java`, `StudentApi.java`, `web/index.html`, `web/js/app.js`.
+Tests: 1 case (model + HTTP, including the replay).
+
+### Impact 2 · A folder where a table should be is refused, not shown as an empty book
+
+`readRows` returned "empty" for any path that was not a regular file, so `data/entries.txt` being a directory
+looked like a fresh ledger with nothing in it — and the next save then failed half-way. It now throws with the
+file name, which `Main` turns into "Could not open the data folder: entries.txt … is not a regular file".
+
+| Probe | Before | After |
+|---|---|---|
+| `data/entries.txt` is a folder | opened an empty book without a word | `refused: entries.txt in the data folder is not a regular file: …` |
+| a genuinely new data folder | empty book | empty book (unchanged) |
+
+Files: `DataStore.java`. Tests: 1 case.
+
+### Impact 3 · A CAUTION caused by instalments is no longer explained by spare money
+
+The CAUTION sentence was hardcoded to "it leaves RM X spare before payday", so a purchase flagged because
+RM 200.01 of instalments are due was explained with "it leaves RM 1,950.00 spare" — the opposite of the
+reason. The sentence is now built from whichever numbers fired (there can be two), and `facts()` includes the
+instalment and income figures so the AI may cite them.
+
+| Probe | Before | After |
+|---|---|---|
+| `PurchaseCheck(avail 2000, cost 50, income 1000, bnpl 200.01)` | `CAUTION` — "Affordable, but it leaves RM 1,950.00 spare before payday." | `CAUTION` — "Instalments due in the next 30 days are RM 200.01, a large share of your income." |
+| can the AI cite it? | `facts()` had no `200.01` | `facts()` contains `200.01` |
+
+Files: `PurchaseCheck.java`. Tests: 1 case.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 194 green | **197 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 3 / 3 | **0 / 3** |
+| Classes | 55 | **56** |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 197 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. Turn two-factor on: eight codes are shown once. Type one at the login form instead of the 6-digit code: in.
+   Type the same one again: refused.
+2. `mkdir data/entries.txt` and start: the app refuses with the file name instead of showing an empty book.
+3. Decide → a purchase with a large instalment due: the sentence talks about the instalments, not spare money.
+
+### Still open
+
+`S8` (fsync) is the only audit row left, and it is a documentation-level item: a unit test cannot observe a
+cache loss. Day 11 is the demo pass — a three-minute script and measured p50/p95 timings.

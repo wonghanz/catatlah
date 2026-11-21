@@ -1,6 +1,7 @@
 package catatlah;
 
 import static catatlah.TestRunner.check;
+import static catatlah.TestRunner.contains;
 import static catatlah.TestRunner.eq;
 import static catatlah.TestRunner.invalid;
 import static catatlah.TestRunner.suite;
@@ -60,6 +61,14 @@ final class FeatureTests {
         });
         test("payday today counts as one day", () -> {
             eq(9000L, pc(true, 10000, 0, 1000, 0, 0, 0, 0).getDailyRoomSen(), "P = max(P, 1)");
+        });
+
+        test("a BNPL-only CAUTION is explained by the instalments, not by spare money", () -> {
+            PurchaseCheck c = pc(true, 200000, 0, 5000, 10, 0, 100000, 20001);
+            eq(PurchaseCheck.CAUTION, c.getVerdict(), "verdict");
+            contains(c.explain(), "Instalments due in the next 30 days", "the real reason");
+            check(!c.explain().startsWith("Affordable"), "not the generic spare-money sentence");
+            contains(c.facts(), "200.01", "the AI can cite the instalment figure");
         });
 
         suite("SplitBill");
