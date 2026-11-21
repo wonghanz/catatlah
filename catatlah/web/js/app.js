@@ -618,6 +618,27 @@ function wireMe() {
     await loadAudit();
     toast("History checked ✓");
   }));
+  $("#m-2fa-start").addEventListener("click", guard(async () => {
+    const r = await api("/api/2fa/setup", {});
+    $("#m-2fa-secret").textContent = r.secret;
+    $("#m-2fa-setup").classList.remove("hidden");
+    $("#m-2fa-start").classList.add("hidden");
+    toast("Key ready — add it to your app");
+  }));
+  $("#m-2fa-enable").addEventListener("click", guard(async () => {
+    await api("/api/2fa/enable", { code: $("#m-2fa-code").value });
+    $("#m-2fa-setup").classList.add("hidden");
+    $("#m-2fa-off-box").classList.remove("hidden");
+    $("#m-2fa-state").textContent = "On — a code is needed after the password.";
+    toast("Two-factor is on ✓");
+  }));
+  $("#m-2fa-off").addEventListener("click", guard(async () => {
+    await api("/api/2fa/disable", { password: $("#m-2fa-password").value, code: $("#m-2fa-off-code").value });
+    $("#m-2fa-off-box").classList.add("hidden");
+    $("#m-2fa-start").classList.remove("hidden");
+    $("#m-2fa-state").textContent = "Off — a password is enough.";
+    toast("Two-factor is off");
+  }));
   $("#m-password").addEventListener("submit", guard(async (ev) => {
     const form = ev.currentTarget;
     await api("/api/password", formData(form));
@@ -652,6 +673,9 @@ function fillProfile(p) {
     if (f[k]) f[k].value = p[k] ?? "";
   }
   if (!p.payday) f.payday.value = "";
+  $("#m-2fa-state").textContent = p.twoFactor ? "On — a code is needed after the password." : "Off — a password is enough.";
+  $("#m-2fa-start").classList.toggle("hidden", !!p.twoFactor);
+  $("#m-2fa-off-box").classList.toggle("hidden", !p.twoFactor);
   setUsage(p.ai);
 }
 

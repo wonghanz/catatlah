@@ -37,7 +37,7 @@ public final class DataStore {
     static final String COMMIT = "commit.txt";
 
     private static final String[] HEADERS = {
-            USERS, "# CATATLAH users v2: username|passwordHash|created",
+            USERS, "# CATATLAH users v3: username|passwordHash|created|totpSecret|totpOn",
             ENTRIES, "# CATATLAH entries v1: id|username|type|amountSen|category-or-from|description|date|source",
             PROFILES, "# CATATLAH profiles v2: username|cashSen|paydayDay|budgetSen|goalTitle|goalTargetSen|goalSavedSen"
                     + "|goalDeadline|emergencySen|age|tourDone",

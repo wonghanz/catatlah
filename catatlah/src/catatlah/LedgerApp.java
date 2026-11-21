@@ -180,6 +180,61 @@ public class LedgerApp {
         return true;
     }
 
+    /** Creates a key and remembers it, but leaves the second step off until a code proves the app works. */
+    public String twoFactorSetup(User user) {
+        String secret = Totp.newSecret();
+        user.setTotp(secret, false);
+        audit(user.getUsername(), "2FA_SETUP", "");
+        savedOrThrow();
+        return secret;
+    }
+
+    /** Turns the second step on when the given code is right; the setting is rolled back if the save fails. */
+    public boolean twoFactorEnable(User user, String code) {
+        if (user.getTotpSecret().isEmpty()) {
+            throw new IllegalStateException("Start the two-factor setup first.");
+        }
+        if (!Totp.verify(user.getTotpSecret(), code, System.currentTimeMillis() / 1000)) {
+            return false;
+        }
+        String secret = user.getTotpSecret();
+        user.setTotp(secret, true);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            user.setTotp(secret, false);
+            throw e;
+        }
+        audit(user.getUsername(), "2FA_ENABLED", "");
+        return true;
+    }
+
+    /** Turns it off, but only with the password and a current code. */
+    public boolean twoFactorDisable(User user, char[] password, String code) {
+        if (!user.hasTotp()) {
+            return true;
+        }
+        if (!PasswordHasher.matches(password, user.getPasswordHash())
+                || !Totp.verify(user.getTotpSecret(), code, System.currentTimeMillis() / 1000)) {
+            return false;
+        }
+        String secret = user.getTotpSecret();
+        user.setTotp("", false);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            user.setTotp(secret, true);
+            throw e;
+        }
+        audit(user.getUsername(), "2FA_DISABLED", "");
+        return true;
+    }
+
+    /** A login that had the right password but not the right code is recorded too. */
+    void twoFactorFailed(User user) {
+        audit(user.getUsername(), "LOGIN_2FA_FAILED", "");
+    }
+
     public void logout(User user) {
         clearUndo(user.getUsername());
         audit(user.getUsername(), "LOGOUT", "");

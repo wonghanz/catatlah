@@ -34,6 +34,8 @@
                 <input name="username" required maxlength="20" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"></label>
               <label class="icon-field"><i data-i="lock"></i>
                 <input name="password" type="password" required autocomplete="current-password" placeholder="Password" aria-label="Password"></label>
+              <label class="icon-field"><i data-i="smartphone"></i>
+                <input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code (if you turned it on)" aria-label="Two-factor code"></label>
               <button class="foil-button" type="submit"><i data-i="login"></i>Open</button>
             </form>
             <form id="register-form" class="auth-form hidden">
@@ -263,6 +265,25 @@
                 <input name="next" type="password" required minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password"></label>
               <button class="ghost-button" type="submit"><i data-i="check"></i>Change</button>
             </form>
+            <div class="card">
+              <h4><i data-i="smartphone"></i> Two-factor login</h4>
+              <p class="meta small" id="m-2fa-state">Off — a password is enough.</p>
+              <button class="ghost-button" id="m-2fa-start" type="button"><i data-i="smartphone"></i>Set up</button>
+              <div id="m-2fa-setup" class="hidden">
+                <p class="meta small">Add this key to your authenticator app, then type the code it shows.</p>
+                <p class="copy-text" id="m-2fa-secret"></p>
+                <label class="icon-field"><i data-i="lock"></i>
+                  <input id="m-2fa-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="6-digit code"></label>
+                <button class="foil-button small" id="m-2fa-enable" type="button"><i data-i="check"></i>Turn on</button>
+              </div>
+              <div id="m-2fa-off-box" class="hidden">
+                <label class="icon-field"><i data-i="lock"></i>
+                  <input id="m-2fa-password" type="password" placeholder="Password" aria-label="Password"></label>
+                <label class="icon-field"><i data-i="lock"></i>
+                  <input id="m-2fa-off-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="6-digit code"></label>
+                <button class="ghost-button" id="m-2fa-off" type="button"><i data-i="close"></i>Turn off</button>
+              </div>
+            </div>
             <p class="meta small" id="m-audit">History: checking the chain…</p>
             <button class="ghost-button" id="m-audit-check" type="button"><i data-i="lock"></i>Check history chain</button>
           </details>

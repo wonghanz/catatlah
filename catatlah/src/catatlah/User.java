@@ -11,6 +11,9 @@ public final class User {
     private final String username;
     private String passwordHash;
     private final LocalDate created;
+    /** Base32 TOTP key, empty when two-factor login was never set up. */
+    private String totpSecret = "";
+    private boolean totpEnabled;
 
     public User(String username, String passwordHash, LocalDate created) {
         if (!validUsername(username)) {
@@ -51,15 +54,36 @@ public final class User {
         return created;
     }
 
-    /** users.txt: username|passwordHash|created */
+    /** True when this account needs a 6-digit code after the password. */
+    public boolean hasTotp() {
+        return totpEnabled && !totpSecret.isEmpty();
+    }
+
+    public String getTotpSecret() {
+        return totpSecret;
+    }
+
+    /** Turns the second step on or off; an empty secret always means off. */
+    public void setTotp(String secret, boolean enabled) {
+        this.totpSecret = secret == null ? "" : secret.trim();
+        this.totpEnabled = enabled && !this.totpSecret.isEmpty();
+    }
+
+    /** users.txt: username|passwordHash|created|totpSecret|totpOn (the last two were added later). */
     public String[] toFields() {
-        return new String[]{username, passwordHash, created.toString()};
+        return new String[]{username, passwordHash, created.toString(), totpSecret, totpEnabled ? "1" : "0"};
     }
 
     public static User fromFields(String[] f) {
         if (f.length < 3) {
-            throw new IllegalArgumentException("User line has " + f.length + " fields, expected 3");
+            throw new IllegalArgumentException("User line has " + f.length + " fields, expected 3 or 5");
         }
-        return new User(f[0], f[1], LocalDate.parse(f[2]));
+        User user = new User(f[0], f[1], LocalDate.parse(f[2]));
+        if (f.length >= 5) {
+            user.setTotp(f[3], "1".equals(f[4]));
+        } else if (f.length == 4) {
+            user.setTotp(f[3], false);
+        }
+        return user;
     }
 }

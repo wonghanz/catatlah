@@ -27,7 +27,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 189 tests, make out/catatlah.jar
+./build.sh      # compile, run all 194 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 ```
 
@@ -101,7 +101,7 @@ Without a key the app still works fully and the companion uses the book's own ru
 | **Decide** | Can I afford this? gives SAFE, CAUTION, DELAYS_GOAL, DEFER_TO_PAYDAY, OVER_BUDGET or INSUFFICIENT_DATA, with the working. Split a bill: exact shares, who pays whom, and the option to record your share and who owes you. |
 | **Owed** | Friends who owe you, by age. Reminder drafts in English, Malay or Chinese, at most 2 a week per friend. Instalment plans. |
 | **Companion** | Ask in any language. A suggested entry needs your OK, and its amount must be one you typed. |
-| **Me** | Your numbers (cash, payday, budget, goal), First Ink readiness steps, the monthly report and the Spend Wrap card (both saved to `data/reports/`), password change |
+| **Me** | Your numbers (cash, payday, budget, goal), First Ink readiness steps, the monthly report and the Spend Wrap card (both saved to `data/reports/`), password change, two-factor login and the history-chain check |
 
 **Take the numbers out:** the month can be downloaded as a CSV (Me → **CSV**, or `GET /api/export?month=YYYY-MM`):
 one row per entry, expenses negative, a UTF-8 BOM so Excel reads Malay and Chinese, and three summary rows.
@@ -132,6 +132,7 @@ them and prints OK, MISSING or CHANGED for each.
 ## Security
 
 - **Passwords:** 8+ characters, stored only as PBKDF2-HMAC-SHA256 with a salt per user. Wrong passwords are logged in `audit.txt` but never lock the account (this is a local test app).
+- **Two-factor:** optional. TOTP (RFC 6238) with the JDK's own `HmacSHA1` and no library: set it up in Settings, add the key to any authenticator app, and every login then needs the 6-digit code after the password. Codes are accepted for one 30-second step either side of now; turning it off needs the password *and* a current code.
 - **Sessions:** random 256-bit tokens in memory. The cookie is HttpOnly and SameSite=Strict, and Secure when `COOKIE_SECURE=true` (set behind HTTPS). A `HOST` reachable from the network with `COOKIE_SECURE` off is refused at start-up, so the session can never travel in clear text; HSTS is sent once the cookie is Secure. Sessions end after 2 hours idle or 12 hours in total. Changing the password logs out other devices.
 - **Requests that change data:** must be JSON from the same site (cross-site forms get 415 or 403). Bodies are capped at 256 KB. Every input is checked on the server.
 - **Headers:** a strict Content-Security-Policy (no inline script or style), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.

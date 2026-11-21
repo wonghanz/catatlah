@@ -72,7 +72,8 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | done · day 8 |
 | W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | done · day 3 |
 | W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | done · day 7 |
-| W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | todo |
+| W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | done · day 9 |
+| W-4 | S3 | Recovery codes for a lost phone (8 one-time codes, hashes only) | — | todo |
 
 ## Planned order
 
@@ -96,12 +97,14 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 8 (done)** — W9 (HEAD, 405 `Allow`, reports are POST), W10 (a network host without
   COOKIE_SECURE is refused, HSTS when secure), S6 (timestamped `.bad-backup`). Theme: *polish the last
   rough edges of the web layer.*
-- **Day 9** — W-3: TOTP two-factor login (JDK `HmacSHA1` + Base32, recovery codes in `users.txt`), the
-  biggest trust feature left. Theme: *the student's account can be protected beyond a password.*
+- **Day 9 (done)** — W-3: TOTP two-factor login (JDK `HmacSHA1` + Base32, `users.txt` v3, setup /
+  enable / disable, login enforcement, Settings card). Recovery codes are still open (see below).
+  Theme: *the student's account can be protected beyond a password.*
+- **Day 10** — recovery codes for a lost phone (`W-4`), then the three remaining small findings: S8
+  (fsync), S9 (a data path that is not a regular file), L12 (a BNPL-only CAUTION explained wrongly).
+  Theme: *nothing left in the audit is unaddressed.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).
-- **Day 7** — W-3 (2FA) if the demo still needs a trust feature; otherwise polish and a measured
-  performance report (p50/p95 for `/api/home`, `/api/entries`, `/api/companion`).
 
 Anything not on this list stays out: no new screens without a number behind them.

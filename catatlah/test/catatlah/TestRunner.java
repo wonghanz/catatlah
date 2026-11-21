@@ -105,6 +105,7 @@ final class TestRunner {
         TrustTests.run();
         HardeningTests.run();
         PropertyTests.run();
+        TwoFactorTests.run();
         StorageTests.run();
         AiTests.run();
         EndToEndTests.run();

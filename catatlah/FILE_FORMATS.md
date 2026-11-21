@@ -16,11 +16,13 @@ damage writes a new, differently named copy, so an earlier recovery is never ove
 
 The accounts table. One row per person who signed up. There are no roles and no admin.
 
-`username|passwordHash|created`
+`username|passwordHash|created|totpSecret|totpOn`
 
 | Field | Meaning |
 |---|---|
 | username | 3–20 characters: lowercase letters, digits, `_`. Unique (the key used by every other file). |
+| totpSecret | Base32 key for the second login step, empty when it was never set up. |
+| totpOn | `1` when the 6-digit code is required after the password, `0` otherwise. Rows written before this column exist (3 fields) still load, with the second step off. |
 | passwordHash | `pbkdf2$iterations$salt$hash` (PBKDF2-HMAC-SHA256, random 16-byte salt). The password itself is never stored. |
 | created | date the account was made |
 

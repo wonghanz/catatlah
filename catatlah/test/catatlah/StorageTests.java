@@ -100,7 +100,7 @@ final class StorageTests {
                 eq("pbkdf2$1$aa$bb", u2.find("aina").getPasswordHash(), "password hash");
                 eq(TODAY.minusDays(3), u2.find("ben_2").getCreated(), "created date");
                 String usersTxt = Files.readString(dir.resolve(DataStore.USERS), StandardCharsets.UTF_8);
-                contains(usersTxt, "# CATATLAH users v2: username|passwordHash|created", "users header");
+                contains(usersTxt, "# CATATLAH users v3: username|passwordHash|created|totpSecret|totpOn", "users header");
                 contains(usersTxt, "aina|pbkdf2$1$aa$bb|" + TODAY, "users row is username|hash|created");
                 eq("Nasi | lemak \\ special", l2.findById("E00001").getDescription(), "description");
                 eq("Mum", l2.findById("E00002").extraField(), "income from");

@@ -139,6 +139,11 @@ final class Api {
         if (user == null) {
             throw new ApiException(401, "Wrong username or password.");
         }
+        if (user.hasTotp() && !Totp.verify(user.getTotpSecret(), r.raw("code"),
+                System.currentTimeMillis() / 1000)) {
+            app.twoFactorFailed(user);
+            throw new ApiException(401, "That code is not right or it has expired. Codes change every 30 seconds.");
+        }
         return loggedIn(user);
     }
 

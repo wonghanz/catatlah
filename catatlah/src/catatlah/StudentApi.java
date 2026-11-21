@@ -90,6 +90,15 @@ final class StudentApi {
                 }
                 return ApiReply.ok(new JsonWriter().object()
                         .field("done", app.getProfiles().forUser(u.getUsername()).isTourDone()).end());
+            case "/api/2fa/setup":
+                Api.need(r, "POST");
+                return twoFactorSetup(u);
+            case "/api/2fa/enable":
+                Api.need(r, "POST");
+                return twoFactorEnable(r, u);
+            case "/api/2fa/disable":
+                Api.need(r, "POST");
+                return twoFactorDisable(r, u);
             case "/api/audit":
                 Api.need(r, "GET");
                 return audit();
@@ -574,6 +583,7 @@ final class StudentApi {
                 .field("goalSaved", MoneyUtil.plain(p.getGoalSavedSen()))
                 .field("goalDeadline", p.getGoalDeadline() == null ? "" : p.getGoalDeadline().toString())
                 .field("emergency", MoneyUtil.plain(p.getEmergencySavedSen())).field("age", p.getAge())
+                .field("twoFactor", u.hasTotp())
                 .field("daysToPayday", ChronoUnit.DAYS.between(app.today(), p.nextPayday(app.today())));
         aiJson(j, u);
         return ApiReply.ok(j.end());
@@ -615,6 +625,33 @@ final class StudentApi {
             throw new ApiException(500, "Could not save. Please try again.");
         }
         return profile(u);
+    }
+
+    /** Starts two-factor setup and returns the key plus the otpauth:// link the app reads. */
+    private ApiReply twoFactorSetup(User u) throws ApiException {
+        String secret = app.twoFactorSetup(u);
+        return ApiReply.ok(new JsonWriter().object().field("secret", secret)
+                .field("uri", Totp.uri(u.getUsername(), secret))
+                .field("digits", Totp.DIGITS).field("period", Totp.PERIOD_SECONDS)
+                .field("enabled", false).end());
+    }
+
+    private ApiReply twoFactorEnable(ApiRequest r, User u) throws ApiException {
+        try {
+            if (!app.twoFactorEnable(u, r.raw("code"))) {
+                throw new ApiException(400, "That code is not right. Check the clock on your phone and try again.");
+            }
+        } catch (IllegalStateException e) {
+            throw new ApiException(400, e.getMessage());
+        }
+        return ApiReply.ok(new JsonWriter().object().field("enabled", true).end());
+    }
+
+    private ApiReply twoFactorDisable(ApiRequest r, User u) throws ApiException {
+        if (!app.twoFactorDisable(u, r.password("password"), r.raw("code"))) {
+            throw new ApiException(403, "The password or the code is not right.");
+        }
+        return ApiReply.ok(new JsonWriter().object().field("enabled", false).end());
     }
 
     private ApiReply audit() throws ApiException {

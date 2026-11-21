@@ -656,3 +656,85 @@ cd catatlah && sh build.sh            # 189 passed, 0 failed
 
 Day 9 is the biggest trust feature left: TOTP two-factor login (JDK `HmacSHA1` + Base32, recovery codes),
 then the demo polish pass.
+
+---
+
+## Day 9 — 2026-11-21 (ninth session)
+
+Starting point: `0c932ca`, 189 tests green. The biggest trust feature left: a password alone should not be
+the only thing between someone and a student's ledger.
+
+### Impact 1 · TOTP that matches the RFC, written on the JDK only
+
+`Totp.java` implements RFC 6238 with `HmacSHA1` and a hand-written Base32 (no library): 160-bit keys, a
+30-second step, six digits, and one step either side of now accepted so a phone with a slightly wrong clock
+still works. The RFC 6238 appendix vectors are part of the test suite.
+
+| Check | Result |
+|---|---|
+| RFC vectors at T=59, 1111111109, 1111111111, 1234567890, 2000000000, 20000000000 | all six match (e.g. `287082`, `081804`, `279037`) |
+| step −1 / step +1 accepted, ±2 refused | as specified |
+| `"12345"`, `"abcdef"`, `""`, empty key | refused |
+| Base32 round trip of the RFC secret | `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` |
+
+Files: `Totp.java` (new). Tests: 3 cases.
+
+### Impact 2 · An account can now require the code, and old accounts are untouched
+
+`users.txt` gained two columns (`totpSecret|totpOn`), appended so a row written before today still loads
+with the second step off. With 2FA on, `/api/login` needs `code` after a correct password; a wrong or stale
+code is refused and written to the audit log as `LOGIN_2FA_FAILED`.
+
+| Probe | Before | After |
+|---|---|---|
+| `POST /api/2fa/setup` | `404 No such page` | `200` with a 32-character key and an `otpauth://` link |
+| enable with a code from an **independent** implementation in the probe | — | `200 {"enabled":true}` (the two implementations agree) |
+| login with the password only | `200 {"user":…}` | `401 "That code is not right or it has expired…"` |
+| login with password + current code | code ignored | `200` |
+| login with password + the previous step's code | — | `200` (clock tolerance) |
+
+Files: `User.java`, `DataStore.java` (header v3), `LedgerApp.java` (setup/enable/disable with roll-back),
+`Api.java`, `FILE_FORMATS.md`. Tests: 2 cases (row compatibility + the whole HTTP flow).
+
+### Impact 3 · A student can turn it on and off without a terminal
+
+Settings gained a **Two-factor login** card: *Set up* shows the key to type into an authenticator app, the
+6-digit field turns it on, and turning it off asks for the password plus a current code. The login form has an
+optional code field, always visible, so no endpoint leaks which accounts use 2FA.
+
+| Check | Result |
+|---|---|
+| `/api/profile` reports `twoFactor` | `true` after enabling, `false` after disabling |
+| disable with a wrong password | `403`, second step stays on |
+| disable with password + code | `200`, then the password alone logs in again |
+| every id the new script uses exists in the page | covered by the existing static test |
+
+Files: `StudentApi.java` (routes), `web/index.html`, `web/js/app.js`, `web/js/icons.js` (`smartphone`).
+Tests: the HTTP flow case above.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 189 green | **194 green** (`sh build.sh`) |
+| New regression tests | — | 5 |
+| Classes | 54 | **55** |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 194 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. Me → Settings → **Two-factor login → Set up**: a 32-character key appears.
+2. Put the key in any authenticator app (`otpauth://totp/CATATLAH:yourname?secret=…&issuer=CATATLAH`),
+   type the 6 digits, **Turn on**.
+3. Log out and log in with only the password: refused. Add the current code: in. Turn it off again with
+   password + code and the password alone works.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+No recovery path yet if the phone is lost (`W-4`: eight one-time codes stored as hashes), and three small
+findings from the original audit remain: `S8` (fsync), `S9` (a data path that is not a regular file), `L12`
+(a BNPL-only CAUTION explained by a sentence about spare money).
