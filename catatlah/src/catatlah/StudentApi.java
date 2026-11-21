@@ -99,6 +99,9 @@ final class StudentApi {
             case "/api/companion":
                 Api.need(r, "POST");
                 return companion(r, u);
+            case "/api/export":
+                Api.need(r, "GET");
+                return export(r, u);
             case "/api/report":
                 Api.need(r, "GET");
                 return report(r, u, false);
@@ -649,6 +652,25 @@ final class StudentApi {
     }
 
     // ---------------------------------------------------------------- reports
+
+    /** The month's entries as a CSV download: Excel-ready, one row per entry, three summary rows. */
+    private ApiReply export(ApiRequest r, User u) throws ApiException {
+        YearMonth now = YearMonth.from(app.today());
+        YearMonth month = now;
+        if (!r.query("month").isEmpty()) {
+            try {
+                month = YearMonth.parse(r.query("month"));
+            } catch (RuntimeException e) {
+                throw new ApiException(400, "Use a month like " + now + ".");
+            }
+            if (month.isAfter(now) || month.isBefore(now.minusYears(5))) {
+                throw new ApiException(400, "Choose a past or current month.");
+            }
+        }
+        String csv = CsvStatement.month(app.getLedger(), u.getUsername(), month);
+        return ApiReply.file(csv, "text/csv; charset=utf-8",
+                u.getUsername() + "-catatlah-" + month + ".csv");
+    }
 
     private ApiReply report(ApiRequest r, User u, boolean wrap) throws ApiException {
         YearMonth now = YearMonth.from(app.today());

@@ -497,3 +497,87 @@ cd catatlah && sh build.sh            # 176 passed, 0 failed
 The reliability backlog is now low: `W9` (HEAD/405 semantics), `W10` (Secure cookie on a LAN), `S6`
 (timestamped bad-backup), `S8` (fsync). Day 7 switches to product: CSV statement export, an export bundle
 with a manifest, and property tests over the split maths.
+
+---
+
+## Day 7 — 2026-11-21 (seventh session)
+
+Starting point: `a6236c2`, 176 tests green. The reliability backlog is down to polish, so this session is
+the product side: a student (or a judge) can now take the numbers out and check them.
+
+### Impact 1 · A month can be downloaded as a real CSV
+
+`GET /api/export?month=YYYY-MM` answers with `text/csv` and a download name instead of JSON: a UTF-8 BOM
+(Excel on Windows needs it for Malay and Chinese), a header row, one row per entry with expenses negative,
+fields quoted when they contain a comma, and three summary rows. `ApiReply` gained a content type and file
+name so any route can answer with a file.
+
+| Probe | Before | After |
+|---|---|---|
+| `GET /api/export?month=2026-11` | `404 {"error":"No such page."}` | `200 text/csv`, `attachment; filename="aina-catatlah-2026-11.csv"` |
+| body | — | `<BOM>Date,Type,Description,Category,Amount (RM),Source,ID` … `"Lunch, with Ali"`, `-12.00` |
+| a future month or junk | — | `400` with the reason |
+
+Files: `CsvStatement.java` (new), `ApiReply.java`, `WebServer.java`, `StudentApi.java`, `web/index.html`,
+`web/js/app.js` (Me → **CSV**). Tests: 1 case.
+
+### Impact 2 · The whole book can be exported and verified
+
+`java -jar out/catatlah.jar --export <folder>` copies the nine data files and writes `manifest.txt` with a
+SHA-256 and a size per file plus a root hash over those lines. `--verify-export <folder>` recomputes
+everything and prints OK / MISSING / CHANGED, exiting 1 when anything moved. Reports are left out because
+they are derived and can be regenerated.
+
+| Probe | Before | After |
+|---|---|---|
+| `--export` | no such flag | `Exported 8 files … root 14a63508…` |
+| `--verify-export` on a fresh copy | — | `OK` ×8, `Export verified: 8 files match the manifest.`, exit 0 |
+| verify after appending one row to `entries.txt` | — | `CHANGED entries.txt`, `Export does NOT match its manifest.`, exit 1 |
+
+Files: `DataExport.java` (new), `Main.java` (`--export`, `--verify-export`). Tests: 1 case (export →
+verify → tamper → missing file).
+
+### Impact 3 · Property tests: the invariants hold for every input, and they bite
+
+Five properties run over generated inputs (a seeded LCG, so a failure is reproducible): equal shares add up
+and settle in at most n−1 transfers (400 totals × 8 head counts × every payer), percentage shares always add
+up (400 random splits), a zero or negative total is refused, every amount reads back as the same sen
+(~2,000 round-trips through `plain`, `format` and the sentence parser), and category percentages add up to
+exactly 100 (300 random category sets).
+
+Run against the code from **before day 1** (`f8e9384`), the same suite fails three of five — the tests catch
+the very bugs fixed that day:
+
+| Property | `f8e9384` (before day 1) | Today |
+|---|---|---|
+| zero/negative split total refused | **FAIL** (`percentShares(0)` returned money) | pass |
+| amounts read back as the same sen | **FAIL** (`RM 1,006.98` read as `1.00`) | pass |
+| percentages add up to 100 | **FAIL** (`101` for three categories) | pass |
+| shares add up, ≤ n−1 transfers | pass | pass |
+| percentage shares add up | pass | pass |
+
+Files: `PropertyTests.java` (new), `TestRunner.java`. Tests: 5 properties in one suite.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 176 green | **183 green** (`sh build.sh`) |
+| New regression tests | — | 7 |
+| Property checks per run | — | 25k+ settlements, 2k amount round-trips, 400 random splits |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 183 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080 → Me → CSV
+```
+
+1. Me → **CSV** downloads `aina-catatlah-2026-11.csv`; open it in Excel: amounts in RM, totals at the bottom.
+2. `java -Dledger.data=data -jar out/catatlah.jar --export /tmp/copy` then `--verify-export /tmp/copy`:
+   eight `OK` lines and exit 0. Append a row to `/tmp/copy/entries.txt` and verify again: `CHANGED`, exit 1.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+Day 8 is the last of the web polish: `W9` (HEAD and 405 semantics, and a GET that writes a file), `W10`
+(Secure cookie off on a LAN and no HSTS), `S6` (the `.bad-backup` of a damaged file is overwritten).

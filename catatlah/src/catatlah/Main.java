@@ -44,8 +44,12 @@ public final class Main {
         }
         AIConfig ai = AIConfig.fromConfig(env);
         boolean console = false;
-        for (String a : args) {
-            console |= a.equals("--console");
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--console")) {
+                console = true;
+            } else if (args[i].equals("--export") || args[i].equals("--verify-export")) {
+                System.exit(exportOrVerify(args[i], i + 1 < args.length ? args[i + 1] : "", data, today));
+            }
         }
         String demoUser = env.get("DEMO_USERNAME", "");
         String demoPassword = env.get("DEMO_PASSWORD", "");
@@ -60,6 +64,25 @@ public final class Main {
             System.exit(run(System.in, out, data, ai, today, ink, System.console() != null));
         }
         System.exit(startWeb(env, data, ai, today, demoUser, demoPassword) ? 0 : 2);
+    }
+
+    /** Handles --export <folder> and --verify-export <folder>. Returns the exit code. */
+    private static int exportOrVerify(String flag, String folder, Path data, LocalDate today) {
+        if (folder.isBlank()) {
+            System.out.println("Use: " + flag + " <folder>");
+            return 2;
+        }
+        try {
+            if (flag.equals("--export")) {
+                String stamp = (today == null ? LocalDate.now(LedgerApp.ZONE) : today) + "T"
+                        + java.time.LocalTime.now(LedgerApp.ZONE).withNano(0);
+                return DataExport.export(data, Paths.get(folder), stamp, System.out);
+            }
+            return DataExport.verify(Paths.get(folder), System.out);
+        } catch (IOException e) {
+            System.out.println("Could not use " + folder + ": " + e.getMessage());
+            return 2;
+        }
     }
 
     /** Makes the local test account from config.txt if it is not in users.txt yet. */

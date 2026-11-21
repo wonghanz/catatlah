@@ -33,6 +33,7 @@ final class WebTests {
         String csp;
         String frame;
         String type;
+        String disposition;
     }
 
     /** A browser stand-in that keeps the session cookie. */
@@ -84,6 +85,7 @@ final class WebTests {
             r.csp = c.getHeaderField("Content-Security-Policy");
             r.frame = c.getHeaderField("X-Frame-Options");
             r.type = c.getHeaderField("Content-Type");
+            r.disposition = c.getHeaderField("Content-Disposition");
             if (r.cookie != null && r.cookie.startsWith(WebServer.COOKIE + "=")) {
                 String v = r.cookie.substring(WebServer.COOKIE.length() + 1, r.cookie.indexOf(';'));
                 cookie = v.isEmpty() ? null : v;

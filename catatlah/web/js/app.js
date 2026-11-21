@@ -630,6 +630,18 @@ function wireMe() {
     clear($("#m-report-out")).append(el("pre", { class: "paper" }, r.text),
       el("p", { class: "saved-to" }, icon("report"), ` data/${r.file}`));
   });
+  $("#m-csv").addEventListener("click", guard(async () => {
+    const month = $("#m-month").value || today.slice(0, 7);
+    const res = await fetch(`/api/export?month=${encodeURIComponent(month)}`, { credentials: "same-origin" });
+    if (!res.ok) {
+      throw new Error("Could not export that month.");
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    el("a", { href: url, download: `catatlah-${month}.csv` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("CSV downloaded ✓");
+  }));
   $("#m-report").addEventListener("click", report("report"));
   $("#m-wrap").addEventListener("click", report("wrap"));
 }

@@ -205,7 +205,11 @@ public final class WebServer {
 
     private static void send(HttpExchange ex, ApiReply reply) throws IOException {
         byte[] bytes = reply.getBody().getBytes(StandardCharsets.UTF_8);
-        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        ex.getResponseHeaders().set("Content-Type",
+                reply.getContentType() == null ? "application/json; charset=utf-8" : reply.getContentType());
+        if (reply.getFileName() != null) {
+            ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + reply.getFileName() + "\"");
+        }
         if (ex.getRequestMethod().equals("HEAD")) {
             ex.sendResponseHeaders(reply.getStatus(), -1);
             return;

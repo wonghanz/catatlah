@@ -279,6 +279,64 @@ final class HardeningTests {
             }
         });
 
+        suite("Export: the numbers can be taken away and checked");
+        test("the month CSV is a real download with the entries and the totals", () -> {
+            Path root = TestRunner.tempDir("export-csv");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                eq(200, b.post("/api/entries", "{\"type\":\"expense\",\"amount\":\"12.00\","
+                        + "\"description\":\"Lunch, with Ali\",\"date\":\"2026-11-20\"}").status, "expense");
+                eq(200, b.post("/api/entries", "{\"type\":\"income\",\"amount\":\"50.00\","
+                        + "\"description\":\"Allowance\",\"from\":\"Mum\",\"date\":\"2026-11-20\"}").status,
+                        "income");
+                WebTests.Resp r = b.get("/api/export?month=2026-11");
+                eq(200, r.status, "status");
+                contains(r.type, "text/csv", "the browser is told it is a CSV");
+                contains(r.disposition, "attachment", "it downloads instead of rendering");
+                contains(r.disposition, "aina-catatlah-2026-11.csv", "the file name names the month");
+                check(r.body.startsWith("\uFEFF"), "a BOM so Excel reads Malay and Chinese");
+                contains(r.body, "Date,Type,Description,Category,Amount (RM),Source,ID", "header row");
+                contains(r.body, "\"Lunch, with Ali\"", "a comma in the description is quoted");
+                contains(r.body, "-12.00", "an expense is negative");
+                contains(r.body, "50.00", "an income is positive");
+                contains(r.body, "Summary,Spent,,,12.00", "the spent total");
+                eq(400, b.get("/api/export?month=2099-01").status, "a future month is refused");
+                eq(400, b.get("/api/export?month=hello").status, "junk is refused");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("an export folder verifies, and a changed or missing file is caught", () -> {
+            Path root = TestRunner.tempDir("export-bundle");
+            Path copy = root.resolve("copy");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "export");
+                check(Files.isRegularFile(copy.resolve("manifest.txt")), "a manifest is written");
+                check(Files.isRegularFile(copy.resolve("entries.txt")), "the entries are copied");
+                eq(0, DataExport.verify(copy, quiet), "the copy verifies");
+                Files.writeString(copy.resolve("entries.txt"), "E00009|aina|EXPENSE|1|Food|x|2026-11-20|manual\n",
+                        StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+                eq(1, DataExport.verify(copy, quiet), "an edited file is caught");
+                Files.delete(copy.resolve("users.txt"));
+                eq(1, DataExport.verify(copy, quiet), "a missing file is caught");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+
         suite("Guards: history, decision budget and reminders");
         test("a failed history write is kept, not cleared by the successful data save", () -> {
             Path dir = TestRunner.tempDir("guard-audit");

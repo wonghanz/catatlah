@@ -27,7 +27,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 176 tests, make out/catatlah.jar
+./build.sh      # compile, run all 183 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 ```
 
@@ -102,6 +102,12 @@ Without a key the app still works fully and the companion uses the book's own ru
 | **Owed** | Friends who owe you, by age. Reminder drafts in English, Malay or Chinese, at most 2 a week per friend. Instalment plans. |
 | **Companion** | Ask in any language. A suggested entry needs your OK, and its amount must be one you typed. |
 | **Me** | Your numbers (cash, payday, budget, goal), First Ink readiness steps, the monthly report and the Spend Wrap card (both saved to `data/reports/`), password change |
+
+**Take the numbers out:** the month can be downloaded as a CSV (Me → **CSV**, or `GET /api/export?month=YYYY-MM`):
+one row per entry, expenses negative, a UTF-8 BOM so Excel reads Malay and Chinese, and three summary rows.
+For a verifiable copy of the whole book, `java -jar out/catatlah.jar --export <folder>` writes the nine data
+files plus `manifest.txt` (one SHA-256 per file and a root hash), and `--verify-export <folder>` recomputes
+them and prints OK, MISSING or CHANGED for each.
 
 **Accounts:** `data/users.txt` is the users table (`username|passwordHash|created`). Sign up adds a row, log in checks it, and every other file is keyed by that username. There is no admin role.
 

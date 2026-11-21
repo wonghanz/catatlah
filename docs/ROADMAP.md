@@ -37,7 +37,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | L3 | S2 | Category percentages summed to **102%** (six equal categories) | `CategoryTotals.percent` | done · day 1 |
 | L9 | S3 | Reminder cap is per record, not per friend (README promises per friend): 4 reminders to one debtor in a week | `Receivable.canRemind` | done · day 6 |
 | L12 | S4 | A BNPL-only CAUTION is explained by a sentence that contradicts it; `facts()` omits the instalment figures so the AI cannot cite them | `PurchaseCheck.explain/facts` | todo |
-| L-1 | S3 | No property test proving shares always equal the total for every input | — | todo |
+| L-1 | S3 | No property test proving shares always equal the total for every input | — | done · day 7 |
 
 ### Persistence and integrity
 
@@ -54,7 +54,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | done · day 5 |
 | S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | done · day 4 |
 | S12 | S4 | `PORT=9090 # comment` yields 8080; a quoted `HOST` with a trailing comment keeps its quotes | `ConfigFile` | done · day 5 |
-| S-1 | S3 | `--export` / `--verify-export`: six `.txt` files + reports + a SHA-256 manifest, JDK only | — | todo |
+| S-1 | S3 | `--export` / `--verify-export`: six `.txt` files + reports + a SHA-256 manifest, JDK only | — | done · day 7 |
 
 ### Web, security and availability
 
@@ -71,7 +71,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
 | W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | todo |
 | W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | done · day 3 |
-| W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | todo |
+| W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | done · day 7 |
 | W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | todo |
 
 ## Planned order
@@ -90,9 +90,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
   inputs cannot corrupt the book.*
 - **Day 6 (done)** — S4 (a history-write failure is reported and kept), W7 (the decision AI has its own
   daily ceiling), L9 (reminders are capped per friend). Theme: *the guards actually guard.*
-- **Day 7** — the product side, now that the book can be trusted: `W-2` CSV statement export, `S-1`
-  export bundle with a SHA-256 manifest (`--export` / `--verify-export`), `L-1` property tests over the
-  split maths. Theme: *a judge can take the numbers away and check them.*
+- **Day 7 (done)** — W-2 (month CSV download), S-1 (`--export` / `--verify-export` with a SHA-256
+  manifest), L-1 (property tests over split maths, money round-trips and percentages). Theme: *a judge
+  can take the numbers away and check them.*
+- **Day 8** — W9 (HEAD/405/GET-that-writes), W10 (Secure cookie off on a LAN, no HSTS), S6 (the
+  `.bad-backup` of a damaged file is overwritten). Theme: *polish the last rough edges of the web layer.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).
