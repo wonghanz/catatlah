@@ -1,0 +1,283 @@
+package catatlah;
+
+import static catatlah.TestRunner.check;
+import static catatlah.TestRunner.contains;
+import static catatlah.TestRunner.eq;
+import static catatlah.TestRunner.suite;
+import static catatlah.TestRunner.test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.Socket;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.LocalDate;
+
+/**
+ * The second round of trust guarantees: a change that cannot be saved leaves nothing behind, a stalled
+ * upload cannot freeze the book, and one address cannot guess passwords without limit.
+ */
+final class HardeningTests {
+
+    private static final LocalDate TODAY = CoreTests.TODAY;
+
+    private HardeningTests() {
+    }
+
+    private static void readOnly(Path dir, boolean on) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(on ? "r-x------" : "rwx------"));
+    }
+
+    private static WebServer start(Path root) throws IOException {
+        Path web = root.resolve("web");
+        Files.createDirectories(web);
+        Files.writeString(web.resolve("index.html"), "<!doctype html><title>t</title>", StandardCharsets.UTF_8);
+        LedgerApp app = new LedgerApp(root.resolve("data"), AIConfig.disabled("t"), TODAY);
+        WebServer server = new WebServer(app, web, "127.0.0.1", 0, false);
+        server.start();
+        return server;
+    }
+
+    /** A GET that gives up after a deadline, so a frozen server fails the test instead of hanging it. */
+    private static int getWithin(int port, String path, int millis) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + path).toURL().openConnection();
+        c.setConnectTimeout(millis);
+        c.setReadTimeout(millis);
+        try {
+            int status = c.getResponseCode();
+            try (InputStream in = status < 400 ? c.getInputStream() : c.getErrorStream()) {
+                if (in != null) {
+                    in.transferTo(new ByteArrayOutputStream());
+                }
+            }
+            return status;
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    static void run() {
+        suite("Durability: a failed save changes nothing");
+        test("an expense that cannot be saved is rolled back, and no other state moves", () -> {
+            Path root = TestRunner.tempDir("hard-save");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                Profile p = app.getProfiles().forUser("aina");
+                p.setCashOnHandSen(5000);
+                app.profileChanged(u, "test");
+                readOnly(data, true);
+                try {
+                    app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                    check(false, "the save should have failed");
+                } catch (SaveFailedException e) {
+                    contains(e.getMessage(), "Nothing was changed", "message");
+                } finally {
+                    readOnly(data, false);
+                }
+                eq(0, app.countEntries("aina"), "the entry is not left in memory");
+                eq(5000L, app.getProfiles().find("aina").getCashOnHandSen(), "cash is not moved");
+                LedgerApp again = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                eq(0, again.countEntries("aina"), "and nothing reached the .txt files");
+            } finally {
+                readOnly(root.resolve("data"), false);
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a sign-up that cannot be saved does not create an account", () -> {
+            Path root = TestRunner.tempDir("hard-register");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                app.register("aina", "password123".toCharArray());
+                readOnly(data, true);
+                try {
+                    app.register("budi", "password123".toCharArray());
+                    check(false, "the save should have failed");
+                } catch (SaveFailedException e) {
+                    contains(e.getMessage(), "Nothing was changed", "message");
+                } finally {
+                    readOnly(data, false);
+                }
+                eq(null, app.getUsers().find("budi"), "not in memory");
+                eq(null, app.getProfiles().find("budi"), "no profile left behind");
+                LedgerApp again = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                eq(null, again.getUsers().find("budi"), "not on disk");
+                check(again.getUsers().find("aina") != null, "the account that existed is untouched");
+            } finally {
+                readOnly(root.resolve("data"), false);
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a password change that cannot be saved keeps the old password", () -> {
+            Path root = TestRunner.tempDir("hard-password");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                app.register("aina", "password123".toCharArray());
+                readOnly(data, true);
+                try {
+                    app.changePassword(app.getUsers().find("aina"), "password123".toCharArray(),
+                            "Newpass99".toCharArray());
+                    check(false, "the save should have failed");
+                } catch (SaveFailedException e) {
+                    contains(e.getMessage(), "Nothing was changed", "message");
+                } finally {
+                    readOnly(data, false);
+                }
+                check(app.login("aina", "password123".toCharArray()) != null, "old password works in memory");
+                LedgerApp again = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                check(again.login("aina", "password123".toCharArray()) != null, "old password works after reload");
+                eq(null, again.login("aina", "Newpass99".toCharArray()), "the new password was not stored");
+            } finally {
+                readOnly(root.resolve("data"), false);
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("the HTTP reply is 500 and carries no disk path", () -> {
+            Path root = TestRunner.tempDir("hard-http");
+            WebServer server = null;
+            try {
+                server = start(root);
+                Path data = root.resolve("data");
+                readOnly(data, true);
+                WebTests.Resp r = new WebTests.Browser(server.getPort())
+                        .post("/api/register", "{\"username\":\"budi\",\"password\":\"password123\"}");
+                eq(500, r.status, "status");
+                check(!r.body.contains("/"), "no path separator in the reply: " + r.body);
+                check(!r.body.contains("users.txt"), "no file name in the reply: " + r.body);
+                readOnly(data, false);
+            } finally {
+                readOnly(root.resolve("data"), false);
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Availability: a stalled upload cannot freeze the book");
+        test("eight half-open uploads still leave the book answering", () -> {
+            Path root = TestRunner.tempDir("hard-stall");
+            WebServer server = null;
+            Socket[] stalls = new Socket[8];
+            try {
+                server = start(root);
+                int port = server.getPort();
+                for (int i = 0; i < stalls.length; i++) {
+                    stalls[i] = new Socket("127.0.0.1", port);
+                    OutputStream out = stalls[i].getOutputStream();
+                    out.write(("POST /api/login HTTP/1.1\r\nHost: 127.0.0.1:" + port
+                            + "\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                }
+                long started = System.nanoTime();
+                int status = getWithin(port, "/api/status", 3000);
+                long ms = (System.nanoTime() - started) / 1_000_000;
+                eq(200, status, "the book still answers");
+                check(ms < 2500, "answered quickly while eight bodies were stalled (" + ms + " ms)");
+            } finally {
+                for (Socket s : stalls) {
+                    if (s != null) {
+                        try {
+                            s.close();
+                        } catch (IOException ignored) {
+                            // test socket
+                        }
+                    }
+                }
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a declared body over 256 KB is refused without reading it", () -> {
+            Path root = TestRunner.tempDir("hard-big");
+            WebServer server = null;
+            try {
+                server = start(root);
+                int port = server.getPort();
+                try (Socket socket = new Socket("127.0.0.1", port)) {
+                    socket.setSoTimeout(3000);
+                    long started = System.nanoTime();
+                    OutputStream out = socket.getOutputStream();
+                    out.write(("POST /api/login HTTP/1.1\r\nHost: 127.0.0.1:" + port
+                            + "\r\nContent-Type: application/json\r\nContent-Length: 300000\r\n\r\n{")
+                            .getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    // Read only the status line and headers: the body is never sent, so the connection
+                    // stays open until the server's read timeout and must not be waited for.
+                    StringBuilder head = new StringBuilder();
+                    InputStream in = socket.getInputStream();
+                    while (head.indexOf("\r\n\r\n") < 0) {
+                        int b = in.read();
+                        if (b < 0) {
+                            break;
+                        }
+                        head.append((char) b);
+                    }
+                    long ms = (System.nanoTime() - started) / 1_000_000;
+                    contains(head.toString(), " 413 ", "status line");
+                    check(ms < 2000, "refused immediately, not after reading 300 KB (" + ms + " ms)");
+                }
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Abuse limits: an address cannot guess passwords without limit");
+        test("the limiter allows a burst, refuses, and resets after the window", () -> {
+            RateLimiter limiter = new RateLimiter();
+            long t = 1_000;
+            for (int i = 0; i < 5; i++) {
+                check(limiter.allow("k", 5, 60_000, t), "allowed " + i);
+            }
+            check(!limiter.allow("k", 5, 60_000, t), "the sixth is refused");
+            check(!limiter.allow("other", 0, 60_000, t), "a zero limit refuses");
+            check(limiter.allow("k", 5, 60_000, t + 60_000), "a new window allows again");
+            eq(4, limiter.remaining("k", 5, 60_000, t + 60_001), "remaining in the new window");
+            limiter.prune(t + 120_000, 60_000);
+            eq(0, limiter.size(), "expired windows are forgotten");
+            check(limiter.allow("fresh", 5, 60_000, t + 120_000), "a new key after pruning");
+            limiter.prune(t + 120_001, 60_000);
+            eq(1, limiter.size(), "only the live window is kept");
+        });
+        test("eleven wrong passwords in a minute from one address are refused", () -> {
+            Path root = TestRunner.tempDir("hard-login");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                for (int i = 0; i < 10; i++) {
+                    eq(401, b.post("/api/login", "{\"username\":\"aina\",\"password\":\"wrong-pass\"}").status,
+                            "wrong password " + (i + 1));
+                }
+                WebTests.Resp blocked = b.post("/api/login", "{\"username\":\"aina\",\"password\":\"wrong-pass\"}");
+                eq(429, blocked.status, "the eleventh try is refused");
+                contains(blocked.body, "Wait a minute", "the reply explains the wait");
+                eq(401, new WebTests.Browser(server.getPort())
+                        .post("/api/login", "{\"username\":\"budi\",\"password\":\"wrong-pass\"}").status,
+                        "another name from the same address is not locked out");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+    }
+}

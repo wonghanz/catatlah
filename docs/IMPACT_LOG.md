@@ -91,3 +91,94 @@ cd catatlah && sh build.sh            # 150 passed, 0 failed
 Today was money correctness. The next three days are the ones a judge is most likely to trip over:
 eight half-open connections freezing the site (`W1`), a slow AI reply freezing every user (`W2`), and a
 save that fails while the screen says it worked (`W4`, `W5`).
+
+---
+
+## Day 2 — 2026-11-22
+
+Starting point: `e08781c`, 150 tests green. Same three audits, next three findings: the book could
+claim a save it never made, one stalled upload could stop it answering, and one address could guess
+passwords forever.
+
+### Impact 1 · A save that fails now says so, and leaves nothing behind
+
+`register`, `changePassword`, `addEntry`, `editEntry` and `deleteEntry` ignored the result of the save.
+With an unwritable data folder the server answered **200 "account created"** while `users.txt` had no
+row, and answered **500** for an expense while the entry stayed visible in the book and an `ADD` row
+claimed it in `audit.txt` — a phantom entry the user could retry into a duplicate.
+
+Every one of those paths now rolls the in-memory change back, writes the audit row only *after* the
+files are on disk, and throws `SaveFailedException` ("Could not save to the data folder. Nothing was
+changed."). The HTTP layer answers 500 with that sentence, and the disk path that used to appear in the
+reply now goes to the server log only.
+
+| Probe | Before | After |
+|---|---|---|
+| Expense on a read-only data folder | no error, entry visible, **not on disk** | throws, entry gone, cash unchanged |
+| Sign-up on a read-only data folder | no error, **account works until restart** | throws, no user row, no profile |
+| Password change on a read-only folder | 200 + new cookie, old password still valid on disk | throws, old hash restored, no session rotated |
+| 500 reply body | `.../data/users.txt.tmp` | "Could not save to the data folder. Nothing was changed." |
+
+Files: `LedgerApp.java`, `SaveFailedException.java`, `UserRegistry.java`, `ProfileBook.java`
+(both gained a roll-back `remove`), `StudentApi.java`, `Api.java`, `WebServer.java`, `Main.java`,
+`StudentMenu.java`. Tests: 4 cases.
+
+### Impact 2 · Eight stalled uploads can no longer freeze the book
+
+The server had a fixed pool of 8 workers and read the request body with no deadline. Eight connections
+that declare a body and send one byte held all eight workers: every other request — including the
+public cover page — waited forever.
+
+| Probe | Before | After |
+|---|---|---|
+| 8 half-open uploads, then `GET /api/status` (2.5 s deadline) | **TIMEOUT** | `200` |
+| `Content-Length: 300000` sent with one byte | read then 413 after the 20 s drain | 413 in **25 ms**, never read |
+
+The pool now grows to 128 workers before it queues, the JDK request timeout closes a stalled body after
+10 s, and a declared `Content-Length` over the 256 KB cap is refused before a byte is read. Files:
+`WebServer.java`. Tests: 2 cases (a real socket test, not a fake).
+
+### Impact 3 · One address can no longer guess passwords without limit
+
+`/api/register` and `/api/login` had no counter of any kind: a loop of wrong passwords was answered
+`401` forever, and each wrong try appends a row to `audit.txt`, so the file also grew without bound.
+New `RateLimiter` (plain arrays, rolling window): sign-up is capped at 20 per 10 minutes per address,
+password attempts at 10 per minute per name+address, answered with **429** and a sentence that says when
+to try again. Another student's name from the same address is unaffected, so a shared campus NAT does
+not lock everyone out.
+
+| Probe | Before | After |
+|---|---|---|
+| 11 wrong passwords for one name, one address | `401 ×11` | `401 ×10`, then **429** |
+
+Files: `RateLimiter.java`, `Api.java`, `ApiRequest.java` (carries the caller address, never stored),
+`WebServer.java`. Tests: 2 cases (limiter unit + real HTTP).
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 150 green | **158 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 4 / 4 | **0 / 4** |
+| New regression tests | — | 8 |
+
+Probe source: the same program compiled against `HEAD` in a git worktree and against the fixed tree;
+output recorded above. The cases are frozen in `HardeningTests.java`.
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 158 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. `chmod 500 data` while the app runs, then add an expense: the book says it could not save and the
+   entry is not there; `chmod 700 data` and it saves normally.
+2. Keep a `curl` upload open with `-H 'Content-Length: 200'` and send one byte; the page still loads.
+3. Type a wrong password eleven times: the eleventh is refused with "Wait a minute".
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+The biggest one left is `W2`: the global `synchronized (app)` is still held across the outbound AI call,
+so one slow companion reply blocks every user for up to the configured 120 s. That is day 3, together
+with the audit-chain anchor and the "chain intact" badge.

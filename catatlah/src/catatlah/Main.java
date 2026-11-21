@@ -73,6 +73,8 @@ public final class Main {
             }
         } catch (InvalidInputException e) {
             System.out.println("  ! DEMO_USERNAME / DEMO_PASSWORD in config.txt not used: " + e.getMessage());
+        } catch (SaveFailedException e) {
+            System.out.println("  ! The test account could not be saved: " + e.getMessage());
         }
     }
 
@@ -188,6 +190,9 @@ public final class Main {
             ui.ok("account created. Welcome!");
             return user;
         } catch (InvalidInputException e) {
+            ui.error(e.getMessage());
+            return null;
+        } catch (SaveFailedException e) {
             ui.error(e.getMessage());
             return null;
         }

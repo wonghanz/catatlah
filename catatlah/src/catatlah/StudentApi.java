@@ -244,8 +244,9 @@ final class StudentApi {
     }
 
     private ApiReply saved(JsonWriter j) throws ApiException {
+        // The disk message (an absolute path) is logged by LedgerApp, never sent to the browser.
         if (app.getLastSaveError() != null) {
-            throw new ApiException(500, "Could not save to the data folder: " + app.getLastSaveError());
+            throw new ApiException(500, "Could not save. Please try again.");
         }
         return ApiReply.ok(j.end());
     }
@@ -599,7 +600,7 @@ final class StudentApi {
         }
         app.profileChanged(u, "web profile");
         if (app.getLastSaveError() != null) {
-            throw new ApiException(500, "Could not save to the data folder: " + app.getLastSaveError());
+            throw new ApiException(500, "Could not save. Please try again.");
         }
         return profile(u);
     }
@@ -673,6 +674,9 @@ final class StudentApi {
             }
         } catch (InvalidInputException e) {
             throw new ApiException(400, e.getMessage());
+        } catch (SaveFailedException e) {
+            // The hash was rolled back, so the old password still works: never rotate the session.
+            throw new ApiException(500, e.getMessage());
         }
         sessions.endAll(u.getUsername());
         String token = sessions.create(u.getUsername());

@@ -60,14 +60,14 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 
 | ID | Sev | Finding | Evidence | Status |
 |---|---|---|---|---|
-| W1 | S3 | Eight half-open POST bodies starve the fixed 8-thread pool; the whole site stops answering | `WebServer` pool + `readBody` | todo |
+| W1 | S3 | Eight half-open POST bodies starve the fixed 8-thread pool; the whole site stops answering | `WebServer` pool + `readBody` | done · day 2 |
 | W2 | S3 | The global `synchronized (app)` is held across outbound AI calls: one slow reply freezes every user | `WebServer.handleApi` → `Companion.chat` | todo |
-| W4 | S1 | Register and password change answer 200 when the write failed; the old password still works after a restart | `LedgerApp.register/changePassword` | todo |
-| W5 | S1 | A failed save leaves the change committed in memory and in `audit.txt`, then answers 500 | `StudentApi.saved` | todo |
-| W3 | S3 | Unthrottled `/api/register`: unbounded tables, O(n) rewrite per signup, a fresh AI allowance per identity | `Api.register` | todo |
+| W4 | S1 | Register and password change answer 200 when the write failed; the old password still works after a restart | `LedgerApp.register/changePassword` | done · day 2 |
+| W5 | S1 | A failed save leaves the change committed in memory and in `audit.txt`, then answers 500 | `StudentApi.saved` | done · day 2 |
+| W3 | S3 | Unthrottled `/api/register`: unbounded tables, O(n) rewrite per signup, a fresh AI allowance per identity | `Api.register` | partial · day 2 (sign-up 20/10 min, login 10/min per name+IP; per-IP AI units open) |
 | W7 | S3 | The 20/day AI allowance does not cover the decision-AI calls (triage, category) | `Companion.chat/refineCategory` | todo |
-| W8 | S3 | Failed logins append to `audit.txt` forever, unauthenticated, no cap | `LedgerApp.login` | todo |
-| W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | todo |
+| W8 | S3 | Failed logins append to `audit.txt` forever, unauthenticated, no cap | `LedgerApp.login` | bounded · day 2 (the login cap limits growth; rotation open) |
+| W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | done · day 2 |
 | W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
 | W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | todo |
 | W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | todo |
@@ -76,10 +76,13 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 
 ## Planned order
 
-- **Day 2** — W1 (thread starvation), W2 (AI call outside the lock), W4+W5 (a save that fails must say
-  so and leave nothing behind). Theme: *the book never lies and never freezes.*
-- **Day 3** — S1+S3+S11 (audit anchor, verify at start-up, delimiter-safe digest) + W-1 (the badge).
-  Theme: *tamper-evident, and the user can see it.*
+- **Day 2 (done)** — W1 (thread starvation), W4+W5+W6 (a save that fails must say so, leave nothing
+  behind, and never echo a disk path), W3 (sign-up and password-guess limits). Theme: *the book never
+  lies and never freezes.*
+- **Day 3** — W2 (an AI reply must not hold the global lock: `/api/companion`, triage and category
+  refinement move outside `synchronized (app)`), then S1+S3+S11 (audit anchor, verify at start-up,
+  delimiter-safe digest) + W-1 (the badge). Theme: *slow AI and a slow disk cannot take the book down;
+  tamper-evident, and the user can see it.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

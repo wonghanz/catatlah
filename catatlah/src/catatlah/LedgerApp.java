@@ -69,6 +69,15 @@ public class LedgerApp {
         return lastSaveError;
     }
 
+    /** Saves, or throws after keeping the disk message in the log (never in the HTTP reply). */
+    private void savedOrThrow() {
+        if (save()) {
+            return;
+        }
+        System.err.println("catatlah: could not save the data folder: " + lastSaveError);
+        throw new SaveFailedException();
+    }
+
     void audit(String username, String action, String detail) {
         try {
             audit.record(username, action, detail);
@@ -96,8 +105,15 @@ public class LedgerApp {
         User user = new User(name, hash, today());
         users.add(user);
         profiles.forUser(name);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            // Nothing is left behind: no half-created account that works until a restart.
+            users.remove(name);
+            profiles.remove(name);
+            throw e;
+        }
         audit(name, "REGISTER", "");
-        save();
         return user;
     }
 
@@ -125,9 +141,15 @@ public class LedgerApp {
         if (weak != null) {
             throw new InvalidInputException(weak);
         }
+        String oldHash = user.getPasswordHash();
         user.setPasswordHash(PasswordHasher.hash(next));
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            user.setPasswordHash(oldHash);
+            throw e;
+        }
         audit(user.getUsername(), "PASSWORD_CHANGED", "");
-        save();
         return true;
     }
 
@@ -157,8 +179,15 @@ public class LedgerApp {
         ledger.add(record);
         moveCash(user, record, 1);
         pushUndo(user.getUsername(), "ADD", null, record.copy(), cashBefore);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            ledger.delete(user.getUsername(), record.getId());
+            restoreCash(user, cashBefore);
+            removeUndo(undoCount - 1);
+            throw e;
+        }
         audit(user.getUsername(), "ADD", record.getId() + " " + record.typeCode() + " " + record.getAmountSen());
-        save();
     }
 
     /** Replaces an entry with an edited copy (same id). */
@@ -174,8 +203,15 @@ public class LedgerApp {
         ledger.replace(edited);
         moveCash(user, edited, 1);
         pushUndo(user.getUsername(), "EDIT", saved, edited.copy(), cashBefore);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            ledger.replace(saved);
+            restoreCash(user, cashBefore);
+            removeUndo(undoCount - 1);
+            throw e;
+        }
         audit(user.getUsername(), "EDIT", edited.getId());
-        save();
     }
 
     public LedgerRecord deleteEntry(User user, String id) {
@@ -184,8 +220,15 @@ public class LedgerApp {
             long cashBefore = cashOf(user.getUsername());
             moveCash(user, removed, -1);
             pushUndo(user.getUsername(), "DELETE", removed.copy(), null, cashBefore);
+            try {
+                savedOrThrow();
+            } catch (SaveFailedException e) {
+                ledger.add(removed.copy());
+                restoreCash(user, cashBefore);
+                removeUndo(undoCount - 1);
+                throw e;
+            }
             audit(user.getUsername(), "DELETE", removed.getId());
-            save();
         }
         return removed;
     }

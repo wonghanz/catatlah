@@ -17,13 +17,20 @@ public final class ApiRequest {
     private final String[] bodyKeys;
     private final String[] bodyValues;
     private final boolean fromLoopback;
+    private final String remote;
     private User user;
 
     public ApiRequest(String method, String path, String rawQuery, String body, boolean fromLoopback)
             throws ApiException {
+        this(method, path, rawQuery, body, fromLoopback, "");
+    }
+
+    public ApiRequest(String method, String path, String rawQuery, String body, boolean fromLoopback, String remote)
+            throws ApiException {
         this.method = method;
         this.path = path;
         this.fromLoopback = fromLoopback;
+        this.remote = remote == null ? "" : remote;
         String[][] q = parseQuery(rawQuery);
         queryKeys = q[0];
         queryValues = q[1];
@@ -180,5 +187,10 @@ public final class ApiRequest {
 
     public char[] password(String key) {
         return raw(key).toCharArray();
+    }
+
+    /** The caller's IP address, used only for rate limiting (never stored or shown). */
+    public String getRemote() {
+        return remote;
     }
 }

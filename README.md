@@ -8,7 +8,7 @@ and nothing is written to the ledger without the user's confirm or approval.
 
 ## Technical Architecture
 
-Architecture of the active `catatlah/` submission (`JDK 17+`, zero external libraries, `49` classes, `150` tests):
+Architecture of the active `catatlah/` submission (`JDK 17+`, zero external libraries, `51` classes, `158` tests):
 
 ```mermaid
 flowchart TB
@@ -172,7 +172,7 @@ Environment variables:
 
 ## Tests
 
-`catatlah/test/` holds 150 tests, run by a small built-in runner (`TestRunner`); the earlier build's tests live in
+`catatlah/test/` holds 158 tests, run by a small built-in runner (`TestRunner`); the earlier build's tests live in
 `server/src/test/java`. They cover every module,
 the real HTTP server on a free port (sessions, isolation between users, approvals, bad input, path traversal,
 share links), and static checks on the web client (every id the script uses exists; nothing the CSP would block).

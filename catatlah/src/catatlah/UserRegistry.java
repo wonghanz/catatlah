@@ -40,4 +40,19 @@ public class UserRegistry {
         users[userCount++] = user;
     }
 
+    /** Removes an account. Only used to roll back a sign-up whose save failed. */
+    public boolean remove(String username) {
+        for (int i = 0; i < userCount; i++) {
+            if (users[i].getUsername().equalsIgnoreCase(username)) {
+                for (int j = i; j < userCount - 1; j++) {
+                    users[j] = users[j + 1];
+                }
+                userCount--;
+                users[userCount] = null;
+                return true;
+            }
+        }
+        return false;
+    }
+
 }

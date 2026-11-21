@@ -13,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The Java backend for the HTML book. Uses the JDK's own HTTP server (no libraries): it serves the
@@ -42,8 +44,13 @@ public final class WebServer {
         this.app = app;
         this.webRoot = webRoot.toAbsolutePath().normalize();
         this.api = new Api(app, new SessionStore(), secureCookie);
+        // A stalled request body is closed by the server instead of holding a worker forever.
+        System.setProperty("sun.net.httpserver.maxReqTime", "10");
+        System.setProperty("sun.net.httpserver.maxRspTime", "120");
         this.server = HttpServer.create(new InetSocketAddress(host, port), 0);
-        this.pool = Executors.newFixedThreadPool(8);
+        // Grows past the base 8 workers, so eight slow uploads can no longer stop every other request.
+        this.pool = new ThreadPoolExecutor(8, 128, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(),
+                new ThreadPoolExecutor.CallerRunsPolicy());
         server.setExecutor(pool);
         server.createContext("/", this::handle);
     }
@@ -116,6 +123,17 @@ public final class WebServer {
                 return;
             }
         }
+        String declared = ex.getRequestHeaders().getFirst("Content-Length");
+        if (declared != null) {
+            try {
+                if (Long.parseLong(declared.trim()) > MAX_BODY) {
+                    send(ex, ApiReply.error(413, "The request is too large."));
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // no usable length: readBody still stops at MAX_BODY
+            }
+        }
         String body;
         try {
             body = readBody(ex.getRequestBody());
@@ -128,13 +146,15 @@ public final class WebServer {
             String path = URLDecoder.decode(rawPath, StandardCharsets.UTF_8);
             InetAddress remote = ex.getRemoteAddress().getAddress();
             ApiRequest request = new ApiRequest(method, path, ex.getRequestURI().getRawQuery(), body,
-                    remote != null && remote.isLoopbackAddress());
+                    remote != null && remote.isLoopbackAddress(), remote == null ? "" : remote.getHostAddress());
             String token = cookie(ex.getRequestHeaders().getFirst("Cookie"));
             synchronized (app) {
                 reply = api.handle(request, token);
             }
         } catch (ApiException e) {
             reply = ApiReply.error(e.getStatus(), e.getMessage());
+        } catch (SaveFailedException e) {
+            reply = ApiReply.error(500, e.getMessage());
         } catch (IllegalArgumentException | IllegalStateException e) {
             reply = ApiReply.error(400, e.getMessage() == null ? "That request is not valid." : e.getMessage());
         }

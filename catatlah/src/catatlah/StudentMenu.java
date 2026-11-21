@@ -46,7 +46,7 @@ public class StudentMenu {
                 handle(choice);
             } catch (InvalidInputException e) {
                 ui.error(e.getMessage());
-            } catch (IllegalArgumentException | IllegalStateException e) {
+            } catch (IllegalArgumentException | IllegalStateException | SaveFailedException e) {
                 ui.error(e.getMessage());
             }
             if (app.getLastSaveError() != null) {

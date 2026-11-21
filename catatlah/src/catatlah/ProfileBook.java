@@ -49,4 +49,19 @@ public class ProfileBook {
         }
         profiles[profileCount++] = profile;
     }
+
+    /** Removes a profile. Only used to roll back a sign-up whose save failed. */
+    public boolean remove(String username) {
+        for (int i = 0; i < profileCount; i++) {
+            if (profiles[i].getUsername().equals(username)) {
+                for (int j = i; j < profileCount - 1; j++) {
+                    profiles[j] = profiles[j + 1];
+                }
+                profileCount--;
+                profiles[profileCount] = null;
+                return true;
+            }
+        }
+        return false;
+    }
 }

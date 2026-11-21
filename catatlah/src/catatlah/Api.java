@@ -10,6 +10,12 @@ final class Api {
     private final SessionStore sessions;
     private final boolean secureCookie;
     private final StudentApi student;
+    /** Abuse limits: a sign-up burst from one address, and password guessing on one name from one address. */
+    private static final int REGISTER_LIMIT = 20;
+    private static final long REGISTER_WINDOW = 10 * 60 * 1000L;
+    private static final int LOGIN_LIMIT = 10;
+    private static final long LOGIN_WINDOW = 60 * 1000L;
+    private final RateLimiter limits = new RateLimiter();
     private String demoUsername = "";
     private String demoPassword = "";
 
@@ -107,16 +113,29 @@ final class Api {
     }
 
     private ApiReply register(ApiRequest r) throws ApiException {
+        long now = System.currentTimeMillis();
+        limits.prune(now, REGISTER_WINDOW);
+        if (!limits.allow("register:" + r.getRemote(), REGISTER_LIMIT, REGISTER_WINDOW, now)) {
+            throw new ApiException(429, "Too many new accounts from here. Try again in a few minutes.");
+        }
         try {
             User user = app.register(r.raw("username"), r.password("password"));
             return loggedIn(user);
         } catch (InvalidInputException e) {
             throw new ApiException(400, e.getMessage());
+        } catch (SaveFailedException e) {
+            throw new ApiException(500, e.getMessage());
         }
     }
 
     private ApiReply login(ApiRequest r) throws ApiException {
-        User user = app.login(r.raw("username"), r.password("password"));
+        long now = System.currentTimeMillis();
+        limits.prune(now, LOGIN_WINDOW);
+        String name = r.raw("username").trim().toLowerCase();
+        if (!limits.allow("login:" + r.getRemote() + ":" + name, LOGIN_LIMIT, LOGIN_WINDOW, now)) {
+            throw new ApiException(429, "Too many tries for that name. Wait a minute and try again.");
+        }
+        User user = app.login(name, r.password("password"));
         if (user == null) {
             throw new ApiException(401, "Wrong username or password.");
         }
