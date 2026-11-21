@@ -10,8 +10,9 @@ regression test that fails on the previous commit.
    wrong outcome. Findings come from a code audit, a benchmark, or a real user flow broken on purpose.
 2. **Rank by what a judge or a student would actually hit.** Money that is wrong beats a feature that
    is missing; a site that freezes beats a new screen.
-3. **Three impact points a day**, each one shippable on its own: code + regression test + a number
-   that moved. Recorded in [IMPACT_LOG.md](IMPACT_LOG.md).
+3. **Two or three impact points a day**, alternating, each one shippable on its own: code + regression
+   test + a number that moved. A review finding or a hotfix counts as one of them; when the day's quota is
+   met, stop rather than pad. Recorded in [IMPACT_LOG.md](IMPACT_LOG.md).
 4. **Nothing merges red.** `sh build.sh` must build clean with `-Xlint:all -Werror` and every test green.
 5. **Hackathon rules stay intact**: JDK only, no libraries, no `java.util` collections for storing
    objects (plain arrays), all data in `.txt` files, one `AIHelper` over `HttpURLConnection`.
