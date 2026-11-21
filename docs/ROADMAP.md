@@ -50,6 +50,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | done · day 4 |
 | S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | done · day 8 |
 | S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | done · day 4 |
+| S8 | S3 | `fsync` is never called: a save survives a process kill but not a power cut | `DataStore.writeRows` | done · day 11 (kill -9 test; the power-loss limit is documented in FILE_FORMATS.md) |
 | S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | done · day 10 |
 | S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | done · day 5 |
 | S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | done · day 4 |
@@ -103,9 +104,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 10 (done)** — W-4 (eight one-time recovery codes, hashes only), S9 (a folder where a table should
   be is refused instead of read as an empty book), L12 (a BNPL CAUTION is explained by the instalments, and
   the AI can cite them). Theme: *nothing left in the audit is unaddressed.*
-- **Day 11** — demo polish and measured performance: a `docs/DEMO.md` three-minute script a judge can
-  follow, a p50/p95 measurement for `/api/home`, `/api/entries` and `/api/companion`, and the remaining
-  `S8` note about fsync. Theme: *it can be shown and measured, not just tested.*
+- **Day 11 (done)** — `--bench` (p50/p95 for the eight routes a student uses), `docs/PERFORMANCE.md`, a
+  three-minute `docs/DEMO.md` with the real outputs, and the crash test that closes `S8` for process kills
+  (power loss is documented, not provable in-process). Theme: *it can be shown and measured, not just tested.*
+- **Day 12** — usability pass: one consistent sentence per failure, a phone-sized first-paint check, and a
+  "what changed today" line in Settings so the audit chain is not the only place that knows.
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

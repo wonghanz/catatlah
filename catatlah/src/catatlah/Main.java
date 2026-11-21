@@ -47,6 +47,13 @@ public final class Main {
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--console")) {
                 console = true;
+            } else if (args[i].equals("--bench")) {
+                try {
+                    System.exit(Bench.run(System.out));
+                } catch (IOException | InvalidInputException e) {
+                    System.out.println("The benchmark could not run: " + e.getMessage());
+                    System.exit(2);
+                }
             } else if (args[i].equals("--export") || args[i].equals("--verify-export")) {
                 System.exit(exportOrVerify(args[i], i + 1 < args.length ? args[i + 1] : "", data, today));
             }

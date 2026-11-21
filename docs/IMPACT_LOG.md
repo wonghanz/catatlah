@@ -815,3 +815,85 @@ cd catatlah && sh build.sh            # 197 passed, 0 failed
 
 `S8` (fsync) is the only audit row left, and it is a documentation-level item: a unit test cannot observe a
 cache loss. Day 11 is the demo pass — a three-minute script and measured p50/p95 timings.
+
+---
+
+## Day 11 — 2026-11-21 (eleventh session)
+
+Starting point: `4b11e06`, 197 tests green, one audit row left (`S8`). This session turned the work outward:
+what a judge can run, and what the numbers actually are.
+
+### Impact 1 · The server's speed is measured, not assumed
+
+`--bench` seeds 500 entries, restarts the app on that book, starts the real HTTP server and times 120
+requests per route. Two consecutive runs agreed within noise; the table is in `docs/PERFORMANCE.md`.
+
+| Route | p50 | p95 |
+|---|---|---|
+| `GET /api/home` | 0.67 ms | 1.65 ms |
+| `GET /api/entries` (500 rows) | 0.92 ms | 1.69 ms |
+| `POST /api/companion` (AI off) | 0.64 ms | 1.41 ms |
+| `GET /api/status` | 0.12 ms | 0.30 ms |
+
+Opening a 500-row book and starting the server: **≈ 30 ms**. Each confirmed change rewrites the six tables:
+≈ 1.8 ms per entry, and the document explains why that is the price of a format a student can read.
+
+Files: `Bench.java` (new), `Main.java` (`--bench`), `docs/PERFORMANCE.md`. Test: `PerformanceTests` re-opens
+a 500-row book and asserts start-up < 3 s and 30 `/api/home` requests < 200 ms each — a shape guard, not a
+micro-benchmark.
+
+### Impact 2 · A three-minute demo that was actually run
+
+`docs/DEMO.md` is a script with the real outputs pasted from a live server: `RM 1,234.50` parsed in full, a
+Nam Seng receipt with service charge and SST confirmed, an `OVER_BUDGET` verdict with its arithmetic, 2FA
+turned on and used, a tampered audit line reported as `BROKEN at line 4`, and the month CSV plus the
+verified export folder.
+
+| Step | Evidence it works |
+|---|---|
+| parse | `{"sen":123450,"text":"RM 1,234.50"}` |
+| receipt | `{"verdict":"OCR_CONFIRMED","serviceCharge":{"text":"RM 7.00"}}` |
+| afford | `{"verdict":"OVER_BUDGET","workings":"… = -3000.00 | 4 days to payday | -750.00 a day"}` |
+| tamper | `{"ok":false,"message":"BROKEN at line 4: the line was edited after it was written."}` |
+| export | `Export verified: 8 files match the manifest.` |
+
+Files: `docs/DEMO.md` (new), links from `catatlah/README.md`.
+
+### Impact 3 · A kill -9 in the middle of a save leaves a usable book
+
+`S8` was the last audit row. A unit test cannot observe a lost page cache, but it *can* observe a process
+killed mid-save: the test starts a second JVM that writes rows in a loop, kills it with `destroyForcibly`
+at three different moments, then re-opens the folder and makes one more change.
+
+| Round | Killed after | Result |
+|---|---|---|
+| 1 | 270 ms | book opens, chain repairs on the next change (`OK`) |
+| 2 | 390 ms | same |
+| 3 | 510 ms | same |
+
+`FILE_FORMATS.md` now states what is and is not covered: a process kill is recovered from `commit.txt`; a
+power cut is not guaranteed, because the JVM buffers the write — keep an `--export` copy if that matters.
+
+Files: `PerformanceTests.java` (`SaveLoop` + `crash`), `FILE_FORMATS.md`.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 197 green | **199 green** (`sh build.sh`) |
+| Classes | 56 | **57** |
+| Audit rows still open | 1 (`S8`) | **0** |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh                       # 199 passed, 0 failed
+java -cp out/classes catatlah.Main --bench       # the table in docs/PERFORMANCE.md
+```
+
+Then follow `docs/DEMO.md` from a fresh `./run.sh`.
+
+### Next
+
+The audit is closed. Day 12 is usability: one consistent sentence per failure, a phone-sized check of the
+first screen, and a "what changed today" line in Settings.
