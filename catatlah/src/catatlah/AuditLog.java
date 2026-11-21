@@ -3,8 +3,10 @@ package catatlah;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -22,11 +24,17 @@ public class AuditLog {
     private static final String GENESIS = "0000000000000000";
 
     private final Path file;
+    /** "seq|hash" of the last saved entry: without it, deleting the tail of the log verifies as intact. */
+    private final Path headFile;
     private long lastSeq = 0;
     private String lastHash = GENESIS;
+    private long anchorSeq = -1;
+    private String anchorHash;
+    private String problem;
 
     public AuditLog(Path file) throws IOException {
         this.file = file;
+        this.headFile = file.resolveSibling("audit.head");
         if (Files.isRegularFile(file)) {
             try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 String line;
@@ -46,6 +54,55 @@ public class AuditLog {
                 }
             }
         }
+        if (loadAnchor()) {
+            if (!Files.isRegularFile(file)) {
+                problem = "BROKEN: the audit log is missing but the saved marker says " + anchorSeq
+                        + " entries were written.";
+            } else if (lastSeq < anchorSeq) {
+                problem = "BROKEN: the audit log ends at entry " + lastSeq + " but the saved marker says " + anchorSeq
+                        + " (lines were removed).";
+            } else if (lastSeq == anchorSeq && !anchorHash.equals(lastHash)) {
+                problem = "BROKEN: the last entry does not match the saved marker (it was replaced).";
+            }
+        }
+    }
+
+    /** Reads audit.head ("seq|hash") into the anchor fields. Returns false when there is no usable marker. */
+    private boolean loadAnchor() throws IOException {
+        if (!Files.isRegularFile(headFile)) {
+            return false;
+        }
+        String line = Files.readString(headFile, StandardCharsets.UTF_8).trim();
+        String[] f = line.split("\\|");
+        if (f.length != 2) {
+            return false;
+        }
+        try {
+            anchorSeq = Long.parseLong(f[0]);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        anchorHash = f[1];
+        return true;
+    }
+
+    /** Why the log looks shortened or replaced, or null. Set when the file is loaded. */
+    public String getProblem() {
+        return problem;
+    }
+
+    /** Writes the marker after a successful append, so a removed tail can be detected next time. */
+    private void writeAnchor() throws IOException {
+        Path tmp = headFile.resolveSibling("audit.head.tmp");
+        Files.writeString(tmp, lastSeq + "|" + lastHash + "\n", StandardCharsets.UTF_8);
+        try {
+            Files.move(tmp, headFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, headFile, StandardCopyOption.REPLACE_EXISTING);
+        }
+        anchorSeq = lastSeq;
+        anchorHash = lastHash;
+        problem = null;
     }
 
     public void record(String username, String action, String detail) throws IOException {
@@ -60,6 +117,7 @@ public class AuditLog {
         Files.writeString(file, TxtCodec.join(f) + "\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
         lastSeq = seq;
         lastHash = f[6];
+        writeAnchor();
     }
 
     private static String body(String[] f) {
@@ -69,8 +127,13 @@ public class AuditLog {
     /** "OK: n entries" or a description of the first broken line. */
     public String verify() throws IOException {
         if (!Files.isRegularFile(file)) {
+            if (loadAnchor() && anchorSeq > 0) {
+                return "BROKEN: the audit log is missing but the saved marker says " + anchorSeq
+                        + " entries were written.";
+            }
             return "OK: the audit log is empty.";
         }
+        boolean hasAnchor = loadAnchor();
         String previous = GENESIS;
         long expectedSeq = 1;
         int lineNo = 0;
@@ -99,7 +162,17 @@ public class AuditLog {
                 expectedSeq++;
             }
         }
-        return "OK: " + (expectedSeq - 1) + " entries, chain intact.";
+        long counted = expectedSeq - 1;
+        if (hasAnchor) {
+            if (counted < anchorSeq) {
+                return "BROKEN: the audit log has " + counted + " entries but the saved marker says " + anchorSeq
+                        + " (lines were removed).";
+            }
+            if (counted == anchorSeq && !anchorHash.equals(previous)) {
+                return "BROKEN: the last entry does not match the saved marker (it was replaced).";
+            }
+        }
+        return "OK: " + counted + " entries, chain intact.";
     }
 
     public long getLastSeq() {

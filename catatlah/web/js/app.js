@@ -614,6 +614,10 @@ function wireMe() {
     inkOn = ev.target.checked;
     try { localStorage.setItem("catatlah-ink", inkOn ? "on" : "off"); } catch { /* private mode */ }
   });
+  $("#m-audit-check").addEventListener("click", guard(async () => {
+    await loadAudit();
+    toast("History checked ✓");
+  }));
   $("#m-password").addEventListener("submit", guard(async (ev) => {
     const form = ev.currentTarget;
     await api("/api/password", formData(form));
@@ -648,6 +652,7 @@ async function loadFirstInk() {
 
 async function loadMe() {
   fillProfile(await api("/api/profile"));
+  await loadAudit();
   if (!$("#m-month").value) $("#m-month").value = today.slice(0, 7);
   await loadFirstInk();
 }

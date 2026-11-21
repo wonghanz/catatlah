@@ -162,6 +162,11 @@ public final class DataStore {
         damaged[damagedCount++] = name;
     }
 
+    /** Adds a warning raised outside the .txt readers (for example a broken audit chain). */
+    public void warn(String message) {
+        addWarning(message);
+    }
+
     private void addWarning(String w) {
         if (warningCount == warnings.length) {
             String[] bigger = new String[warnings.length * 2];

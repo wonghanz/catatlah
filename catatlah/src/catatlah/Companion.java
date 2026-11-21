@@ -138,7 +138,7 @@ public class Companion {
         if (!"Other".equals(currentCategory) || !ai.isDecisionReady()) {
             return currentCategory;
         }
-        String guessed = ai.classifyCategory(text);
+        String guessed = AppLock.offLock(() -> ai.classifyCategory(text));
         return guessed == null ? currentCategory : guessed;
     }
 
@@ -146,7 +146,7 @@ public class Companion {
 
     public Reply chat(User user, String facts, String summary, String message, LocalDate today) {
         String said = Sanitizer.clean(message, 300);
-        AIHelper.Decision triage = ai.triageChat(said);
+        AIHelper.Decision triage = AppLock.offLock(() -> ai.triageChat(said));
         if (triage != null && triage.injectionScore >= 0.65) {
             return logged(user, "chat", new Reply(summary, "BLOCKED",
                     "Laya System-1 flagged potential prompt injection.", new Proposal[0]));
@@ -178,7 +178,7 @@ public class Companion {
                 + "FACTS:\n<data>\n" + facts + triageNote + "\n</data>\n\nUSER MESSAGE:\n<data>\n" + said + "\n</data>";
         String raw;
         try {
-            raw = ai.ask(prompt);
+            raw = AppLock.offLockAi(() -> ai.ask(prompt));
         } catch (AIServiceException e) {
             return logged(user, "chat", ruleChat(said, summary, today, e.getMessage()));
         }
@@ -437,7 +437,7 @@ public class Companion {
         }
         String raw;
         try {
-            raw = ai.ask(prompt);
+            raw = AppLock.offLockAi(() -> ai.ask(prompt));
         } catch (AIServiceException e) {
             return new Reply(fallback, "FALLBACK", "program's own words: " + e.getMessage(), new Proposal[0]);
         }

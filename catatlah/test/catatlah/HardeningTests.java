@@ -237,6 +237,129 @@ final class HardeningTests {
             }
         });
 
+        test("a slow AI reply does not block the cover page", () -> {
+            Path root = TestRunner.tempDir("hard-slowai");
+            FakeAi fake = new FakeAi();
+            WebServer server = null;
+            try {
+                fake.delayMs = 2000;
+                fake.replyOpenAi("Fine.");
+                Path web = root.resolve("web");
+                Files.createDirectories(web);
+                Files.writeString(web.resolve("index.html"), "<!doctype html><title>t</title>", StandardCharsets.UTF_8);
+                LedgerApp app = new LedgerApp(root.resolve("data"), AIConfig.load(fake.config(root, "openai", 5)),
+                        TODAY);
+                server = new WebServer(app, web, "127.0.0.1", 0, false);
+                server.start();
+                int port = server.getPort();
+                WebTests.Browser b = new WebTests.Browser(port);
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                Thread companion = new Thread(() -> {
+                    try {
+                        b.post("/api/companion", "{\"message\":\"hi\"}");
+                    } catch (IOException ignored) {
+                        // the test only needs the request in flight
+                    }
+                });
+                companion.start();
+                Thread.sleep(400);
+                long started = System.nanoTime();
+                int status = getWithin(port, "/api/status", 1200);
+                long ms = (System.nanoTime() - started) / 1_000_000;
+                eq(200, status, "the cover page answers while the AI is thinking");
+                check(ms < 1200, "answered in " + ms + " ms instead of waiting for the 2000 ms AI reply");
+                companion.join(15000);
+            } finally {
+                fake.close();
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Audit: a removed tail is detected");
+        test("deleting the last entry is reported instead of verifying as intact", () -> {
+            Path dir = TestRunner.tempDir("audit-tail");
+            try {
+                Path file = dir.resolve("audit.txt");
+                AuditLog log = new AuditLog(file);
+                log.record("aina", "ADD", "E00001");
+                log.record("aina", "ADD", "E00002");
+                log.record("aina", "ADD", "E00003");
+                String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\n");
+                Files.writeString(file, String.join("\n", java.util.Arrays.copyOf(lines, lines.length - 1)) + "\n",
+                        StandardCharsets.UTF_8);
+                AuditLog after = new AuditLog(file);
+                check(after.getProblem() != null, "the loader notices");
+                contains(after.verify(), "BROKEN", "verify says so");
+                contains(after.verify(), "lines were removed", "and says why");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("deleting the whole log is reported", () -> {
+            Path dir = TestRunner.tempDir("audit-gone");
+            try {
+                Path file = dir.resolve("audit.txt");
+                AuditLog log = new AuditLog(file);
+                log.record("aina", "ADD", "E00001");
+                Files.delete(file);
+                AuditLog after = new AuditLog(file);
+                contains(after.verify(), "BROKEN", "missing log with a marker");
+                contains(after.verify(), "saved marker", "the marker is named");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("start-up adds the broken chain to the warnings the owner sees", () -> {
+            Path dir = TestRunner.tempDir("audit-start");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                Path file = dir.resolve(DataStore.AUDIT);
+                String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\n");
+                Files.writeString(file, String.join("\n", java.util.Arrays.copyOf(lines, lines.length - 1)) + "\n",
+                        StandardCharsets.UTF_8);
+                LedgerApp again = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                boolean told = false;
+                for (String w : again.getStore().getWarnings()) {
+                    told |= w.contains("BROKEN");
+                }
+                check(told, "the start-up warnings name the broken chain");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("/api/audit reports the chain, and flips when a line is removed", () -> {
+            Path root = TestRunner.tempDir("audit-api");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                WebTests.Resp healthy = b.get("/api/audit");
+                eq(200, healthy.status, "status");
+                contains(healthy.body, "\"ok\":true", "intact");
+                contains(healthy.body, "chain intact", "the message says so");
+                Path file = root.resolve("data").resolve(DataStore.AUDIT);
+                String[] lines = Files.readString(file, StandardCharsets.UTF_8).split("\n");
+                Files.writeString(file, String.join("\n", java.util.Arrays.copyOf(lines, lines.length - 1)) + "\n",
+                        StandardCharsets.UTF_8);
+                WebTests.Resp broken = b.get("/api/audit");
+                contains(broken.body, "\"ok\":false", "broken after the tail was removed");
+                contains(broken.body, "BROKEN", "it says BROKEN");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
         suite("Abuse limits: an address cannot guess passwords without limit");
         test("the limiter allows a burst, refuses, and resets after the window", () -> {
             RateLimiter limiter = new RateLimiter();

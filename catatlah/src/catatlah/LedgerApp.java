@@ -43,6 +43,14 @@ public class LedgerApp {
         this.fixedToday = fixedToday;
         store.loadAll(users, ledger, profiles, instalments, receivables, usage);
         this.audit = new AuditLog(store.file(DataStore.AUDIT));
+        try {
+            String check = audit.verify();
+            if (!check.startsWith("OK")) {
+                store.warn(check);
+            }
+        } catch (IOException e) {
+            store.warn("The audit log could not be read: " + e.getMessage());
+        }
         this.aiLog = new AiLog(store.file(DataStore.AI_LOG));
         this.companion = new Companion(new AIHelper(config), usage, aiLog);
     }
@@ -67,6 +75,16 @@ public class LedgerApp {
 
     public String getLastSaveError() {
         return lastSaveError;
+    }
+
+    /** "OK: n entries, chain intact." or the first thing that is broken. */
+    public String verifyAudit() throws IOException {
+        return audit.verify();
+    }
+
+    /** How many entries the audit chain holds. */
+    public long getAuditEntries() {
+        return audit.getLastSeq();
     }
 
     /** Saves, or throws after keeping the disk message in the log (never in the HTTP reply). */

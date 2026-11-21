@@ -103,8 +103,11 @@ public final class Main {
             System.out.println("  Open http://" + (host.equals("0.0.0.0") ? "localhost" : host) + ":" + server.getPort()
                     + "  (Ctrl+C to stop)");
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                synchronized (app) {
+                AppLock.lock();
+                try {
                     app.save();
+                } finally {
+                    AppLock.unlock();
                 }
                 server.stop();
             }));

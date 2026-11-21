@@ -91,7 +91,21 @@ aina|2026-11-20|3
 
 `seq|time|username|action|detail|previousHash|hash`
 
-`hash` is SHA-256 of `seq|time|username|action|detail|previousHash`. Each line carries the hash of the line before it, so editing, removing or reordering a line is found by `AuditLog.verify()` (run by the tests). This makes tampering visible. It does not prevent it: someone who rewrites the whole file can rebuild the chain.
+`hash` is SHA-256 of `seq|time|username|action|detail|previousHash`. Each line carries the hash of the line before it, so editing, removing or reordering a line is found by `AuditLog.verify()`. This makes tampering visible. It does not prevent it: someone who rewrites the whole file can rebuild the chain.
+
+### audit.head (the marker that makes a cut tail visible)
+
+`seq|hash` of the last entry that was written, kept in a separate file and replaced atomically after
+every append.
+
+```
+3|289c30bd...
+```
+
+A chain alone cannot see its own end: removing the last line leaves a shorter log that still verifies.
+`audit.head` is written after the entry it describes, so a log that ends earlier than the marker — or a
+log that is missing while the marker survives — is reported as `BROKEN ... lines were removed` when the
+app starts, in `AuditLog.verify()` and in the book's **Settings → Check history chain**.
 
 ```
 5|2026-11-20T10:31:02|aina|ADD|E00001 EXPENSE 850|a8522b2f...|289c30bd...

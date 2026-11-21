@@ -183,3 +183,85 @@ cd catatlah && sh build.sh            # 158 passed, 0 failed
 The biggest one left is `W2`: the global `synchronized (app)` is still held across the outbound AI call,
 so one slow companion reply blocks every user for up to the configured 120 s. That is day 3, together
 with the audit-chain anchor and the "chain intact" badge.
+
+---
+
+## Day 3 — 2026-11-21 (third session)
+
+Starting point: `81a18fc`, 158 tests green. The three remaining top findings: one slow AI reply froze
+every user, a cut audit tail verified as intact, and the student had no way to see the chain at all.
+
+### Impact 1 · A slow AI reply no longer freezes the book
+
+Every request ran inside `synchronized (app)`, and the companion's outbound AI call was inside that
+block. One reply that took 2.5 s stopped the login page, the cover page and every other student for
+2.5 s; the configured ceiling is 120 s.
+
+The monitor is now a `ReentrantLock` (`AppLock`) and the AI call — the only work in the request that
+touches no shared state — runs with the lock released and re-taken before the reply is validated and
+logged. The same helper wraps triage, category refinement, the verdict note and the monthly note.
+
+| Probe | Before | After |
+|---|---|---|
+| `GET /api/status` while one companion reply is waiting 2.5 s | **TIMEOUT** at 1200 ms | `200` in **9 ms** |
+
+Files: `AppLock.java` (new), `Companion.java`, `WebServer.java`, `Main.java` (shutdown hook uses the
+same lock). Tests: 1 case with a real 2 s AI delay and a deadline.
+
+### Impact 2 · A removed audit line is now visible
+
+The chain detects edits in the middle, but not its own end: deleting the last line left a shorter log
+that still said "chain intact", and deleting the file restarted at genesis. `data/audit.head` now keeps
+`seq|hash` of the last written entry, replaced atomically after every append.
+
+| Probe | Before | After |
+|---|---|---|
+| Delete the last line, then verify | `OK: 2 entries, chain intact.` | `BROKEN: the audit log has 2 entries but the saved marker says 3 (lines were removed).` |
+| Delete the whole file, then verify | `OK: the audit log is empty.` | `BROKEN: the audit log is missing but the saved marker says N entries were written.` |
+| Edit the last line | chain walk catches it (unchanged) | marker also disagrees |
+
+Files: `AuditLog.java`, `FILE_FORMATS.md` (the marker is documented next to the format). Tests: 2 cases.
+
+### Impact 3 · The student can see the chain, and is told at start-up
+
+`AuditLog.verify()` existed but nothing called it: a tampered log was invisible unless you wrote Java.
+
+- `LedgerApp` verifies the chain when it loads and adds the result to the warnings.
+- `GET /api/audit` returns `{"ok":true,"message":"OK: 3 entries, chain intact.","entries":3}`.
+- **Settings → "Check history chain"** shows "History: 3 recorded changes, chain intact." and turns
+  berry-red with the reason when the chain is broken.
+
+| Probe | Before | After |
+|---|---|---|
+| Start-up warnings after a cut tail | none | `BROKEN: ... lines were removed` |
+| `GET /api/audit` | `404 {"error":"No such page."}` | `200 {"ok":true,"message":"OK: 1 entries, chain intact.","entries":1}` |
+
+Files: `LedgerApp.java`, `StudentApi.java`, `WebServer` (unchanged route table), `web/index.html`,
+`web/js/app.js`, `web/css/app.css`, `DataStore.java` (`warn` for non-file warnings). Tests: 2 cases.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 158 green | **163 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 4 / 4 | **0 / 4** |
+| New regression tests | — | 5 |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 163 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. Settings → **Check history chain**: "History: N recorded changes, chain intact."
+2. Stop the app, delete the last line of `data/audit.txt`, start again: the console warns about a broken
+   chain and the Settings line says `BROKEN ... lines were removed`.
+3. Point `AI_API_URL` at a slow endpoint and send a companion message in one tab: every other page keeps
+   answering.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+Day 4 moves to the files themselves: the audit digest hashes unescaped fields (`S11`), two processes on
+one data folder lose each other's rows (`S5`), and six files are renamed one by one so a crash between
+them leaves entries and profiles disagreeing (`S7`).

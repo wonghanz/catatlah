@@ -90,6 +90,9 @@ final class StudentApi {
                 }
                 return ApiReply.ok(new JsonWriter().object()
                         .field("done", app.getProfiles().forUser(u.getUsername()).isTourDone()).end());
+            case "/api/audit":
+                Api.need(r, "GET");
+                return audit();
             case "/api/firstink":
                 Api.need(r, "GET");
                 return firstInk(u);
@@ -603,6 +606,16 @@ final class StudentApi {
             throw new ApiException(500, "Could not save. Please try again.");
         }
         return profile(u);
+    }
+
+    private ApiReply audit() throws ApiException {
+        try {
+            String check = app.verifyAudit();
+            return ApiReply.ok(new JsonWriter().object().field("ok", check.startsWith("OK"))
+                    .field("message", check).field("entries", app.getAuditEntries()).end());
+        } catch (IOException e) {
+            throw new ApiException(500, "Could not read the audit log.");
+        }
     }
 
     private ApiReply firstInk(User u) {

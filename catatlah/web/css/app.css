@@ -133,3 +133,6 @@ button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-
 .demo-button .mi { margin-right: 6px; }
 .demo-button:hover { background: rgba(220,168,66,.18); }
 .demo-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* A broken ledger chain is stated, not decorated: berry on the frost. */
+.meta.bad { color: var(--berry); }

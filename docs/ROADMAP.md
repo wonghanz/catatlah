@@ -43,8 +43,8 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 
 | ID | Sev | Finding | Evidence | Status |
 |---|---|---|---|---|
-| S3 | S2 | `AuditLog.verify()` exists but nothing calls it: a tampered log is never reported | `LedgerApp` ctor | todo |
-| S1 | S2 | Deleting the tail of `audit.txt` (or the file) verifies as intact; no external anchor | `AuditLog` ctor + `verify` | todo |
+| S3 | S2 | `AuditLog.verify()` exists but nothing calls it: a tampered log is never reported | `LedgerApp` ctor | done · day 3 |
+| S1 | S2 | Deleting the tail of `audit.txt` (or the file) verifies as intact; no external anchor | `AuditLog` ctor + `verify` | done · day 3 |
 | S2 | S2 | An append without a trailing newline glues the next audit line onto the partial one, breaking the chain forever | `AuditLog.record` | todo |
 | S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | todo |
 | S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | todo |
@@ -61,7 +61,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | ID | Sev | Finding | Evidence | Status |
 |---|---|---|---|---|
 | W1 | S3 | Eight half-open POST bodies starve the fixed 8-thread pool; the whole site stops answering | `WebServer` pool + `readBody` | done · day 2 |
-| W2 | S3 | The global `synchronized (app)` is held across outbound AI calls: one slow reply freezes every user | `WebServer.handleApi` → `Companion.chat` | todo |
+| W2 | S3 | The global `synchronized (app)` is held across outbound AI calls: one slow reply freezes every user | `WebServer.handleApi` → `Companion.chat` | done · day 3 |
 | W4 | S1 | Register and password change answer 200 when the write failed; the old password still works after a restart | `LedgerApp.register/changePassword` | done · day 2 |
 | W5 | S1 | A failed save leaves the change committed in memory and in `audit.txt`, then answers 500 | `StudentApi.saved` | done · day 2 |
 | W3 | S3 | Unthrottled `/api/register`: unbounded tables, O(n) rewrite per signup, a fresh AI allowance per identity | `Api.register` | partial · day 2 (sign-up 20/10 min, login 10/min per name+IP; per-IP AI units open) |
@@ -70,7 +70,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | done · day 2 |
 | W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
 | W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | todo |
-| W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | todo |
+| W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | done · day 3 |
 | W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | todo |
 | W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | todo |
 
@@ -79,10 +79,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 2 (done)** — W1 (thread starvation), W4+W5+W6 (a save that fails must say so, leave nothing
   behind, and never echo a disk path), W3 (sign-up and password-guess limits). Theme: *the book never
   lies and never freezes.*
-- **Day 3** — W2 (an AI reply must not hold the global lock: `/api/companion`, triage and category
-  refinement move outside `synchronized (app)`), then S1+S3+S11 (audit anchor, verify at start-up,
-  delimiter-safe digest) + W-1 (the badge). Theme: *slow AI and a slow disk cannot take the book down;
-  tamper-evident, and the user can see it.*
+- **Day 3 (done)** — W2 (the AI call runs with the app lock released), S1+S3 (audit.head marker,
+  verification at start-up and in `/api/audit`) and W-1 (Settings → "Check history chain"). Theme: *slow
+  AI cannot take the book down; a cut audit tail is visible to the student, not just to a developer.*
+- **Day 4** — S11 (delimiter-safe audit digest), S5+S7 (single-writer lock + crash-safe commit), S10
+  (BOM). Theme: *the files themselves can be trusted.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

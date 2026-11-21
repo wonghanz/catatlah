@@ -148,8 +148,11 @@ public final class WebServer {
             ApiRequest request = new ApiRequest(method, path, ex.getRequestURI().getRawQuery(), body,
                     remote != null && remote.isLoopbackAddress(), remote == null ? "" : remote.getHostAddress());
             String token = cookie(ex.getRequestHeaders().getFirst("Cookie"));
-            synchronized (app) {
+            AppLock.lock();
+            try {
                 reply = api.handle(request, token);
+            } finally {
+                AppLock.unlock();
             }
         } catch (ApiException e) {
             reply = ApiReply.error(e.getStatus(), e.getMessage());
