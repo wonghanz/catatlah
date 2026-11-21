@@ -34,6 +34,8 @@ final class WebTests {
         String frame;
         String type;
         String disposition;
+        String allow;
+        String hsts;
     }
 
     /** A browser stand-in that keeps the session cookie. */
@@ -86,6 +88,8 @@ final class WebTests {
             r.frame = c.getHeaderField("X-Frame-Options");
             r.type = c.getHeaderField("Content-Type");
             r.disposition = c.getHeaderField("Content-Disposition");
+            r.allow = c.getHeaderField("Allow");
+            r.hsts = c.getHeaderField("Strict-Transport-Security");
             if (r.cookie != null && r.cookie.startsWith(WebServer.COOKIE + "=")) {
                 String v = r.cookie.substring(WebServer.COOKIE.length() + 1, r.cookie.indexOf(';'));
                 cookie = v.isEmpty() ? null : v;
@@ -346,12 +350,12 @@ final class WebTests {
             });
             test("First Ink, reports and Spend Wrap are saved as files", () -> {
                 contains(aina.get("/api/firstink").body, "\"step\":\"BUILD_BUFFER\"", "first ink");
-                Resp rep = aina.get("/api/report?month=2026-11");
+                Resp rep = aina.post("/api/report", json("month", "2026-11"));
                 contains(rep.body, "Money out", "report");
                 check(Files.exists(root.resolve("data").resolve("reports").resolve("aina-report-2026-11.txt")), "file");
-                Resp w = aina.get("/api/wrap");
+                Resp w = aina.post("/api/wrap", json("month", "2026-11"));
                 contains(w.body, "SPEND WRAP", "wrap");
-                eq(400, aina.get("/api/report?month=2099-01").status, "future month");
+                eq(400, aina.post("/api/report", json("month", "2099-01")).status, "future month");
             });
 
             suite("Web: companion with the AI service");

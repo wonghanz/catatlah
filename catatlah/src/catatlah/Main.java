@@ -85,6 +85,23 @@ public final class Main {
         }
     }
 
+    /**
+     * A book reachable from the network without a Secure cookie sends the session in clear text over
+     * http://, so it is refused instead of started. Behind Caddy or any TLS proxy, set COOKIE_SECURE=true.
+     */
+    static String exposureProblem(String host, boolean secureCookie) {
+        if (secureCookie) {
+            return null;
+        }
+        if (host == null || host.isBlank() || host.equals("127.0.0.1") || host.equals("localhost")
+                || host.equals("::1") || host.equals("[::1]")) {
+            return null;
+        }
+        return "HOST=" + host + " is reachable from the network but COOKIE_SECURE is off, so the login "
+                + "cookie would travel in clear text. Put the book behind HTTPS (Caddy) and set "
+                + "COOKIE_SECURE=true in config.txt, or keep HOST=127.0.0.1.";
+    }
+
     /** Makes the local test account from config.txt if it is not in users.txt yet. */
     static void seedDemo(LedgerApp app, String username, String password) {
         if (username.isBlank() || password.isEmpty()) {
@@ -107,10 +124,16 @@ public final class Main {
         String host = env.get("HOST", "127.0.0.1");
         int port = env.getInt("PORT", 8080, 1, 65535);
         Path web = Paths.get(env.get("WEB_DIR", "web"));
+        boolean secureCookie = env.getBool("COOKIE_SECURE", false);
+        String exposed = exposureProblem(host, secureCookie);
+        if (exposed != null) {
+            System.out.println("Refusing to start: " + exposed);
+            return false;
+        }
         try {
             LedgerApp app = new LedgerApp(data, ai, today);
             seedDemo(app, demoUser, demoPassword);
-            WebServer server = new WebServer(app, web, host, port, env.getBool("COOKIE_SECURE", false));
+            WebServer server = new WebServer(app, web, host, port, secureCookie);
             server.setDemo(demoUser, demoPassword);
             server.start();
             System.out.println(BANNER);

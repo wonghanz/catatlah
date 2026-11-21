@@ -581,3 +581,78 @@ cd catatlah && sh build.sh            # 183 passed, 0 failed
 
 Day 8 is the last of the web polish: `W9` (HEAD and 405 semantics, and a GET that writes a file), `W10`
 (Secure cookie off on a LAN and no HSTS), `S6` (the `.bad-backup` of a damaged file is overwritten).
+
+---
+
+## Day 8 — 2026-11-21 (eighth session)
+
+Starting point: `1a1028f`, 183 tests green. Last three items of the web/ops polish list.
+
+### Impact 1 · HEAD works, refusals say what is allowed, and a report is written only when asked
+
+`HEAD /api/*` answered 405, so no uptime check could ask "are you alive" without a body; a 405 carried no
+`Allow`, so a client had to guess; and `GET /api/report` **wrote a file** — a GET with a side effect that a
+crawler or a prefetch could trigger. HEAD is now treated as GET for routing (with no body), 405 replies carry
+`Allow: GET, HEAD, POST`, and report/wrap are POST-only (the UI sends the month in the JSON body).
+
+| Probe | Before | After |
+|---|---|---|
+| `HEAD /api/status` | `405` | `200`, empty body |
+| `PUT /api/status` | `405`, `Allow=null` | `405`, `Allow: GET, HEAD, POST` |
+| `GET /api/report?month=2026-11` | `200` **and wrote** `data/reports/…` | `405` "Use POST for /api/report." |
+| `POST /api/report {"month":"2026-11"}` | — | `200` with `reports/…` |
+
+Files: `WebServer.java`, `StudentApi.java`, `web/js/app.js`, `WebTests.java`. Tests: 3 cases.
+
+### Impact 2 · A network-reachable book refuses to run without a Secure cookie
+
+The docs suggest `HOST=0.0.0.0` on a server, and `COOKIE_SECURE` defaults to false: following the docs sent
+the password and the 12-hour session cookie in clear text over `http://`, and there was no HSTS. The program
+now refuses to start when `HOST` is not loopback and `COOKIE_SECURE` is off, and sends
+`Strict-Transport-Security: max-age=31536000; includeSubDomains` when the cookie is Secure.
+
+| Probe | Before | After |
+|---|---|---|
+| `HOST=0.0.0.0`, `COOKIE_SECURE=false` | starts and serves | refuses with a paragraph that names the fix |
+| `COOKIE_SECURE=true`, HSTS header | `null` | `max-age=31536000; includeSubDomains` |
+| loopback without the flag | starts | starts (unchanged) |
+
+Files: `Main.java` (`exposureProblem`), `WebServer.java`, `config.example.txt`, `README.md`. Tests: 2 cases.
+
+### Impact 3 · A second damage no longer destroys the first recovery copy
+
+Every load of a damaged table copied it over the same `name.bad-backup`, so the evidence of the first
+problem was gone as soon as a second one appeared. Backups now carry a timestamp and a counter, and the
+warning names the exact file that was kept.
+
+| Probe | Before | After |
+|---|---|---|
+| Damage `entries.txt`, fix it, damage it differently, load twice | **1** copy, the first damage already lost | **2** copies, each holding what was broken at the time |
+
+Files: `DataStore.java`, `FILE_FORMATS.md`. Tests: 1 case (plus the existing damaged-line test now checks the
+timestamped name).
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 183 green | **189 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 6 / 6 | **0 / 6** |
+| New regression tests | — | 6 |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 189 passed, 0 failed
+```
+
+1. `curl -I http://127.0.0.1:8080/api/status` → `200` with no body; `curl -X PUT …` → 405 and an `Allow` header.
+2. Run with `HOST=0.0.0.0` and no `COOKIE_SECURE`: the program refuses to start and prints why. Set
+   `COOKIE_SECURE=true` and `curl -I` shows `Strict-Transport-Security`.
+3. Break a line in `data/entries.txt`, start, break another, start: `data/entries.txt.bad-backup-*` has two
+   files with different content.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+Day 9 is the biggest trust feature left: TOTP two-factor login (JDK `HmacSHA1` + Base32, recovery codes),
+then the demo polish pass.

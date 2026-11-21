@@ -34,6 +34,12 @@ final class HardeningTests {
         Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(on ? "r-x------" : "rwx------"));
     }
 
+    private static void load(Path dir) throws IOException {
+        DataStore store = new DataStore(dir);
+        store.loadAll(new UserRegistry(), new Ledger(), new ProfileBook(), new InstalmentBook(),
+                new ReceivableBook(), new UsageLimiter());
+    }
+
     private static WebServer start(Path root) throws IOException {
         Path web = root.resolve("web");
         Files.createDirectories(web);
@@ -276,6 +282,121 @@ final class HardeningTests {
                     server.stop();
                 }
                 TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Web polish: HEAD, 405 and a report that writes");
+        test("HEAD answers like GET without a body", () -> {
+            Path root = TestRunner.tempDir("polish-head");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                WebTests.Resp head = b.send("HEAD", "/api/status", null, null, null);
+                eq(200, head.status, "HEAD /api/status");
+                eq("", head.body, "no body");
+                WebTests.Resp page = b.send("HEAD", "/", null, null, null);
+                eq(200, page.status, "HEAD /");
+                eq("", page.body, "no body for the page either");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a refused method says which ones are allowed", () -> {
+            Path root = TestRunner.tempDir("polish-405");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Resp r = new WebTests.Browser(server.getPort())
+                        .send("PUT", "/api/status", "application/json", "{}", null);
+                eq(405, r.status, "PUT is refused");
+                contains(r.allow == null ? "" : r.allow, "GET", "the reply says GET is allowed");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a report is written only when asked for by POST", () -> {
+            Path root = TestRunner.tempDir("polish-report");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                WebTests.Resp got = b.get("/api/report?month=2026-11");
+                eq(405, got.status, "GET must not write a file");
+                WebTests.Resp posted = b.post("/api/report", "{\"month\":\"2026-11\"}");
+                eq(200, posted.status, "POST writes it");
+                contains(posted.body, "reports/", "the reply names the saved file");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Deployment: a LAN host without a secure cookie is refused");
+        test("only a loopback host may run without COOKIE_SECURE", () -> {
+            eq(null, Main.exposureProblem("127.0.0.1", false), "loopback is fine");
+            eq(null, Main.exposureProblem("localhost", false), "localhost is fine");
+            eq(null, Main.exposureProblem("::1", false), "ipv6 loopback is fine");
+            eq(null, Main.exposureProblem("0.0.0.0", true), "a LAN host behind HTTPS is fine");
+            check(Main.exposureProblem("0.0.0.0", false) != null, "a LAN host over http is refused");
+            check(Main.exposureProblem("192.168.1.20", false) != null, "a LAN address is refused too");
+        });
+        test("HSTS is sent only when the cookie is secure", () -> {
+            Path root = TestRunner.tempDir("polish-hsts");
+            WebServer plain = null;
+            WebServer secure = null;
+            try {
+                plain = start(root);
+                secure = new WebServer(new LedgerApp(root.resolve("data2"), AIConfig.disabled("t"), TODAY),
+                        root.resolve("web"), "127.0.0.1", 0, true);
+                secure.start();
+                eq(null, new WebTests.Browser(plain.getPort()).get("/api/status").hsts, "no HSTS over http");
+                contains(new WebTests.Browser(secure.getPort()).get("/api/status").hsts,
+                        "max-age=31536000", "HSTS when the cookie is secure");
+            } finally {
+                if (plain != null) {
+                    plain.stop();
+                }
+                if (secure != null) {
+                    secure.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+
+        suite("Storage: a damaged file keeps every copy");
+        test("a second damage does not overwrite the first backup", () -> {
+            Path dir = TestRunner.tempDir("damage-twice");
+            try {
+                Path entries = dir.resolve(DataStore.ENTRIES);
+                Files.writeString(entries, "# header\n"
+                        + "E00001|aina|EXPENSE|1250|Food|Lunch|2026-11-20|manual\n"
+                        + "E00002|aina|EXPENSE|notanumber|Food|BadOne|2026-11-20|manual\n", StandardCharsets.UTF_8);
+                load(dir);
+                eq(1, StorageTests.backups(dir, DataStore.ENTRIES).length, "one copy after the first damage");
+                Files.writeString(entries, "# header\n"
+                        + "E00001|aina|EXPENSE|1250|Food|Lunch|2026-11-20|manual\n"
+                        + "E00002|aina|EXPENSE|alsonotanumber|Food|BadTwo|2026-11-20|manual\n",
+                        StandardCharsets.UTF_8);
+                load(dir);
+                Path[] copies = StorageTests.backups(dir, DataStore.ENTRIES);
+                eq(2, copies.length, "the first copy survived the second damage");
+                String first = Files.readString(copies[0], StandardCharsets.UTF_8);
+                String second = Files.readString(copies[1], StandardCharsets.UTF_8);
+                check(first.contains("BadOne") && second.contains("BadTwo"),
+                        "each copy still holds what was broken at the time");
+            } finally {
+                TestRunner.deleteTree(dir);
             }
         });
 

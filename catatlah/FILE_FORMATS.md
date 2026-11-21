@@ -9,7 +9,8 @@ Each file follows the same rules:
 - Inside a field, `|` is written as `\p`, a backslash as `\\` and a line break as `\n`. A description can never break the format.
 - Money is a whole number of **sen** (`1250` = RM 12.50). Dates are `yyyy-mm-dd`.
 - Files are written to `name.tmp` first and then moved over the old file, so a crash never leaves a half-written file.
-- If a line cannot be read it is skipped, the program prints a warning, and the original file is copied to `name.bad-backup` before the next save.
+- If a line cannot be read it is skipped, the program prints a warning, and the original file is copied to `name.bad-backup-<yyyyMMddTHHmmss>` before the next save. A later
+damage writes a new, differently named copy, so an earlier recovery is never overwritten.
 
 ## users.txt
 

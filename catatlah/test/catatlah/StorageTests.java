@@ -6,6 +6,7 @@ import static catatlah.TestRunner.eq;
 import static catatlah.TestRunner.suite;
 import static catatlah.TestRunner.test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,39 @@ final class StorageTests {
     private static final LocalDate TODAY = CoreTests.TODAY;
 
     private StorageTests() {
+    }
+
+    /** The timestamped .bad-backup copies of one table, oldest first. */
+    static Path[] backups(Path dir, String name) throws IOException {
+        Path[] found = new Path[8];
+        int count = 0;
+        try (java.nio.file.DirectoryStream<Path> stream =
+                     Files.newDirectoryStream(dir, name + ".bad-backup*")) {
+            for (Path p : stream) {
+                if (count == found.length) {
+                    Path[] bigger = new Path[found.length * 2];
+                    for (int i = 0; i < count; i++) {
+                        bigger[i] = found[i];
+                    }
+                    found = bigger;
+                }
+                found[count++] = p;
+            }
+        }
+        Path[] out = new Path[count];
+        for (int i = 0; i < count; i++) {
+            out[i] = found[i];
+        }
+        for (int i = 1; i < out.length; i++) {
+            Path key = out[i];
+            int j = i - 1;
+            while (j >= 0 && out[j].getFileName().toString().compareTo(key.getFileName().toString()) > 0) {
+                out[j + 1] = out[j];
+                j--;
+            }
+            out[j + 1] = key;
+        }
+        return out;
     }
 
     static void run() {
@@ -96,7 +130,7 @@ final class StorageTests {
                 eq(2, l.size(), "good lines kept");
                 eq(1, store.getWarnings().length, "one warning");
                 contains(store.getWarnings()[0], "E00002", "names the line");
-                check(Files.exists(dir.resolve(DataStore.ENTRIES + ".bad-backup")), "backup kept");
+                check(backups(dir, DataStore.ENTRIES).length == 1, "one timestamped backup kept");
             } finally {
                 TestRunner.deleteTree(dir);
             }

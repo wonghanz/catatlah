@@ -48,7 +48,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S2 | S2 | An append without a trailing newline glues the next audit line onto the partial one, breaking the chain forever | `AuditLog.record` | done · day 5 |
 | S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | done · day 6 |
 | S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | done · day 4 |
-| S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | todo |
+| S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | done · day 8 |
 | S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | done · day 4 |
 | S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | todo |
 | S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | done · day 5 |
@@ -68,8 +68,8 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W7 | S3 | The 20/day AI allowance does not cover the decision-AI calls (triage, category) | `Companion.chat/refineCategory` | done · day 6 |
 | W8 | S3 | Failed logins append to `audit.txt` forever, unauthenticated, no cap | `LedgerApp.login` | bounded · day 2 (the login cap limits growth; rotation open) |
 | W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | done · day 2 |
-| W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
-| W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | todo |
+| W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | done · day 8 |
+| W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | done · day 8 |
 | W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | done · day 3 |
 | W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | done · day 7 |
 | W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | todo |
@@ -93,8 +93,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 7 (done)** — W-2 (month CSV download), S-1 (`--export` / `--verify-export` with a SHA-256
   manifest), L-1 (property tests over split maths, money round-trips and percentages). Theme: *a judge
   can take the numbers away and check them.*
-- **Day 8** — W9 (HEAD/405/GET-that-writes), W10 (Secure cookie off on a LAN, no HSTS), S6 (the
-  `.bad-backup` of a damaged file is overwritten). Theme: *polish the last rough edges of the web layer.*
+- **Day 8 (done)** — W9 (HEAD, 405 `Allow`, reports are POST), W10 (a network host without
+  COOKIE_SECURE is refused, HSTS when secure), S6 (timestamped `.bad-backup`). Theme: *polish the last
+  rough edges of the web layer.*
+- **Day 9** — W-3: TOTP two-factor login (JDK `HmacSHA1` + Base32, recovery codes in `users.txt`), the
+  biggest trust feature left. Theme: *the student's account can be protected beyond a password.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

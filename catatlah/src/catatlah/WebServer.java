@@ -38,12 +38,14 @@ public final class WebServer {
     private final HttpServer server;
     private final ExecutorService pool;
     private final Api api;
+    private final boolean secureCookie;
 
     public WebServer(LedgerApp app, Path webRoot, String host, int port, boolean secureCookie)
             throws IOException {
         this.app = app;
         this.webRoot = webRoot.toAbsolutePath().normalize();
         this.api = new Api(app, new SessionStore(), secureCookie);
+        this.secureCookie = secureCookie;
         // A stalled request body is closed by the server instead of holding a worker forever.
         System.setProperty("sun.net.httpserver.maxReqTime", "10");
         System.setProperty("sun.net.httpserver.maxRspTime", "120");
@@ -94,7 +96,10 @@ public final class WebServer {
         }
     }
 
-    private static void securityHeaders(HttpExchange ex) {
+    private void securityHeaders(HttpExchange ex) {
+        if (secureCookie) {
+            ex.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        }
         ex.getResponseHeaders().set("Content-Security-Policy", CSP);
         ex.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         ex.getResponseHeaders().set("X-Frame-Options", "DENY");
@@ -108,8 +113,11 @@ public final class WebServer {
     private void handleApi(HttpExchange ex, String rawPath) throws IOException {
         ex.getResponseHeaders().set("Cache-Control", "no-store");
         String method = ex.getRequestMethod();
+        if (method.equals("HEAD")) {
+            method = "GET"; // a HEAD asks for the same answer without the body
+        }
         if (!method.equals("GET") && !method.equals("POST")) {
-            send(ex, ApiReply.error(405, "Only GET and POST are used."));
+            send(ex, ApiReply.error(405, "Only GET, HEAD and POST are used."));
             return;
         }
         if (method.equals("POST")) {
@@ -210,6 +218,9 @@ public final class WebServer {
         if (reply.getFileName() != null) {
             ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + reply.getFileName() + "\"");
         }
+        if (reply.getStatus() == 405) {
+            ex.getResponseHeaders().set("Allow", "GET, HEAD, POST");
+        }
         if (ex.getRequestMethod().equals("HEAD")) {
             ex.sendResponseHeaders(reply.getStatus(), -1);
             return;
@@ -289,6 +300,9 @@ public final class WebServer {
     private static void sendText(HttpExchange ex, int status, String text) throws IOException {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        if (status == 405) {
+            ex.getResponseHeaders().set("Allow", "GET, HEAD");
+        }
         ex.sendResponseHeaders(status, bytes.length);
         try (OutputStream out = ex.getResponseBody()) {
             out.write(bytes);

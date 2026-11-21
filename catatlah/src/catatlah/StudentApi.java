@@ -103,10 +103,10 @@ final class StudentApi {
                 Api.need(r, "GET");
                 return export(r, u);
             case "/api/report":
-                Api.need(r, "GET");
+                Api.need(r, "POST");
                 return report(r, u, false);
             case "/api/wrap":
-                Api.need(r, "GET");
+                Api.need(r, "POST");
                 return report(r, u, true);
             default:
                 throw new ApiException(404, "No such page.");
@@ -675,9 +675,9 @@ final class StudentApi {
     private ApiReply report(ApiRequest r, User u, boolean wrap) throws ApiException {
         YearMonth now = YearMonth.from(app.today());
         YearMonth month = now;
-        if (!r.query("month").isEmpty()) {
+        if (!r.raw("month").isBlank()) {
             try {
-                month = YearMonth.parse(r.query("month"));
+                month = YearMonth.parse(r.raw("month").trim());
             } catch (RuntimeException e) {
                 throw new ApiException(400, "Use a month like " + now + ".");
             }

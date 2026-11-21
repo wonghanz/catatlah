@@ -30,6 +30,8 @@ PORT=8080
 DATA_DIR=data
 WEB_DIR=web
 # true when the site is served over HTTPS (adds Secure to the login cookie)
+# true adds Secure to the session cookie and enables HSTS. Required when HOST is not 127.0.0.1:
+# the program refuses to start a network-reachable book without it.
 COOKIE_SECURE=false
 
 # ---- Local test account (for the teacher) ----

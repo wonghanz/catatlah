@@ -13,12 +13,15 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Reads and writes the .txt database in the data folder. One record per line, fields separated by |
  * (see FILE_FORMATS.md). Files are written to a temporary file first and then moved into place, so a
  * crash never leaves a half-written file. A line that cannot be read is skipped with a warning, and the
- * original file is kept as name.bad-backup before it is saved again.
+ * original file is kept as name.bad-backup-<stamp> before it is saved again (a later damage never
+ * overwrites an earlier copy).
  */
 public final class DataStore {
 
@@ -53,7 +56,9 @@ public final class DataStore {
     private String[] warnings = new String[4];
     private int warningCount = 0;
     private String[] damaged = new String[4];
+    private String[] backups = new String[4];
     private int damagedCount = 0;
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
 
     public DataStore(Path dir) throws IOException {
         this.dir = dir;
@@ -154,10 +159,6 @@ public final class DataStore {
                 warn(USAGE, f, e);
             }
         }
-        for (int i = 0; i < damagedCount; i++) {
-            Path original = file(damaged[i]);
-            Files.copy(original, file(damaged[i] + ".bad-backup"), StandardCopyOption.REPLACE_EXISTING);
-        }
     }
 
     /** All data lines of a file, split into fields. Comment lines (#) and blank lines are skipped. */
@@ -194,21 +195,47 @@ public final class DataStore {
 
     private void warn(String name, String[] fields, RuntimeException e) {
         String first = fields.length > 0 ? fields[0] : "?";
-        addWarning(name + ": skipped the line starting '" + Sanitizer.clean(first, 20) + "' (" + e.getMessage()
-                + "). The original file is kept as " + name + ".bad-backup");
+        String backup = null;
         for (int i = 0; i < damagedCount; i++) {
             if (damaged[i].equals(name)) {
-                return;
+                backup = backups[i];
             }
         }
-        if (damagedCount == damaged.length) {
-            String[] bigger = new String[damaged.length * 2];
-            for (int i = 0; i < damagedCount; i++) {
-                bigger[i] = damaged[i];
+        if (backup == null) {
+            backup = copyBackup(name);
+            if (damagedCount == damaged.length) {
+                String[] bigger = new String[damaged.length * 2];
+                String[] biggerBackups = new String[backups.length * 2];
+                for (int i = 0; i < damagedCount; i++) {
+                    bigger[i] = damaged[i];
+                    biggerBackups[i] = backups[i];
+                }
+                damaged = bigger;
+                backups = biggerBackups;
             }
-            damaged = bigger;
+            damaged[damagedCount] = name;
+            backups[damagedCount] = backup;
+            damagedCount++;
         }
-        damaged[damagedCount++] = name;
+        addWarning(name + ": skipped the line starting '" + Sanitizer.clean(first, 20) + "' (" + e.getMessage()
+                + "). The original file is kept as " + backup);
+    }
+
+    /** Copies a damaged file to a name that carries the time, so a second damage keeps both copies. */
+    private String copyBackup(String name) {
+        String stamp = LocalDateTime.now(LedgerApp.ZONE).format(STAMP);
+        String target = name + ".bad-backup-" + stamp;
+        int n = 2;
+        while (Files.exists(file(target))) {
+            target = name + ".bad-backup-" + stamp + "-" + n;
+            n++;
+        }
+        try {
+            Files.copy(file(name), file(target));
+        } catch (IOException e) {
+            return "(could not be copied: " + e.getMessage() + ")";
+        }
+        return target;
     }
 
     /** Adds a warning raised outside the .txt readers (for example a broken audit chain). */

@@ -27,7 +27,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 183 tests, make out/catatlah.jar
+./build.sh      # compile, run all 189 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 ```
 
@@ -132,7 +132,7 @@ them and prints OK, MISSING or CHANGED for each.
 ## Security
 
 - **Passwords:** 8+ characters, stored only as PBKDF2-HMAC-SHA256 with a salt per user. Wrong passwords are logged in `audit.txt` but never lock the account (this is a local test app).
-- **Sessions:** random 256-bit tokens in memory. The cookie is HttpOnly and SameSite=Strict, and Secure when `COOKIE_SECURE=true`. Sessions end after 2 hours idle or 12 hours in total. Changing the password logs out other devices.
+- **Sessions:** random 256-bit tokens in memory. The cookie is HttpOnly and SameSite=Strict, and Secure when `COOKIE_SECURE=true` (set behind HTTPS). A `HOST` reachable from the network with `COOKIE_SECURE` off is refused at start-up, so the session can never travel in clear text; HSTS is sent once the cookie is Secure. Sessions end after 2 hours idle or 12 hours in total. Changing the password logs out other devices.
 - **Requests that change data:** must be JSON from the same site (cross-site forms get 415 or 403). Bodies are capped at 256 KB. Every input is checked on the server.
 - **Headers:** a strict Content-Security-Policy (no inline script or style), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **Files:** only files inside `web/` are served, never hidden files like `config.txt`. The frontend writes user data as text only, never as HTML.
@@ -143,7 +143,7 @@ them and prints OK, MISSING or CHANGED for each.
   - a number check on every figure in a reply
   - suggested changes are limited to 4 kinds, use only amounts you typed, and need your OK
   - HTTPS only, with the key masked everywhere
-- **Audit:** `audit.txt` is SHA-256 hash-chained, so an edited or removed line is detectable.
+- **Audit:** `audit.txt` is SHA-256 hash-chained and anchored in `audit.head`, so an edited, removed or truncated line is detectable; **Settings → Check history chain** shows the result.
 
 ## Tests
 

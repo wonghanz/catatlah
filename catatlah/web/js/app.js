@@ -626,7 +626,7 @@ function wireMe() {
   }));
   const report = (kind) => guard(async () => {
     const month = $("#m-month").value;
-    const r = await api(`/api/${kind}?month=${encodeURIComponent(month)}`);
+    const r = await api(`/api/${kind}`, { month });
     clear($("#m-report-out")).append(el("pre", { class: "paper" }, r.text),
       el("p", { class: "saved-to" }, icon("report"), ` data/${r.file}`));
   });
