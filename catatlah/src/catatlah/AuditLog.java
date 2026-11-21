@@ -22,6 +22,8 @@ import java.time.LocalDateTime;
 public class AuditLog {
 
     private static final String GENESIS = "0000000000000000";
+    /** Lines written now carry "2:" before the digest; lines without it use the first (delimiter-unsafe) rule. */
+    private static final String DIGEST_V2 = "2:";
 
     private final Path file;
     /** "seq|hash" of the last saved entry: without it, deleting the tail of the log verifies as intact. */
@@ -109,7 +111,7 @@ public class AuditLog {
         long seq = lastSeq + 1;
         String time = LocalDateTime.now(LedgerApp.ZONE).withNano(0).toString();
         String[] f = {Long.toString(seq), time, username, action, Sanitizer.clean(detail, 200), lastHash, ""};
-        f[6] = sha256(body(f));
+        f[6] = DIGEST_V2 + sha256(escapedBody(f));
         if (!Files.exists(file)) {
             Files.writeString(file, "# CATATLAH audit v1: seq|time|username|action|detail|previousHash|hash\n",
                     StandardCharsets.UTF_8);
@@ -120,7 +122,20 @@ public class AuditLog {
         writeAnchor();
     }
 
-    private static String body(String[] f) {
+    /**
+     * The text that is hashed: the first six fields in their escaped on-disk form, so a '|' inside a
+     * detail can never be moved into the neighbouring field while keeping the same digest.
+     */
+    private static String escapedBody(String[] f) {
+        return TxtCodec.join(new String[]{f[0], f[1], f[2], f[3], f[4], f[5]});
+    }
+
+    /**
+     * The first format hashed the raw fields joined by '|', which let a '|' inside a detail be moved
+     * between fields with the digest unchanged. Old lines are still accepted with that rule; new lines
+     * are written with {@link #escapedBody}.
+     */
+    private static String legacyBody(String[] f) {
         return f[0] + "|" + f[1] + "|" + f[2] + "|" + f[3] + "|" + f[4] + "|" + f[5];
     }
 
@@ -155,7 +170,11 @@ public class AuditLog {
                 if (!f[5].equals(previous)) {
                     return "BROKEN at line " + lineNo + ": it does not follow the line before it.";
                 }
-                if (!sha256(body(f)).equals(f[6])) {
+                String digest = f[6];
+                boolean intact = digest.startsWith(DIGEST_V2)
+                        ? sha256(escapedBody(f)).equals(digest.substring(DIGEST_V2.length()))
+                        : sha256(legacyBody(f)).equals(digest);
+                if (!intact) {
                     return "BROKEN at line " + lineNo + ": the line was edited after it was written.";
                 }
                 previous = f[6];

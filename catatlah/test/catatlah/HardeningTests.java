@@ -279,6 +279,100 @@ final class HardeningTests {
             }
         });
 
+        suite("Storage: one writer, and a save that finishes");
+        test("a '|' cannot be moved between audit fields without breaking the digest", () -> {
+            Path dir = TestRunner.tempDir("audit-digest");
+            try {
+                Path file = dir.resolve("audit.txt");
+                AuditLog log = new AuditLog(file);
+                log.record("aina", "ADD", "paid|850");
+                String original = Files.readString(file, StandardCharsets.UTF_8);
+                String moved = original.replace("|ADD|paid\\p850|", "|ADD\\ppaid|850|");
+                check(!moved.equals(original), "the line was rewritten for the test");
+                Files.writeString(file, moved, StandardCharsets.UTF_8);
+                contains(new AuditLog(file).verify(), "BROKEN", "moving the bar between fields is caught");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a line written by the first version still verifies", () -> {
+            Path dir = TestRunner.tempDir("audit-legacy");
+            try {
+                Path file = dir.resolve("audit.txt");
+                String time = "2026-11-20T10:00:00";
+                String raw = "1|" + time + "|aina|ADD|paid|850|0000000000000000";
+                String line = "1|" + time + "|aina|ADD|paid\\p850|0000000000000000|" + AuditLog.sha256(raw);
+                Files.writeString(file, "# old log\n" + line + "\n", StandardCharsets.UTF_8);
+                contains(new AuditLog(file).verify(), "chain intact", "old lines keep working");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a save interrupted between renames is finished on the next start", () -> {
+            Path dir = TestRunner.tempDir("commit-journal");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                String rows = Files.readString(dir.resolve(DataStore.ENTRIES), StandardCharsets.UTF_8);
+                Files.writeString(dir.resolve(DataStore.ENTRIES + ".tmp"),
+                        rows + "E00002|aina|EXPENSE|250|Food|Teh tarik|2026-11-20|manual\n", StandardCharsets.UTF_8);
+                Files.writeString(dir.resolve(DataStore.COMMIT), "# commit\nentries.txt\n", StandardCharsets.UTF_8);
+                LedgerApp again = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                eq(2, again.countEntries("aina"), "the interrupted save was applied");
+                check(!Files.exists(dir.resolve(DataStore.COMMIT)), "the journal is cleared");
+                check(!Files.exists(dir.resolve(DataStore.ENTRIES + ".tmp")), "the tmp was moved into place");
+                boolean told = false;
+                for (String w : again.getStore().getWarnings()) {
+                    told |= w.contains("interrupted");
+                }
+                check(told, "the owner is told a save was finished");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a normal save leaves no journal or tmp file behind", () -> {
+            Path dir = TestRunner.tempDir("commit-clean");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                check(!Files.exists(dir.resolve(DataStore.COMMIT)), "no journal");
+                check(!Files.exists(dir.resolve(DataStore.ENTRIES + ".tmp")), "no tmp");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a second process on the same data folder is refused", () -> {
+            Path dir = TestRunner.tempDir("hard-lock");
+            Process child = null;
+            try {
+                String java = System.getProperty("java.home") + "/bin/java";
+                child = new ProcessBuilder(java, "-cp", System.getProperty("java.class.path"),
+                        "catatlah.LockHolder", dir.toString()).redirectErrorStream(true).start();
+                java.io.BufferedReader out = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(child.getInputStream(), StandardCharsets.UTF_8));
+                String first = out.readLine();
+                eq("locked", first, "the other process holds the lock");
+                boolean refused = false;
+                String message = "";
+                try {
+                    new DataStore(dir);
+                } catch (java.io.IOException e) {
+                    refused = true;
+                    message = e.getMessage();
+                }
+                check(refused, "the second process is refused");
+                contains(message, "Another CATATLAH", "the message names the problem");
+            } finally {
+                if (child != null) {
+                    child.destroyForcibly();
+                    child.waitFor();
+                }
+                TestRunner.deleteTree(dir);
+            }
+        });
+
         suite("Audit: a removed tail is detected");
         test("deleting the last entry is reported instead of verifying as intact", () -> {
             Path dir = TestRunner.tempDir("audit-tail");

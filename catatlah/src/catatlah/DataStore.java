@@ -4,10 +4,14 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 
 /**
@@ -26,6 +30,8 @@ public final class DataStore {
     public static final String USAGE = "usage.txt";
     public static final String AUDIT = "audit.txt";
     public static final String AI_LOG = "ai_log.txt";
+    /** Names the save that was in progress, so a crash between two renames is finished on the next start. */
+    static final String COMMIT = "commit.txt";
 
     private static final String[] HEADERS = {
             USERS, "# CATATLAH users v2: username|passwordHash|created",
@@ -36,7 +42,14 @@ public final class DataStore {
             RECEIVABLES, "# CATATLAH receivables v1: id|username|debtor|amountSen|item|due|status|reminderDates",
             USAGE, "# CATATLAH usage v1: username|date|count"};
 
+    private static final String[] TABLES = {USERS, ENTRIES, PROFILES, INSTALMENTS, RECEIVABLES, USAGE};
+
+    /** Data folders this JVM already holds: a test may re-open the same folder, a second process may not. */
+    private static String[] LOCKED = new String[8];
+    private static int lockedCount = 0;
+
     private final Path dir;
+    private FileChannel lockChannel;
     private String[] warnings = new String[4];
     private int warningCount = 0;
     private String[] damaged = new String[4];
@@ -46,6 +59,41 @@ public final class DataStore {
         this.dir = dir;
         Files.createDirectories(dir);
         Files.createDirectories(reportsDir());
+        acquireLock();
+        recoverCommit();
+    }
+
+    /**
+     * Takes data/.lock for the lifetime of this process. Two programs writing the same .txt tables would
+     * each rewrite the whole file from their own copy and lose the other's rows.
+     */
+    private void acquireLock() throws IOException {
+        String key = dir.toAbsolutePath().normalize().toString();
+        for (int i = 0; i < lockedCount; i++) {
+            if (LOCKED[i].equals(key)) {
+                return;
+            }
+        }
+        FileChannel channel = FileChannel.open(file(".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        FileLock lock;
+        try {
+            lock = channel.tryLock();
+        } catch (OverlappingFileLockException e) {
+            lock = null;
+        }
+        if (lock == null) {
+            channel.close();
+            throw new IOException("Another CATATLAH is already using " + key + ". Close it first.");
+        }
+        this.lockChannel = channel;
+        if (lockedCount == LOCKED.length) {
+            String[] bigger = new String[LOCKED.length * 2];
+            for (int i = 0; i < lockedCount; i++) {
+                bigger[i] = LOCKED[i];
+            }
+            LOCKED = bigger;
+        }
+        LOCKED[lockedCount++] = key;
     }
 
     public Path getDir() {
@@ -188,48 +236,55 @@ public final class DataStore {
 
     // ---------------------------------------------------------------- save
 
+    /**
+     * Writes all six tables, then swaps them in together under a small journal. The old code renamed
+     * the files one by one, so a crash after the second rename left entries.txt new and profiles.txt
+     * old; now a crash at any point is completed on the next start from the journal and the .tmp files.
+     */
     public void saveAll(UserRegistry users, Ledger ledger, ProfileBook profiles, InstalmentBook instalments,
                         ReceivableBook receivables, UsageLimiter usage) throws IOException {
-        String[][] rows = new String[users.size()][];
+        String[][][] tables = new String[6][][];
+        tables[0] = new String[users.size()][];
         for (int i = 0; i < users.size(); i++) {
-            rows[i] = users.get(i).toFields();
+            tables[0][i] = users.get(i).toFields();
         }
-        writeRows(USERS, rows);
-
-        rows = new String[ledger.size()][];
+        tables[1] = new String[ledger.size()][];
         for (int i = 0; i < ledger.size(); i++) {
-            rows[i] = ledger.get(i).toFields();
+            tables[1][i] = ledger.get(i).toFields();
         }
-        writeRows(ENTRIES, rows);
-
-        rows = new String[profiles.size()][];
+        tables[2] = new String[profiles.size()][];
         for (int i = 0; i < profiles.size(); i++) {
-            rows[i] = profiles.get(i).toFields();
+            tables[2][i] = profiles.get(i).toFields();
         }
-        writeRows(PROFILES, rows);
-
-        rows = new String[instalments.size()][];
+        tables[3] = new String[instalments.size()][];
         for (int i = 0; i < instalments.size(); i++) {
-            rows[i] = instalments.get(i).toFields();
+            tables[3][i] = instalments.get(i).toFields();
         }
-        writeRows(INSTALMENTS, rows);
-
-        rows = new String[receivables.size()][];
+        tables[4] = new String[receivables.size()][];
         for (int i = 0; i < receivables.size(); i++) {
-            rows[i] = receivables.get(i).toFields();
+            tables[4][i] = receivables.get(i).toFields();
         }
-        writeRows(RECEIVABLES, rows);
-
-        rows = new String[usage.size()][];
+        tables[5] = new String[usage.size()][];
         for (int i = 0; i < usage.size(); i++) {
-            rows[i] = usage.fields(i);
+            tables[5][i] = usage.fields(i);
         }
-        writeRows(USAGE, rows);
+        for (int i = 0; i < TABLES.length; i++) {
+            writeTmp(TABLES[i], tables[i]);
+        }
+        writeJournal();
+        for (String name : TABLES) {
+            moveIntoPlace(name);
+        }
+        Files.deleteIfExists(file(COMMIT));
     }
 
-    /** Writes the header and the rows to name.tmp, then moves it over the real file. */
+    /** Writes the header and the rows to name.tmp and moves it into place. */
     void writeRows(String name, String[][] rows) throws IOException {
-        Path target = file(name);
+        writeTmp(name, rows);
+        moveIntoPlace(name);
+    }
+
+    private void writeTmp(String name, String[][] rows) throws IOException {
         Path tmp = file(name + ".tmp");
         try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
             w.write(header(name));
@@ -239,12 +294,65 @@ public final class DataStore {
                 w.newLine();
             }
         }
+    }
+
+    private void moveIntoPlace(String name) throws IOException {
+        Path target = file(name);
+        Path tmp = file(name + ".tmp");
+        if (!Files.isRegularFile(tmp)) {
+            return;
+        }
         try {
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
+
+    private void writeJournal() throws IOException {
+        StringBuilder sb = new StringBuilder("# CATATLAH commit: the files this save is replacing\n");
+        for (String name : TABLES) {
+            sb.append(name).append('\n');
+        }
+        Files.writeString(file(COMMIT), sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    /** Finishes a save that was interrupted between two renames. */
+    private void recoverCommit() throws IOException {
+        Path journal = file(COMMIT);
+        if (!Files.isRegularFile(journal)) {
+            return;
+        }
+        String[] lines = new String[8];
+        int count = 0;
+        try (BufferedReader reader = Files.newBufferedReader(journal, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (count == lines.length) {
+                    String[] bigger = new String[lines.length * 2];
+                    for (int i = 0; i < count; i++) {
+                        bigger[i] = lines[i];
+                    }
+                    lines = bigger;
+                }
+                lines[count++] = line;
+            }
+        }
+        int finished = 0;
+        for (int i = 0; i < count; i++) {
+            String name = lines[i].trim();
+            if (name.isEmpty() || name.startsWith("#")) {
+                continue;
+            }
+            if (Files.isRegularFile(file(name + ".tmp"))) {
+                moveIntoPlace(name);
+                finished++;
+            }
+        }
+        Files.delete(journal);
+        addWarning("Finished a save that was interrupted (" + finished + " file(s) put back in place).");
+    }
+
 
     private static String header(String name) {
         for (int i = 0; i < HEADERS.length; i += 2) {

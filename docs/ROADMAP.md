@@ -47,12 +47,12 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S1 | S2 | Deleting the tail of `audit.txt` (or the file) verifies as intact; no external anchor | `AuditLog` ctor + `verify` | done · day 3 |
 | S2 | S2 | An append without a trailing newline glues the next audit line onto the partial one, breaking the chain forever | `AuditLog.record` | todo |
 | S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | todo |
-| S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | todo |
+| S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | done · day 4 |
 | S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | todo |
-| S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | todo |
+| S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | done · day 4 |
 | S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | todo |
 | S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | todo |
-| S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | todo |
+| S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | done · day 4 |
 | S12 | S4 | `PORT=9090 # comment` yields 8080; a quoted `HOST` with a trailing comment keeps its quotes | `ConfigFile` | todo |
 | S-1 | S3 | `--export` / `--verify-export`: six `.txt` files + reports + a SHA-256 manifest, JDK only | — | todo |
 
@@ -82,8 +82,12 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 3 (done)** — W2 (the AI call runs with the app lock released), S1+S3 (audit.head marker,
   verification at start-up and in `/api/audit`) and W-1 (Settings → "Check history chain"). Theme: *slow
   AI cannot take the book down; a cut audit tail is visible to the student, not just to a developer.*
-- **Day 4** — S11 (delimiter-safe audit digest), S5+S7 (single-writer lock + crash-safe commit), S10
-  (BOM). Theme: *the files themselves can be trusted.*
+- **Day 4 (done)** — S11 (delimiter-safe, versioned audit digest), S5 (`data/.lock` single writer),
+  S7 (`commit.txt` journal so an interrupted save finishes on the next start). Theme: *the files
+  themselves can be trusted.*
+- **Day 5** — S10 (UTF-8 BOM), S12 (config inline comments/quotes), S2 (an append without a trailing
+  newline), S4 (an audit failure cleared by the next save). Theme: *the boring inputs cannot corrupt the
+  book.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

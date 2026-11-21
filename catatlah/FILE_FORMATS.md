@@ -91,7 +91,13 @@ aina|2026-11-20|3
 
 `seq|time|username|action|detail|previousHash|hash`
 
-`hash` is SHA-256 of `seq|time|username|action|detail|previousHash`. Each line carries the hash of the line before it, so editing, removing or reordering a line is found by `AuditLog.verify()`. This makes tampering visible. It does not prevent it: someone who rewrites the whole file can rebuild the chain.
+`hash` is `2:` followed by SHA-256 of the first six fields **in their escaped on-disk form**, joined with
+`|` (the same escaping the rest of the file uses). Hashing the escaped form means a `|` inside a detail
+cannot be moved into the neighbouring field while keeping the digest. Each line carries the hash of the
+line before it, so editing, removing or reordering a line is found by `AuditLog.verify()`. Lines written
+before this rule have no `2:` prefix and are checked with the older raw-field digest, so old logs keep
+working. This makes tampering visible. It does not prevent it: someone who rewrites the whole file can
+rebuild the chain.
 
 ### audit.head (the marker that makes a cut tail visible)
 
@@ -108,7 +114,7 @@ log that is missing while the marker survives — is reported as `BROKEN ... lin
 app starts, in `AuditLog.verify()` and in the book's **Settings → Check history chain**.
 
 ```
-5|2026-11-20T10:31:02|aina|ADD|E00001 EXPENSE 850|a8522b2f...|289c30bd...
+5|2026-11-20T10:31:02|aina|ADD|E00001 EXPENSE 850|0000000000000000|2:289c30bd...
 ```
 
 ## ai_log.txt (every reply the companion showed)
@@ -120,6 +126,13 @@ app starts, in `AuditLog.verify()` and in the book's **Settings → Check histor
   - `AI`: the model's words were shown.
   - `FALLBACK`: the AI was off, over the limit or failed, so the program's own words were shown.
   - `BLOCKED`: the model's words failed a check, so the program's words were shown. Either a number was not in the user's data, or the name or amount in a reminder changed.
+
+## commit.txt (a save that was in progress)
+
+One table file name per line, for example `entries.txt`. Written after all six `*.tmp` files are ready and
+deleted once all six renames are done. If the program is killed in between, the next start finishes the
+renames from this journal (the `*.tmp` files are still there) and says so in the warnings. Then the file is
+deleted. It exists for a few milliseconds during a normal save.
 
 ## reports/
 

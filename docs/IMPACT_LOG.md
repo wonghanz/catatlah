@@ -265,3 +265,78 @@ cd catatlah && sh build.sh            # 163 passed, 0 failed
 Day 4 moves to the files themselves: the audit digest hashes unescaped fields (`S11`), two processes on
 one data folder lose each other's rows (`S5`), and six files are renamed one by one so a crash between
 them leaves entries and profiles disagreeing (`S7`).
+
+---
+
+## Day 4 — 2026-11-21 (fourth session)
+
+Starting point: `cc9c2f1`, 163 tests green. The next three findings were about the files themselves: a
+digest that could be re-arranged, two programs on one folder, and a save that could stop half-way.
+
+### Impact 1 · The audit digest can no longer be re-arranged
+
+`hash` was computed over the *unescaped* fields joined by `|`, while the line itself was written escaped.
+So `…|ADD|paid|850|…` (action `ADD`, detail `paid|850`) could be rewritten as `…|ADD|paid|850|…` with the
+action `ADD|paid` and the detail `850`, and the digest still matched. New lines hash the escaped form and
+carry a `2:` prefix; lines written by the first version are still checked with the old rule, so existing
+logs keep verifying.
+
+| Probe | Before | After |
+|---|---|---|
+| Move the bar out of the detail into the action | `OK: 1 entries, chain intact.` | `BROKEN at line 2: the line was edited after it was written.` |
+| A line written by the first version | verifies | verifies (unchanged) |
+
+Files: `AuditLog.java`, `FILE_FORMATS.md`. Tests: 2 cases (the attack, and old-format compatibility).
+
+### Impact 2 · A save interrupted between two renames now finishes
+
+`saveAll` wrote and renamed the six tables one at a time: a kill between the `entries.txt` rename and the
+`profiles.txt` rename left a new ledger beside old profiles, and the `.tmp` file that would have fixed it
+was never used. The six `*.tmp` files are now written first, then `commit.txt` names them, then all six
+are renamed, then the journal is deleted. On start-up a surviving journal finishes the renames.
+
+| Probe | Before | After |
+|---|---|---|
+| Kill after `commit.txt` but before the renames, then restart | 1 entry, journal still there | 2 entries, journal cleared, warning "Finished a save that was interrupted" |
+| A normal save | — | no journal, no `.tmp` left |
+
+Files: `DataStore.java`, `FILE_FORMATS.md`. Tests: 2 cases.
+
+### Impact 3 · A second program on the same folder is refused
+
+Two CATATLAH processes on one `data/` folder each rewrote every table from their own copy: one student's
+rows and the other's silently replaced each other, and the audit chain broke with duplicate `seq 1` lines.
+The data folder is now guarded by `data/.lock`, held with `FileChannel.tryLock()` for the process
+lifetime; a second process is refused with "Another CATATLAH is already using …". Re-opening the same
+folder inside one process (tests, restarts of the same object) is still allowed.
+
+| Probe | Before | After |
+|---|---|---|
+| Start a second process while one holds the folder | opens silently | `refused: Another CATATLAH is already using …` |
+
+Files: `DataStore.java`. Tests: 1 case, using a real second JVM (`LockHolder`).
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 163 green | **168 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 3 / 3 | **0 / 3** |
+| New regression tests | — | 5 |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 168 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. Start a second `./run.sh` with the same `data` folder: it refuses and says why.
+2. Look at `data/` while the app runs: `audit.head` names the last change, no `commit.txt` is left.
+3. Settings → **Check history chain** still says "chain intact" after a restart.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+Day 5 is the boring inputs: a UTF-8 BOM from Notepad (`S10`), `PORT=9090 # comment` being read as 8080
+(`S12`), an append that lost its trailing newline (`S2`), and an audit failure that the next successful
+save quietly clears (`S4`).
