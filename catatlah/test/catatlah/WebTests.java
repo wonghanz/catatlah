@@ -406,17 +406,19 @@ final class WebTests {
             });
 
             suite("Web: test account on the cover");
-            test("status shows the test account only once it exists, and it logs in", () -> {
+            test("the sample book is advertised before it exists, then opened with one call", () -> {
                 server.setDemo("test", "12345678");
-                contains(new Browser(port).get("/api/status").body, "\"demo\":null", "not created yet");
-                synchronized (app) {
-                    check(DemoAccount.ensure(app, "test", "12345678"), "created");
-                }
                 contains(new Browser(port).get("/api/status").body,
-                        "\"demo\":{\"username\":\"test\",\"password\":\"12345678\"}", "shown on the cover");
+                        "\"demo\":{\"username\":\"test\",\"password\":\"12345678\",\"exists\":false}",
+                        "offered on the cover before it is created");
                 Browser t = new Browser(port);
-                eq(200, t.post("/api/login", json("username", "test", "password", "12345678")).status, "logs in");
+                eq(200, t.post("/api/demo", "{}").status, "one tap opens it");
                 contains(t.get("/api/home").body, "Nasi lemak", "sample data");
+                contains(new Browser(port).get("/api/status").body, "\"exists\":true", "and now it exists");
+                Browser again = new Browser(port);
+                eq(200, again.post("/api/demo", "{}").status, "a second tap does not create a duplicate");
+                eq(400, again.post("/api/register", json("username", "test", "password", "password123")).status,
+                        "the name is taken");
                 server.setDemo("", "");
             });
 

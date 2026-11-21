@@ -76,6 +76,20 @@ final class PageTests {
             eq(0, noAlt, "images without alt text");
         });
 
+        test("a keyboard can skip the cover, and the cover says what this is", () -> {
+            String page = html();
+            contains(page, "<a class=\"skip\" href=\"#book\">", "a skip link to the book");
+            contains(page, "id=\"book\"", "and the target it points at");
+            contains(page, "id=\"cover-intro\"", "a paragraph that says what the book is for");
+            contains(page, "id=\"cover-steps\"", "and the three steps a new person can follow");
+            StringBuilder css = new StringBuilder();
+            for (String name : new String[]{"css/app.css", "css/book.css", "css/glass.css"}) {
+                css.append(Files.readString(Path.of("web", name), StandardCharsets.UTF_8));
+            }
+            contains(css.toString(), "prefers-reduced-motion", "animations are switched off when asked");
+            contains(css.toString(), ".skip:focus", "the skip link becomes visible on focus");
+        });
+
         suite("Page: the book needs nothing from the internet");
         test("the whole front end is under the size budget and loads from the app alone", () -> {
             long total = 0;

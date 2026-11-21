@@ -131,15 +131,16 @@ async function boot() {
   clear($("#cover-ai"));
   if (status.ai.on) $("#cover-ai").append(icon("sparkle"), " AI companion");
   if (status.demo) {
-    $("#demo-label").textContent = `Test account · ${status.demo.username} / ${status.demo.password}`;
+    $("#demo-label").textContent = status.demo.exists
+      ? `Test account · ${status.demo.username} / ${status.demo.password}`
+      : "Open the sample book · one month of data";
     $("#demo-button").classList.remove("hidden");
-    $("#demo-button").addEventListener("click", () => {
-      const f = $("#login-form");
-      document.querySelector('.auth-tab[data-auth="login"]').click();
-      f.username.value = status.demo.username;
-      f.password.value = status.demo.password;
-      f.requestSubmit();
-    });
+    $("#demo-button").addEventListener("click", guard(async () => {
+      const created = await api("/api/demo", {});
+      me = created.user;
+      await openBook(created.user);
+      toast("Sample book ready ✓");
+    }));
   }
   if (status.user) openBook(status.user); else showCover();
 }

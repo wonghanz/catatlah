@@ -16,6 +16,9 @@ final class Api {
     private static final int LOGIN_LIMIT = 10;
     private static final long LOGIN_WINDOW = 60 * 1000L;
     private final RateLimiter limits = new RateLimiter();
+    /** The sample book a local demo can open with one tap, used only when config.txt does not name one. */
+    private static final String LOCAL_DEMO_USER = "test";
+    private static final String LOCAL_DEMO_PASSWORD = "12345678";
     private String demoUsername = "";
     private String demoPassword = "";
 
@@ -31,7 +34,10 @@ final class Api {
         switch (p) {
             case "/api/status":
                 need(r, "GET");
-                return status(token);
+                return status(r, token);
+            case "/api/demo":
+                need(r, "POST");
+                return demo(r);
             case "/api/register":
                 need(r, "POST");
                 return register(r);
@@ -91,15 +97,51 @@ final class Api {
 
     // ---------------------------------------------------------------- public
 
-    private ApiReply status(String token) {
+    /** The sample book's name, or "" when this caller may not have one. */
+    private String demoUserFor(ApiRequest r) {
+        if (!demoUsername.isEmpty() && !demoPassword.isEmpty()) {
+            return demoUsername;
+        }
+        return r.isFromLoopback() ? LOCAL_DEMO_USER : "";
+    }
+
+    private String demoPasswordFor(ApiRequest r) {
+        if (!demoUsername.isEmpty() && !demoPassword.isEmpty()) {
+            return demoPassword;
+        }
+        return r.isFromLoopback() ? LOCAL_DEMO_PASSWORD : "";
+    }
+
+    /** Opens the sample book: creates it with a month of data the first time, then signs the caller in. */
+    private ApiReply demo(ApiRequest r) throws ApiException {
+        String name = demoUserFor(r);
+        String password = demoPasswordFor(r);
+        if (name.isEmpty() || password.isEmpty()) {
+            throw new ApiException(404, "There is no sample book on this server.");
+        }
+        long now = System.currentTimeMillis();
+        if (!limits.allow("demo:" + r.getRemote(), 5, 10 * 60 * 1000L, now)) {
+            throw new ApiException(429, "The sample book was opened five times from here. Try again later.");
+        }
+        try {
+            return loggedIn(app.ensureDemo(name, password));
+        } catch (InvalidInputException e) {
+            throw new ApiException(500, "The sample book could not be created: " + e.getMessage());
+        }
+    }
+
+    private ApiReply status(ApiRequest r, String token) {
         User user = currentUser(token);
         JsonWriter j = new JsonWriter().object()
                 .field("today", app.today().toString())
                 .name("ai").object().field("on", app.getCompanion().isAiReady())
                 .field("status", app.getCompanion().aiStatus()).end();
         j.name("demo");
-        if (!demoUsername.isEmpty() && !demoPassword.isEmpty() && app.getUsers().find(demoUsername) != null) {
-            j.object().field("username", demoUsername).field("password", demoPassword).end();
+        String demoName = demoUserFor(r);
+        String demoPass = demoPasswordFor(r);
+        if (!demoName.isEmpty() && !demoPass.isEmpty()) {
+            j.object().field("username", demoName).field("password", demoPass)
+                    .field("exists", app.getUsers().find(demoName) != null).end();
         } else {
             j.value((String) null);
         }

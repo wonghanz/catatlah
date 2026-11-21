@@ -22,6 +22,12 @@ public final class DemoAccount {
             return false;
         }
         User u = app.register(username, password.toCharArray());
+        fill(app, u);
+        return true;
+    }
+
+    /** Puts one month of sample data into an account that already exists. */
+    public static void fill(LedgerApp app, User u) {
         LocalDate t = app.today();
 
         app.addEntry(u, app.newIncome(u, 80000, t.minusDays(10), "Allowance", "Mum", "manual"));
@@ -52,7 +58,6 @@ public final class DemoAccount {
             app.addInstalment(u, "Shopee PayLater", 6000, t.plusDays(4).plusMonths(i));
         }
         app.logout(u); // clears the undo steps so the test user starts clean
-        return true;
     }
 
     private static void expense(LedgerApp app, User u, long sen, LocalDate date, String what, String category) {

@@ -149,6 +149,20 @@ public class LedgerApp {
         return user;
     }
 
+    /**
+     * The sample account, created with a month of data the first time it is asked for. Returns the account
+     * (new or existing) so the caller can start a session.
+     */
+    public User ensureDemo(String username, String password) throws InvalidInputException {
+        User existing = users.find(username.trim().toLowerCase());
+        if (existing != null) {
+            return existing;
+        }
+        User created = register(username, password.toCharArray());
+        DemoAccount.fill(this, created);
+        return created;
+    }
+
     /** The user, or null when the name or password is wrong. Wrong tries are logged, never locked (local test app). */
     public User login(String username, char[] password) {
         String name = username == null ? "" : username.trim().toLowerCase();

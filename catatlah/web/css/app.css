@@ -136,3 +136,15 @@ button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-
 
 /* A broken ledger chain is stated, not decorated: berry on the frost. */
 .meta.bad { color: var(--berry); }
+
+/* ---------- cover: say what this is, and let a keyboard skip it ---------- */
+.skip { position: absolute; left: -9999px; top: 0; z-index: 30; padding: 10px 14px; border-radius: 0 0 12px 0;
+  background: var(--gold); color: var(--night); font-weight: 700; text-decoration: none; }
+.skip:focus { left: 0; }
+
+.cover-intro { max-width: 42ch; margin: 12px auto 14px; color: var(--ink-2); font-size: 14px; line-height: 1.55;
+  text-align: center; }
+.cover-intro strong { color: var(--gold); }
+.cover-steps { max-width: 44ch; margin: 0 auto 18px; padding-left: 18px; color: var(--ink-2); font-size: 13px;
+  line-height: 1.55; }
+.cover-steps li { margin: 3px 0; }

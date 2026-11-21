@@ -972,3 +972,83 @@ cd catatlah && sh build.sh            # 202 passed, 0 failed
 
 The submission needs words as much as code: `docs/ONE-PAGER.md` (problem, what works today, how it is
 verified) and a first-run path that needs no typing.
+
+---
+
+## Day 13 — 2026-11-21 (thirteenth session)
+
+Starting point: `d33048e`, 202 tests green. The code is in good shape; this session is about a stranger
+meeting it for the first time.
+
+### Impact 1 · The sample book opens with one tap, with no config file
+
+Before, the test account only existed if `config.txt` named it and the program had already started with that
+file. A judge who just ran `./run.sh` saw an empty sign-up form. `POST /api/demo` now creates `test` /
+`12345678` with a month of data on first use — **only for a local caller** (`isFromLoopback`), so a deployed
+server does not hand out a shared login unless `DEMO_USERNAME` is configured. The cover advertises it with
+`exists:false` before creation and `exists:true` after.
+
+| Probe | Before | After |
+|---|---|---|
+| `GET /api/status` on a fresh install | `"demo":null` | `{"username":"test","password":"12345678","exists":false}` |
+| `POST /api/demo` | `401 Please log in.` (no such route) | `200 {"user":{"username":"test"}}` |
+| `/api/home` right after | no sample rows | `Teh tarik` / `Nasi lemak` from the sample month |
+| a second `POST /api/demo` | — | `200`, same account (no duplicate) |
+
+Files: `Api.java` (`demo`, status), `LedgerApp.java` (`ensureDemo`), `DemoAccount.java` (`fill`), `web/js/app.js`.
+Tests: the existing cover test was rewritten to assert the advertisement, the one-tap creation, the sample
+data, and that the name cannot be registered again.
+
+### Impact 2 · The cover says what this is, and a keyboard can skip it
+
+The cover was a title, a subtitle and a login form. It now carries one paragraph ("Java decides every number;
+the AI only puts the decision into words") and the three steps, plus a skip link to the book that appears on
+focus. Three guarantees are now locked by tests instead of living in a stylesheet someone may edit.
+
+| Probe | Before | After |
+|---|---|---|
+| skip link / intro / three steps present | **0 of 3** | **3 of 3** |
+| `prefers-reduced-motion` rule | present, unguarded | asserted by a test |
+| `.skip:focus` visible | absent | present and asserted |
+
+Files: `web/index.html`, `web/css/app.css`, `test/catatlah/PageTests.java`.
+
+### Impact 3 · One page that a judge can read instead of the repository
+
+`docs/ONE-PAGER.md`: the problem (student money is split across apps, and the question is "can I spend this
+and still pay Friday?"), what works today, how it is verified (the commands a judge can run: `sh build.sh`,
+`--bench`), why it is different (Java decides · the book can be checked · nothing to install), and the limits
+stated plainly (single machine, no `fsync`, text-only receipts).
+
+Cross-check of the claims in it, taken from the repository at this commit:
+
+| Claim | Verified by |
+|---|---|
+| 203 tests, no libraries, `-Werror` | `sh build.sh` output |
+| a property suite that fails on earlier code | `tests/catatlah/PropertyTests.java` run against `f8e9384` (day 7 log) |
+| `/api/home` p50 0.67 ms on 500 rows | `java -cp out/classes catatlah.Main --bench` |
+| front end 105 KB, no external request | `PageTests` budget test |
+
+Files: `docs/ONE-PAGER.md` (new), links from `catatlah/README.md`.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 202 green | **203 green** (`sh build.sh`) |
+| Cover signals (skip / intro / steps) | 0 | 3 |
+| Taps to a book with data (fresh install, no config) | sign up + type | **1** |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 203 passed, 0 failed
+./run.sh                              # open http://127.0.0.1:8080 and press the sample-book button
+```
+
+Then read `docs/ONE-PAGER.md` — it should describe exactly what you just saw.
+
+### Next
+
+An independent review pass: re-read the five newest commits against the hackathon rules (no libraries, no
+collections for storing objects, `.txt` only) and re-check every number in the one-pager.
