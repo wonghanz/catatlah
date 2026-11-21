@@ -40,7 +40,7 @@ final class HardeningTests {
                 new ReceivableBook(), new UsageLimiter());
     }
 
-    private static WebServer start(Path root) throws IOException {
+    static WebServer start(Path root) throws IOException {
         Path web = root.resolve("web");
         Files.createDirectories(web);
         Files.writeString(web.resolve("index.html"), "<!doctype html><title>t</title>", StandardCharsets.UTF_8);

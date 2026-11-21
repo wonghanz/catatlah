@@ -28,7 +28,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 199 tests, make out/catatlah.jar
+./build.sh      # compile, run all 202 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 java -cp out/classes catatlah.Main --bench   # the numbers in docs/PERFORMANCE.md
 ```
@@ -139,6 +139,7 @@ them and prints OK, MISSING or CHANGED for each.
 - **Requests that change data:** must be JSON from the same site (cross-site forms get 415 or 403). Bodies are capped at 256 KB. Every input is checked on the server.
 - **Headers:** a strict Content-Security-Policy (no inline script or style), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **Files:** only files inside `web/` are served, never hidden files like `config.txt`. The frontend writes user data as text only, never as HTML.
+- **No external assets:** the whole book (HTML, CSS, JavaScript, icons, favicon) is served by the app itself, about 105 KB in total, with no CDN and no web font, so it works on a campus network and offline from `127.0.0.1`. Every input, select and button carries a name for a screen reader.
 - **Access:** after logging in, each person only reaches their own records.
 - **AI guards:**
   - a daily allowance of 20 replies per user

@@ -107,8 +107,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 11 (done)** — `--bench` (p50/p95 for the eight routes a student uses), `docs/PERFORMANCE.md`, a
   three-minute `docs/DEMO.md` with the real outputs, and the crash test that closes `S8` for process kills
   (power loss is documented, not provable in-process). Theme: *it can be shown and measured, not just tested.*
-- **Day 12** — usability pass: one consistent sentence per failure, a phone-sized first-paint check, and a
-  "what changed today" line in Settings so the audit chain is not the only place that knows.
+- **Day 12 (done)** — accessibility (19 unlabelled fields and one nameless button → 0), the book's own
+  latest actions in words (`GET /api/audit/recent` + Settings), and a size/offline guard (105 KB, no CDN,
+  no web font). Theme: *usable by more people, and by the campus network.*
+- **Day 13** — first-run experience: a seeded "try it" path that needs no typing (the tour already exists),
+  and a `docs/ONE-PAGER.md` for the submission form: problem, what works today, how it is verified.
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

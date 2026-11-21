@@ -897,3 +897,78 @@ Then follow `docs/DEMO.md` from a fresh `./run.sh`.
 
 The audit is closed. Day 12 is usability: one consistent sentence per failure, a phone-sized check of the
 first screen, and a "what changed today" line in Settings.
+
+---
+
+## Day 12 — 2026-11-21 (twelfth session)
+
+Starting point: `5ed3919`, 199 tests green. No audit rows are open, so this session is about the person on
+the other side of the screen.
+
+### Impact 1 · Every field can be announced by a screen reader
+
+Nineteen of the 45 inputs and selects had no `aria-label` (they relied on a placeholder, which is not a
+label), and one button — the test-account shortcut — was an icon with an empty `<span>`, so it had no name
+at all. Every field now carries a name, and the test suite fails if a new one is added without it.
+
+| Probe | Before | After |
+|---|---|---|
+| inputs/selects without `aria-label` | **19** | **0** |
+| buttons with no text and no `aria-label` | **1** | **0** |
+| `<img>` without `alt` | 0 | 0 |
+
+Files: `web/index.html` (20 attributes), `test/catatlah/PageTests.java`. Test: scans the page the same way
+a screen reader's rules work — the tag must carry the attribute.
+
+### Impact 2 · The student can see their own last actions in words
+
+The audit chain knew everything, but only a developer could read it (`seq|time|user|action|detail|…`). The
+new `GET /api/audit/recent` returns the student's own last five actions as sentences, newest first, and
+Settings shows them under **Latest:**.
+
+| Probe | Before | After |
+|---|---|---|
+| `GET /api/audit/recent` | `404 No such page` | `200` — `"Added an expense of RM 12.00 (E00001)"`, `"Signed in"`, … |
+| another student's rows | — | never included (filtered by username) |
+| the raw detail `E00001 EXPENSE 1200` | — | becomes "an expense of RM 12.00" |
+
+Files: `AuditLog.java` (`recentFor`, `words`), `LedgerApp.java`, `StudentApi.java`, `web/index.html`,
+`web/js/app.js`. Test: model + HTTP, including that a second student sees only their own rows.
+
+### Impact 3 · The book needs nothing from the internet, and stays small
+
+The front end is nine files served by the Java server; there was no guard against someone adding a CDN
+`<script>`, a web font or a large asset later. `PageTests` now asserts the whole book is under 150 KB, that
+no asset points at another site or imports a stylesheet, and that every file loads from the app.
+
+| Measure | Value |
+|---|---|
+| whole front end (HTML + 3 CSS + 4 JS + favicon) | **105 KB**, budget 150 KB |
+| external references (`src="http`, `href="http`, `url(http`, `@import`) | none |
+| after the a11y labels were added | 108,453 bytes (+667) |
+
+Files: `test/catatlah/PageTests.java`. Test: the budget and the four "no remote asset" patterns.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 199 green | **202 green** (`sh build.sh`) |
+| Unlabelled fields | 19 | 0 |
+| New guards | — | a11y, size/offline, activity isolation |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 202 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. Turn on a screen reader (or `VoiceOver`, `⌘F5` on a Mac) and tab through **Write**: every field announces a name.
+2. Record an entry, then look at Settings → **Latest:** — "Added an expense of RM 12.00 (E00001)".
+3. Disconnect from the internet and reload: the book still works (nothing is fetched from outside).
+
+### Next
+
+The submission needs words as much as code: `docs/ONE-PAGER.md` (problem, what works today, how it is
+verified) and a first-run path that needs no typing.

@@ -47,7 +47,7 @@
               <button class="foil-button" type="submit"><i data-i="person_add"></i>Start</button>
             </form>
           </div>
-          <button type="button" class="demo-button hidden" id="demo-button"><i data-i="person"></i><span id="demo-label"></span></button>
+          <button type="button" class="demo-button hidden" id="demo-button" aria-label="Use the test account"><i data-i="person"></i><span id="demo-label"></span></button>
           <p class="auth-error" id="auth-error" role="alert"></p>
         </div>
         <p class="cover-note" id="cover-ai">…</p>
@@ -126,16 +126,16 @@
             <summary><i data-i="tune"></i>Form</summary>
             <form id="w-manual" class="grid2" autocomplete="off">
               <label class="field"><span class="field-label">Type</span>
-                <select name="type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+                <select name="type" aria-label="Entry type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
               <label class="field"><span class="field-label">RM</span>
-                <input name="amount" inputmode="decimal" required placeholder="12.50"></label>
+                <input name="amount" inputmode="decimal" required placeholder="12.50" aria-label="Amount in RM"></label>
               <label class="field wide"><span class="field-label">What</span>
-                <input name="description" required maxlength="60"></label>
+                <input name="description" required maxlength="60" aria-label="Description"></label>
               <label class="field" data-for="expense"><span class="field-label">Category</span>
-                <select name="category" class="cat-select"></select></label>
+                <select name="category" class="cat-select" aria-label="Category"></select></label>
               <label class="field hidden" data-for="income"><span class="field-label">From</span>
-                <input name="from" maxlength="40" placeholder="Mum, PTPTN…"></label>
-              <label class="field"><span class="field-label">Date</span><input name="date" type="date"></label>
+                <input name="from" maxlength="40" placeholder="Mum, PTPTN…" aria-label="From whom"></label>
+              <label class="field"><span class="field-label">Date</span><input name="date" type="date" aria-label="Date"></label>
               <button class="foil-button" type="submit"><i data-i="check"></i>Write</button>
             </form>
           </details>
@@ -171,7 +171,7 @@
             <label class="icon-field wide"><i data-i="group"></i>
               <input name="names" required value="me, " maxlength="300" placeholder="me, Ali, Bala" aria-label="Names, comma separated, me for you"></label>
             <label class="field"><span class="field-label">How</span>
-              <select name="mode"><option value="equal">Equal</option><option value="percent">%</option></select></label>
+              <select name="mode" aria-label="How to split"><option value="equal">Equal</option><option value="percent">%</option></select></label>
             <label class="field"><span class="field-label">Payer #</span>
               <input name="payer" inputmode="numeric" value="1" required aria-label="Who paid, number in the list"></label>
             <label class="field wide hidden" id="d-percents"><span class="field-label">%</span>
@@ -207,8 +207,8 @@
               <label class="icon-field"><i data-i="card"></i>
                 <input name="provider" required maxlength="30" placeholder="Shopee PayLater" aria-label="Provider"></label>
               <label class="icon-field"><i data-i="wallet"></i><input name="amount" inputmode="decimal" required placeholder="RM each" aria-label="Each payment in RM"></label>
-              <label class="field"><span class="field-label">Payments left</span><input name="months" inputmode="numeric" value="3" required></label>
-              <label class="field"><span class="field-label">First due</span><input name="firstDue" type="date"></label>
+              <label class="field"><span class="field-label">Payments left</span><input name="months" inputmode="numeric" value="3" required aria-label="Number of payments"></label>
+              <label class="field"><span class="field-label">First due</span><input name="firstDue" type="date" aria-label="First payment date"></label>
               <button class="ghost-button" type="submit"><i data-i="add"></i>Add</button>
             </form>
           </details>
@@ -227,15 +227,15 @@
         <!-- Me -->
         <article class="view hidden" id="view-me" data-icon="person" data-title="Me">
           <form id="m-form" class="grid2" autocomplete="off">
-            <label class="field"><span class="field-label"><i data-i="wallet"></i>Cash RM</span><input name="cash" inputmode="decimal"></label>
-            <label class="field"><span class="field-label"><i data-i="calendar"></i>Payday (1–31)</span><input name="payday" inputmode="numeric"></label>
-            <label class="field"><span class="field-label"><i data-i="pie"></i>Budget RM</span><input name="budget" inputmode="decimal"></label>
-            <label class="field"><span class="field-label"><i data-i="lock"></i>Emergency RM</span><input name="emergency" inputmode="decimal"></label>
-            <label class="field"><span class="field-label"><i data-i="flag"></i>Goal</span><input name="goalTitle" maxlength="40" placeholder="Laptop"></label>
-            <label class="field"><span class="field-label"><i data-i="flag"></i>Target RM</span><input name="goalTarget" inputmode="decimal"></label>
-            <label class="field"><span class="field-label"><i data-i="trending"></i>Saved RM</span><input name="goalSaved" inputmode="decimal"></label>
-            <label class="field"><span class="field-label"><i data-i="calendar"></i>By</span><input name="goalDeadline" type="date"></label>
-            <label class="field"><span class="field-label"><i data-i="person"></i>Age</span><input name="age" inputmode="numeric"></label>
+            <label class="field"><span class="field-label"><i data-i="wallet"></i>Cash RM</span><input name="cash" inputmode="decimal" aria-label="Cash on hand in RM"></label>
+            <label class="field"><span class="field-label"><i data-i="calendar"></i>Payday (1–31)</span><input name="payday" inputmode="numeric" aria-label="Payday day of the month"></label>
+            <label class="field"><span class="field-label"><i data-i="pie"></i>Budget RM</span><input name="budget" inputmode="decimal" aria-label="Monthly budget in RM"></label>
+            <label class="field"><span class="field-label"><i data-i="lock"></i>Emergency RM</span><input name="emergency" inputmode="decimal" aria-label="Emergency savings in RM"></label>
+            <label class="field"><span class="field-label"><i data-i="flag"></i>Goal</span><input name="goalTitle" maxlength="40" placeholder="Laptop" aria-label="Goal name"></label>
+            <label class="field"><span class="field-label"><i data-i="flag"></i>Target RM</span><input name="goalTarget" inputmode="decimal" aria-label="Goal amount in RM"></label>
+            <label class="field"><span class="field-label"><i data-i="trending"></i>Saved RM</span><input name="goalSaved" inputmode="decimal" aria-label="Saved so far in RM"></label>
+            <label class="field"><span class="field-label"><i data-i="calendar"></i>By</span><input name="goalDeadline" type="date" aria-label="Goal date"></label>
+            <label class="field"><span class="field-label"><i data-i="person"></i>Age</span><input name="age" inputmode="numeric" aria-label="Age"></label>
             <button class="foil-button" type="submit"><i data-i="check"></i>Save</button>
           </form>
 
@@ -257,7 +257,7 @@
 
           <details class="fold">
             <summary><i data-i="tune"></i>Settings</summary>
-            <label class="toggle"><input type="checkbox" id="m-ink-toggle" checked> <i data-i="edit"></i>Pen effect</label>
+            <label class="toggle"><input type="checkbox" id="m-ink-toggle" checked aria-label="Pen effect"> <i data-i="edit"></i>Pen effect</label>
             <form id="m-password" class="grid2" autocomplete="off">
               <label class="icon-field"><i data-i="lock"></i>
                 <input name="current" type="password" required autocomplete="current-password" placeholder="Current password" aria-label="Current password"></label>
@@ -289,6 +289,7 @@
                 <button class="ghost-button" id="m-2fa-off" type="button"><i data-i="close"></i>Turn off</button>
               </div>
             </div>
+            <p class="meta small" id="m-activity">Latest: …</p>
             <p class="meta small" id="m-audit">History: checking the chain…</p>
             <button class="ghost-button" id="m-audit-check" type="button"><i data-i="lock"></i>Check history chain</button>
           </details>

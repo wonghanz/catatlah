@@ -183,6 +183,111 @@ public class AuditLog {
         return f[0] + "|" + f[1] + "|" + f[2] + "|" + f[3] + "|" + f[4] + "|" + f[5];
     }
 
+    /**
+     * The last few things one student did, newest first, as "time|plain words". Only that student's rows are
+     * read, so the history can be shown on their own Settings page.
+     */
+    public String[] recentFor(String username, int max) throws IOException {
+        if (!Files.isRegularFile(file) || max <= 0) {
+            return new String[0];
+        }
+        String[] ring = new String[max];
+        int count = 0;
+        int next = 0;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] f = TxtCodec.split(line);
+                if (f.length != 7 || !f[2].equals(username)) {
+                    continue;
+                }
+                ring[next] = f[1] + "|" + words(f[3], f[4]);
+                next = (next + 1) % max;
+                if (count < max) {
+                    count++;
+                }
+            }
+        }
+        String[] out = new String[count];
+        for (int i = 0; i < count; i++) {
+            out[i] = ring[(next - count + i + max * 2) % max];
+        }
+        for (int i = 0; i < count / 2; i++) {
+            String swap = out[i];
+            out[i] = out[count - 1 - i];
+            out[count - 1 - i] = swap;
+        }
+        return out;
+    }
+
+    /** One audit action in words a student would use. */
+    static String words(String action, String detail) {
+        switch (action) {
+            case "REGISTER":
+                return "Created the account";
+            case "LOGIN":
+                return "Signed in";
+            case "LOGOUT":
+                return "Signed out";
+            case "ADD":
+                return entryWords("Added", detail);
+            case "EDIT":
+                return "Changed an entry" + tail(detail);
+            case "DELETE":
+                return "Deleted an entry" + tail(detail);
+            case "UNDO":
+                return "Undid a change (" + detail + ")";
+            case "PASSWORD_CHANGED":
+                return "Changed the password";
+            case "2FA_SETUP":
+                return "Started two-factor setup";
+            case "2FA_ENABLED":
+                return "Turned two-factor on";
+            case "2FA_DISABLED":
+                return "Turned two-factor off";
+            case "LOGIN_2FA_FAILED":
+                return "A two-factor code was wrong";
+            case "LOGIN_RECOVERY_CODE":
+                return "Signed in with a recovery code";
+            case "ADD_OWED":
+                return "Recorded money a friend owes you";
+            case "OWED_PAID":
+                return "Marked money owed as paid";
+            case "OWED_WRITTEN_OFF":
+                return "Wrote off money a friend owed";
+            case "REMINDER_SENT":
+                return "Copied a reminder to send";
+            case "ADD_INSTALMENT":
+                return "Added an instalment";
+            case "INSTALMENT_PAID":
+                return "Marked an instalment as paid";
+            default:
+                return action.toLowerCase().replace('_', ' ') + tail(detail);
+        }
+    }
+
+    private static String tail(String detail) {
+        return detail == null || detail.isBlank() ? "" : " (" + detail + ")";
+    }
+
+    private static String entryWords(String verb, String detail) {
+        String[] parts = detail == null ? new String[0] : detail.split(" ");
+        if (parts.length >= 3) {
+            try {
+                long sen = Long.parseLong(parts[2]);
+                String kind = parts[1].equals("EXPENSE") ? "an expense" : "income";
+                return verb + " " + kind + " of " + MoneyUtil.format(sen) + " (" + parts[0] + ")";
+            } catch (NumberFormatException ignored) {
+                // fall through to the raw detail
+            }
+        }
+        return verb + " an entry" + tail(detail);
+    }
+
     /** "OK: n entries" or a description of the first broken line. */
     public String verify() throws IOException {
         if (!Files.isRegularFile(file)) {

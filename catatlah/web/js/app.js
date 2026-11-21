@@ -616,6 +616,7 @@ function wireMe() {
   });
   $("#m-audit-check").addEventListener("click", guard(async () => {
     await loadAudit();
+  await loadActivity();
     toast("History checked ✓");
   }));
   $("#m-2fa-start").addEventListener("click", guard(async () => {
@@ -697,6 +698,7 @@ async function loadFirstInk() {
 async function loadMe() {
   fillProfile(await api("/api/profile"));
   await loadAudit();
+  await loadActivity();
   if (!$("#m-month").value) $("#m-month").value = today.slice(0, 7);
   await loadFirstInk();
 }

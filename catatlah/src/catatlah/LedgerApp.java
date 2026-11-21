@@ -84,6 +84,11 @@ public class LedgerApp {
         return audit.verify();
     }
 
+    /** The last few things this student did, newest first, as "time|plain words". */
+    public String[] recentAudit(String username, int max) throws IOException {
+        return audit.recentFor(username, max);
+    }
+
     /** How many entries the audit chain holds. */
     public long getAuditEntries() {
         return audit.getLastSeq();

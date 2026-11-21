@@ -102,6 +102,9 @@ final class StudentApi {
             case "/api/audit":
                 Api.need(r, "GET");
                 return audit();
+            case "/api/audit/recent":
+                Api.need(r, "GET");
+                return recentActivity(u);
             case "/api/firstink":
                 Api.need(r, "GET");
                 return firstInk(u);
@@ -659,6 +662,21 @@ final class StudentApi {
             throw new ApiException(403, "The password or the code is not right.");
         }
         return ApiReply.ok(new JsonWriter().object().field("enabled", false).end());
+    }
+
+    /** The student's own last few actions, in words, for the Settings page. */
+    private ApiReply recentActivity(User u) throws ApiException {
+        try {
+            String[] rows = app.recentAudit(u.getUsername(), 5);
+            JsonWriter j = new JsonWriter().object().name("items").array();
+            for (String row : rows) {
+                int at = row.indexOf('|');
+                j.object().field("time", row.substring(0, at)).field("text", row.substring(at + 1)).end();
+            }
+            return ApiReply.ok(j.end().end());
+        } catch (IOException e) {
+            throw new ApiException(500, "Could not read the history log.");
+        }
     }
 
     private ApiReply audit() throws ApiException {
