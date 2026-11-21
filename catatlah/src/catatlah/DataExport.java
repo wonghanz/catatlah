@@ -28,6 +28,11 @@ public final class DataExport {
     /** Copies the data files into outDir and writes manifest.txt. Returns 0, or 2 when there is nothing to copy. */
     public static int export(Path dataDir, Path outDir, String stamp, PrintStream out) throws IOException {
         Files.createDirectories(outDir);
+        String refusal = clearForExport(outDir);
+        if (refusal != null) {
+            out.println(refusal);
+            return 2;
+        }
         StringBuilder body = new StringBuilder();
         int copied = 0;
         for (String name : FILES) {
@@ -80,6 +85,10 @@ public final class DataExport {
                     declaredRoot = f[1];
                     continue;
                 }
+                if (f.length == 3 && !isSimpleName(f[0])) {
+                    out.println("The manifest names a file outside the folder: " + f[0]);
+                    return 1;
+                }
                 if (f.length != 3) {
                     out.println("The manifest has a line that is not name|sha256|bytes: " + line);
                     return 1;
@@ -129,8 +138,132 @@ public final class DataExport {
             out.println("CHANGED the manifest itself (its lines do not add up to the root hash)");
             ok = false;
         }
+        // An export is a snapshot: a file that was not in it means the folder is not what was exported.
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path child : stream) {
+                String name = child.getFileName().toString();
+                if (name.equals(MANIFEST)) {
+                    continue;
+                }
+                boolean listed = false;
+                for (int i = 0; i < count; i++) {
+                    listed |= names[i].equals(name);
+                }
+                if (!listed && Files.isRegularFile(child)) {
+                    out.println("EXTRA   " + name);
+                    ok = false;
+                }
+            }
+        }
         out.println(ok ? "Export verified: " + count + " files match the manifest." : "Export does NOT match its manifest.");
         return ok ? 0 : 1;
+    }
+
+    /**
+     * An export folder is a snapshot, not a dumping ground: it must be empty, or hold a previous export whose
+     * files are then cleared so nothing stale survives. Returns a refusal sentence, or null when it is usable.
+     */
+    private static String clearForExport(Path outDir) throws IOException {
+        String[] names = new String[8];
+        int count = 0;
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(outDir)) {
+            for (Path child : stream) {
+                if (count == names.length) {
+                    String[] bigger = new String[names.length * 2];
+                    for (int i = 0; i < count; i++) {
+                        bigger[i] = names[i];
+                    }
+                    names = bigger;
+                }
+                names[count++] = child.getFileName().toString();
+            }
+        }
+        if (count == 0) {
+            return null;
+        }
+        boolean previousExport = false;
+        for (int i = 0; i < count; i++) {
+            previousExport |= names[i].equals(MANIFEST);
+        }
+        if (!previousExport) {
+            return "That folder is not empty and is not a previous export. Use an empty folder.";
+        }
+        for (int i = 0; i < count; i++) {
+            if (isSimpleName(names[i])) {
+                Files.deleteIfExists(outDir.resolve(names[i]));
+            }
+        }
+        return null;
+    }
+
+    /** A name a manifest may point at: no folders, no "..", nothing that escapes the export folder. */
+    private static boolean isSimpleName(String name) {
+        return !name.isEmpty() && !name.contains("/") && !name.contains("\\") && !name.contains("..");
+    }
+
+    /**
+     * Puts a verified export back into a data folder. It verifies first and refuses on any mismatch, so a
+     * damaged or edited export can never half-replace a real book.
+     */
+    public static int restore(Path exportDir, Path dataDir, boolean force, PrintStream out) throws IOException {
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        PrintStream quiet = new PrintStream(buffer, true, StandardCharsets.UTF_8);
+        if (verify(exportDir, quiet) != 0) {
+            out.println("The export does not match its manifest, so nothing was restored:");
+            out.print(buffer.toString(StandardCharsets.UTF_8));
+            return 1;
+        }
+        if (Files.isDirectory(dataDir) && !force && !isEmpty(dataDir)) {
+            out.println("The data folder is not empty: " + dataDir.toAbsolutePath());
+            out.println("  Stop CATATLAH first, then add --force to replace it from " + exportDir + ".");
+            return 2;
+        }
+        Files.createDirectories(dataDir);
+        String[] names = manifestNames(exportDir);
+        for (String name : names) {
+            Files.copy(exportDir.resolve(name), dataDir.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        out.println("Restored " + names.length + " files into " + dataDir.toAbsolutePath());
+        out.println("  Start the app again to read the book.");
+        return 0;
+    }
+
+    private static boolean isEmpty(Path dir) throws IOException {
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            return !stream.iterator().hasNext();
+        }
+    }
+
+    /** The plain file names listed in a manifest, in the order they appear. */
+    private static String[] manifestNames(Path dir) throws IOException {
+        String[] names = new String[16];
+        int count = 0;
+        try (BufferedReader reader = Files.newBufferedReader(dir.resolve(MANIFEST), StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line).trim();
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] f = line.split("\\|");
+                if (f.length != 3 || !isSimpleName(f[0])) {
+                    continue;
+                }
+                if (count == names.length) {
+                    String[] bigger = new String[names.length * 2];
+                    for (int i = 0; i < count; i++) {
+                        bigger[i] = names[i];
+                    }
+                    names = bigger;
+                }
+                names[count++] = f[0];
+            }
+        }
+        String[] out = new String[count];
+        for (int i = 0; i < count; i++) {
+            out[i] = names[i];
+        }
+        return out;
     }
 
     private static String hash(byte[] bytes) {

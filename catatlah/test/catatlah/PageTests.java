@@ -88,6 +88,8 @@ final class PageTests {
             }
             contains(css.toString(), "prefers-reduced-motion", "animations are switched off when asked");
             contains(css.toString(), ".skip:focus", "the skip link becomes visible on focus");
+            contains(page, "<noscript>", "a browser without JavaScript is told why nothing works");
+            check(page.contains("needs JavaScript"), "in words, not a blank page");
         });
 
         suite("Page: the book needs nothing from the internet");

@@ -28,11 +28,11 @@ checked afterwards.
 Everything below is a command in the repository, not a claim:
 
 ```sh
-cd catatlah && sh build.sh     # 203 tests, -Xlint:all -Werror, zero libraries, JDK only
+cd catatlah && sh build.sh     # 205 tests, -Xlint:all -Werror, zero libraries, JDK only
 java -cp out/classes catatlah.Main --bench    # p50/p95 for the eight routes a student uses
 ```
 
-- **203 tests**, including: the RFC 6238 TOTP vectors, 25,000+ split settlements, 2,000 money round-trips,
+- **205 tests**, including: the RFC 6238 TOTP vectors, 25,000+ split settlements, 2,000 money round-trips,
   a real second JVM killed with `-9` in the middle of a save, eight stalled uploads while the cover page
   must still answer, and a property test that fails on the code from before this work began.
 - **`docs/IMPACT_LOG.md`** — twelve sessions, every change with the number it moved, taken from the previous

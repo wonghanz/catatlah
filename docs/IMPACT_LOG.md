@@ -1052,3 +1052,80 @@ Then read `docs/ONE-PAGER.md` — it should describe exactly what you just saw.
 
 An independent review pass: re-read the five newest commits against the hackathon rules (no libraries, no
 collections for storing objects, `.txt` only) and re-check every number in the one-pager.
+
+---
+
+## Day 14 — 2026-11-21 (fourteenth session)
+
+Starting point: `f7cbcc1`, 203 tests green. The plan was a review pass; the review found one real gap, and the
+same walk turned up a missing loop in the evidence story.
+
+### Impact 1 · An export folder is a snapshot, not a dumping ground
+
+`--verify-export` recomputed the files the manifest listed and nothing else, so a folder with a stray
+`notes.txt` still printed "9 files match the manifest" and exited 0 — the snapshot claim was not true. Verify
+now lists the folder and reports `EXTRA <name>`; export refuses a folder that holds anything it did not
+write, and clears the files of a previous export before writing a new one.
+
+| Probe | Before | After |
+|---|---|---|
+| add `notes.txt` to an export, verify | exit **0**, "9 files match" | exit **1**, `EXTRA notes.txt` → "does NOT match its manifest" |
+| export into a folder with a stranger file | wrote into it | refused (exit 2), the stranger file untouched |
+| export twice into the same folder | — | second export clears the first, verify is 0 again |
+
+Files: `DataExport.java`, `FILE_FORMATS.md`, `README.md`. Tests: 1 case (extra file, re-export, stranger folder).
+
+### Impact 2 · A verified export can be put back
+
+The book could be proved intact but not restored: if the `.txt` folder was lost, the export was a museum
+piece. `--restore <folder>` now verifies the manifest first (any CHANGED/EXTRA/MISSING refuses the whole
+restore), refuses a data folder that already holds a book unless `--force` is given, and copies the snapshot
+in. A restored book re-exports to the **same root hash**, byte for byte.
+
+| Command | Result |
+|---|---|
+| `--restore copy` into an empty folder | `Restored 9 files into …`, exit 0 |
+| the restored book, exported again | root `abba8233…` — identical to the original |
+| `--restore` into a folder that holds a book | refused (exit 2), nothing touched |
+| `--restore` from a tampered export | refused (exit 1) with the per-file report, nothing written |
+
+Files: `DataExport.java` (`restore`, `manifestNames`, `isEmpty`), `Main.java` (`--restore`, `--force`),
+`docs/DEMO.md`, `README.md`. Tests: 1 case (round trip, refusal, dirty export).
+
+### Impact 3 · A browser without JavaScript is told why
+
+The whole book is JavaScript; with scripting off the page showed a title and two forms that did nothing. A
+`<noscript>` line now says the book needs JavaScript and that it runs on the reader's own machine, and the
+test suite asserts it (and the `.noscript` rule) so it cannot be dropped later.
+
+| Probe | Before | After |
+|---|---|---|
+| `<noscript>` in the page | absent | present, with a sentence |
+| `.noscript` style | none | present |
+| front end size | 109,804 bytes | 110,076 bytes (budget 153,600) |
+
+Files: `web/index.html`, `web/css/app.css`, `test/catatlah/PageTests.java`.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 203 green | **205 green** (`sh build.sh`) |
+| Export verdicts | OK / MISSING / CHANGED | + **EXTRA** |
+| Ways to move the book | export, verify | export, verify, **restore** |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 205 passed, 0 failed
+java -Dledger.data=data -cp out/classes catatlah.Main --export /tmp/copy
+java -Dledger.data=/tmp/new -cp out/classes catatlah.Main --restore /tmp/copy
+```
+
+Then `--export` the restored book and compare the `root` line: it is the same hash.
+
+### Paused
+
+The separate reviewer that was auditing the five newest commits (constraints, demo-day paths, docs vs
+reality) was still running when the session was paused; it will be re-run at the start of the next session,
+together with the one-pager number check. Nothing from it is assumed here.

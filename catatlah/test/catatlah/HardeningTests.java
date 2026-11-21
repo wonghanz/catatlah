@@ -484,6 +484,64 @@ final class HardeningTests {
             }
         });
 
+        test("the export folder is a snapshot: extra files are caught and a re-export clears the old one", () -> {
+            Path root = TestRunner.tempDir("export-snapshot");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                Path copy = root.resolve("copy");
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "first export");
+                eq(0, DataExport.verify(copy, quiet), "verifies");
+                Files.writeString(copy.resolve("notes.txt"), "hello", StandardCharsets.UTF_8);
+                eq(1, DataExport.verify(copy, quiet), "an extra file is caught");
+                Files.delete(copy.resolve("notes.txt"));
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:01", quiet), "a second export over a previous one");
+                eq(0, DataExport.verify(copy, quiet), "and it still verifies");
+                Path stranger = root.resolve("not-an-export");
+                Files.createDirectories(stranger);
+                Files.writeString(stranger.resolve("mine.txt"), "keep me", StandardCharsets.UTF_8);
+                eq(2, DataExport.export(data, stranger, "2026-11-20T10:02", quiet), "a stranger folder is refused");
+                check(Files.exists(stranger.resolve("mine.txt")), "and nothing in it was touched");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a verified export can be restored, and a dirty one is refused", () -> {
+            Path root = TestRunner.tempDir("export-restore");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                app.addEntry(u, app.newIncome(u, 50000, TODAY, "Allowance", "Mum", "manual"));
+                Path copy = root.resolve("copy");
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "export");
+
+                Path restored = root.resolve("restored");
+                eq(0, DataExport.restore(copy, restored, false, quiet), "restore into an empty folder");
+                LedgerApp back = new LedgerApp(restored, AIConfig.disabled("t"), TODAY);
+                eq(2, back.countEntries("aina"), "the restored book has both rows");
+
+                eq(2, DataExport.restore(copy, data, false, quiet), "a non-empty folder needs --force");
+                eq(2, new LedgerApp(data, AIConfig.disabled("t"), TODAY).countEntries("aina"),
+                        "and was left alone");
+
+                Files.writeString(copy.resolve("entries.txt"), "E00009|aina|EXPENSE|1|Food|x|2026-11-20|manual\n",
+                        StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+                Path untouched = root.resolve("untouched");
+                eq(1, DataExport.restore(copy, untouched, false, quiet), "a dirty export is refused");
+                check(!Files.exists(untouched.resolve("entries.txt")), "and nothing was written");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+
         suite("Guards: history, decision budget and reminders");
         test("a failed history write is kept, not cleared by the successful data save", () -> {
             Path dir = TestRunner.tempDir("guard-audit");

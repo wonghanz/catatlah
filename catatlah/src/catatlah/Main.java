@@ -54,8 +54,13 @@ public final class Main {
                     System.out.println("The benchmark could not run: " + e.getMessage());
                     System.exit(2);
                 }
-            } else if (args[i].equals("--export") || args[i].equals("--verify-export")) {
-                System.exit(exportOrVerify(args[i], i + 1 < args.length ? args[i + 1] : "", data, today));
+            } else if (args[i].equals("--export") || args[i].equals("--verify-export")
+                    || args[i].equals("--restore")) {
+                boolean force = false;
+                for (String a : args) {
+                    force |= a.equals("--force");
+                }
+                System.exit(exportOrVerify(args[i], i + 1 < args.length ? args[i + 1] : "", data, today, force));
             }
         }
         String demoUser = env.get("DEMO_USERNAME", "");
@@ -74,7 +79,7 @@ public final class Main {
     }
 
     /** Handles --export <folder> and --verify-export <folder>. Returns the exit code. */
-    private static int exportOrVerify(String flag, String folder, Path data, LocalDate today) {
+    private static int exportOrVerify(String flag, String folder, Path data, LocalDate today, boolean force) {
         if (folder.isBlank()) {
             System.out.println("Use: " + flag + " <folder>");
             return 2;
@@ -84,6 +89,9 @@ public final class Main {
                 String stamp = (today == null ? LocalDate.now(LedgerApp.ZONE) : today) + "T"
                         + java.time.LocalTime.now(LedgerApp.ZONE).withNano(0);
                 return DataExport.export(data, Paths.get(folder), stamp, System.out);
+            }
+            if (flag.equals("--restore")) {
+                return DataExport.restore(Paths.get(folder), data, force, System.out);
             }
             return DataExport.verify(Paths.get(folder), System.out);
         } catch (IOException e) {

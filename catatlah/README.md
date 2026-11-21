@@ -29,7 +29,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 203 tests, make out/catatlah.jar
+./build.sh      # compile, run all 205 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 java -cp out/classes catatlah.Main --bench   # the numbers in docs/PERFORMANCE.md
 ```
@@ -109,8 +109,10 @@ Without a key the app still works fully and the companion uses the book's own ru
 **Take the numbers out:** the month can be downloaded as a CSV (Me → **CSV**, or `GET /api/export?month=YYYY-MM`):
 one row per entry, expenses negative, a UTF-8 BOM so Excel reads Malay and Chinese, and three summary rows.
 For a verifiable copy of the whole book, `java -jar out/catatlah.jar --export <folder>` writes the nine data
-files plus `manifest.txt` (one SHA-256 per file and a root hash), and `--verify-export <folder>` recomputes
-them and prints OK, MISSING or CHANGED for each.
+files plus `manifest.txt` (one SHA-256 per file and a root hash); `--verify-export <folder>` recomputes them and
+prints OK, MISSING, CHANGED or EXTRA for each, and `--restore <folder>` puts a *verified* export back into an
+empty data folder (it refuses a folder that holds a real book unless you add `--force`, and refuses an export
+that no longer matches its manifest).
 
 **Accounts:** `data/users.txt` is the users table (`username|passwordHash|created`). Sign up adds a row, log in checks it, and every other file is keyed by that username. There is no admin role.
 

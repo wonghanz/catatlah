@@ -142,6 +142,13 @@ deleted once all six renames are done. If the program is killed in between, the 
 renames from this journal (the `*.tmp` files are still there) and says so in the warnings. Then the file is
 deleted. It exists for a few milliseconds during a normal save.
 
+## An export folder (`--export`)
+
+A snapshot, not a backup dump: the nine data files above plus `manifest.txt` (`name|sha256|bytes` per file and
+a `root|` line). `--verify-export` reports `OK`, `MISSING`, `CHANGED` or `EXTRA`, and `--restore` copies a
+verified snapshot back into an empty data folder. Writing an export into a folder that holds anything else is
+refused, so a stray file can never end up inside a snapshot.
+
 ## reports/
 
 Reports are plain text, saved when the user asks for them:

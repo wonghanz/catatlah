@@ -112,6 +112,15 @@ Export verified: 8 files match the manifest.
 
 Append one row to `/tmp/copy/entries.txt`, verify again: `CHANGED entries.txt`, exit code 1.
 
+**Put it back:**
+
+```sh
+java -cp out/classes catatlah.Main --restore /tmp/copy --force
+```
+
+`Restored 9 files …`; run `--verify-export` on a fresh export of the restored book and the root hash is the
+same one, byte for byte.
+
 ## 4 · What is behind it (20 s)
 
 - `sh build.sh` — **199 tests**, no libraries, `-Xlint:all -Werror`, JDK only.
