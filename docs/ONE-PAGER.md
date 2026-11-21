@@ -35,7 +35,7 @@ java -cp out/classes catatlah.Main --bench    # p50/p95 for the eight routes a s
 - **205 tests**, including: the RFC 6238 TOTP vectors, 25,000+ split settlements, 2,000 money round-trips,
   a real second JVM killed with `-9` in the middle of a save, eight stalled uploads while the cover page
   must still answer, and a property test that fails on the code from before this work began.
-- **`docs/IMPACT_LOG.md`** — twelve sessions, every change with the number it moved, taken from the previous
+- **`docs/IMPACT_LOG.md`** — fifteen sessions, every change with the number it moved, taken from the previous
   commit (examples: `RM 1,234.50` read as `RM 1.00` → correct; 8 stalled uploads TIMEOUT → 200 in 9 ms;
   a cut audit tail `OK` → `BROKEN`).
 - **`docs/PERFORMANCE.md`** — `/api/home` p50 0.67 ms / p95 1.65 ms on a 500-row book; a restart ≈ 30 ms.
@@ -49,7 +49,7 @@ java -cp out/classes catatlah.Main --bench    # p50/p95 for the eight routes a s
 2. **The book can be checked.** `audit.txt` is a SHA-256 chain with an anchor, a cut tail is detected, and the
    student can see "chain intact" and their own last actions in plain words.
 3. **Nothing to install.** JDK only, plain `.txt` files, no database and no framework; the whole front end is
-   105 KB served by the same jar and makes no external request, so it works on a campus network and offline.
+   110 KB served by the same Java process and makes no external request, so it works on a campus network and offline.
 
 ## Limits we state plainly
 

@@ -6,4 +6,4 @@ if [ -n "$JAVA_HOME" ]; then BIN="$JAVA_HOME/bin/"
 elif [ -d ../.jdk ]; then BIN="$(ls -d ../.jdk/*/Contents/Home 2>/dev/null | head -1)/bin/"
 else BIN=""; fi
 [ -f out/catatlah.jar ] || ./build.sh
-exec "${BIN}java" -jar out/catatlah.jar "$@"
+exec "${BIN}java" ${JAVA_OPTS:-} -jar out/catatlah.jar "$@"

@@ -1126,6 +1126,31 @@ Then `--export` the restored book and compare the `root` line: it is the same ha
 
 ### Paused
 
-The separate reviewer that was auditing the five newest commits (constraints, demo-day paths, docs vs
-reality) was still running when the session was paused; it will be re-run at the start of the next session,
-together with the one-pager number check. Nothing from it is assumed here.
+The independent review arrived after this entry was written; its findings are fixed in the hotfix section
+below, and the session is paused with a green tree. The front-end click-through is the one check the
+reviewer did not finish; it is the first thing to do next session.
+
+### Hotfix after the review pass (same session)
+
+The independent review that was still running when the session paused came back with four defects, three of
+them high. They are fixed before pausing, with tests:
+
+| # | What the review reproduced | Fix |
+|---|---|---|
+| 1 | `--export` **wiped the target before checking the source**: a typo in `-Dledger.data` deleted the only backup | the source is counted first; an empty book is refused before the target is touched |
+| 2 | `--restore --force` left the old `commit.txt` / `*.tmp`, so the next start replayed the old journal over the snapshot | restore deletes `commit.txt` and `*.tmp` in the target before copying |
+| 3 | `--restore` against a **running** book reported success, then the next save undid it | restore takes `data/.lock`; a held lock refuses with "Stop CATATLAH first" |
+| 4 | `POST /api/2fa/setup` while 2FA was on **silently switched it off** | setup refuses with "Turn it off first, with your password and a current code" |
+| 5 | the sample book dead-ended after five taps (`429`) | only *creating* a sample book is limited; reopening never is |
+| 6 | `./run.sh -Dledger.data=…` ignored the flag (`run.sh` put `$@` after `-jar`) | `JAVA_OPTS` is passed before `-jar` |
+| 7-8 | stale figures in `catatlah/README.md`, `docs/DEMO.md`, `docs/ONE-PAGER.md` (133 tests, 199 tests, 49 classes, 105 KB, "twelve sessions", "served by the same jar") | all corrected to the current numbers (208 tests, 57 classes, 110 KB, fifteen sessions) |
+
+| | Before | After |
+|---|---|---|
+| Tests | 205 green | **208 green** |
+| A typo in the data path while exporting | target emptied | target untouched, exit 2 |
+| Restore over a stale journal | stale rows win on the next start | snapshot wins |
+| Restore while the book is open | "Restored 9 files" then undone | refused, nothing written |
+
+Files: `DataExport.java`, `LedgerApp.java`, `Api.java`, `run.sh`, the three documents, `HardeningTests`,
+`TwoFactorTests`.

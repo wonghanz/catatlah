@@ -117,9 +117,8 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
   files that were never exported, and an export could not be put back. Both are fixed (a snapshot folder is
   now strict; `--restore` verifies before it writes), and a browser without JavaScript is told why the page
   is empty. Theme: *the evidence trail is usable, not only checkable.*
-- **Day 15** — re-run the independent review (it was interrupted by the pause) and re-check every number in
-  `docs/ONE-PAGER.md` against the repository; then submission material: three screenshots and a 300-word
-  summary for the entry form.
+- **Day 15** — finish the front-end click-through the reviewer could not (every page at 375 px wide, with
+  a keyboard), then submission material: three screenshots and a 300-word summary for the entry form.
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

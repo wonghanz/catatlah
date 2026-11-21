@@ -201,6 +201,11 @@ public class LedgerApp {
 
     /** Creates a key and remembers it, but leaves the second step off until a code proves the app works. */
     public String twoFactorSetup(User user) {
+        if (user.hasTotp()) {
+            // A new key would silently switch the second step off; turning it off has its own path.
+            throw new IllegalStateException("Two-factor is already on. Turn it off first, with your password "
+                    + "and a current code.");
+        }
         String secret = Totp.newSecret();
         user.setTotp(secret, false);
         audit(user.getUsername(), "2FA_SETUP", "");

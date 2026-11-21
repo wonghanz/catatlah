@@ -120,8 +120,10 @@ final class Api {
             throw new ApiException(404, "There is no sample book on this server.");
         }
         long now = System.currentTimeMillis();
-        if (!limits.allow("demo:" + r.getRemote(), 5, 10 * 60 * 1000L, now)) {
-            throw new ApiException(429, "The sample book was opened five times from here. Try again later.");
+        boolean exists = app.getUsers().find(name) != null;
+        if (!exists && !limits.allow("demo:" + r.getRemote(), 5, 10 * 60 * 1000L, now)) {
+            // Only creating a sample book is limited; reopening the one that exists never dead-ends a demo.
+            throw new ApiException(429, "The sample book was created five times from here. Try again later.");
         }
         try {
             return loggedIn(app.ensureDemo(name, password));

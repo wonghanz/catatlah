@@ -142,6 +142,8 @@ final class TwoFactorTests {
                 eq(200, b.post("/api/login", "{\"username\":\"aina\",\"password\":\"password123\",\"code\":\""
                         + Totp.code(secret, now() - 30) + "\"}").status, "the step before still works");
 
+                eq(400, b.post("/api/2fa/setup", "{}").status, "setup refuses while it is on");
+                contains(b.get("/api/profile").body, "\"twoFactor\":true", "and does not switch it off");
                 eq(403, b.post("/api/2fa/disable", "{\"password\":\"wrong-pass\",\"code\":\""
                         + Totp.code(secret, now()) + "\"}").status, "disabling needs the password");
                 eq(200, b.post("/api/2fa/disable", "{\"password\":\"password123\",\"code\":\""

@@ -542,6 +542,70 @@ final class HardeningTests {
             }
         });
 
+        test("an export that finds nothing does not wipe the export already there", () -> {
+            Path root = TestRunner.tempDir("export-keep");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                Path copy = root.resolve("copy");
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "a good export");
+                Path empty = root.resolve("empty");
+                Files.createDirectories(empty);
+                eq(2, DataExport.export(empty, copy, "2026-11-20T10:01", quiet), "exporting nothing is refused");
+                eq(0, DataExport.verify(copy, quiet), "and the previous export is still intact");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a restore drops the old book's journal, so nothing stale is replayed over it", () -> {
+            Path root = TestRunner.tempDir("restore-stale");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                Path copy = root.resolve("copy");
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "export");
+
+                Path target = root.resolve("target");
+                Files.createDirectories(target);
+                Files.writeString(target.resolve(DataStore.AUDIT), "old", StandardCharsets.UTF_8);
+                Files.writeString(target.resolve(DataStore.COMMIT), "# commit\nentries.txt\n",
+                        StandardCharsets.UTF_8);
+                Files.writeString(target.resolve(DataStore.ENTRIES + ".tmp"), "STALE\n", StandardCharsets.UTF_8);
+                eq(0, DataExport.restore(copy, target, true, quiet), "restore with --force");
+                check(!Files.exists(target.resolve(DataStore.COMMIT)), "the old journal is gone");
+                check(!Files.exists(target.resolve(DataStore.ENTRIES + ".tmp")), "and the half-written table");
+                LedgerApp restored = new LedgerApp(target, AIConfig.disabled("t"), TODAY);
+                eq(1, restored.countEntries("aina"), "the snapshot is what opens, not the stale journal");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("a restore refuses a book that is open", () -> {
+            Path root = TestRunner.tempDir("restore-locked");
+            try {
+                Path data = root.resolve("data");
+                LedgerApp app = new LedgerApp(data, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                java.io.PrintStream quiet = new java.io.PrintStream(
+                        new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+                Path copy = root.resolve("copy");
+                eq(0, DataExport.export(data, copy, "2026-11-20T10:00", quiet), "export");
+                eq(2, DataExport.restore(copy, data, true, quiet), "the open book refuses a restore");
+                eq(1, new LedgerApp(data, AIConfig.disabled("t"), TODAY).countEntries("aina"), "and is untouched");
+            } finally {
+                TestRunner.deleteTree(root);
+            }
+        });
+
         suite("Guards: history, decision budget and reminders");
         test("a failed history write is kept, not cleared by the successful data save", () -> {
             Path dir = TestRunner.tempDir("guard-audit");

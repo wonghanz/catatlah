@@ -112,7 +112,7 @@ Export verified: 8 files match the manifest.
 
 Append one row to `/tmp/copy/entries.txt`, verify again: `CHANGED entries.txt`, exit code 1.
 
-**Put it back:**
+**Put it back** (stop `./run.sh` first — a restore refuses a folder a running book holds):
 
 ```sh
 java -cp out/classes catatlah.Main --restore /tmp/copy --force
@@ -123,8 +123,8 @@ same one, byte for byte.
 
 ## 4 · What is behind it (20 s)
 
-- `sh build.sh` — **199 tests**, no libraries, `-Xlint:all -Werror`, JDK only.
-- `docs/IMPACT_LOG.md` — ten sessions, 30 findings, each with a before/after number taken from the
+- `sh build.sh` — **208 tests**, no libraries, `-Xlint:all -Werror`, JDK only.
+- `docs/IMPACT_LOG.md` — fifteen sessions, 45 findings, each with a before/after number taken from the
   previous commit.
 - `docs/PERFORMANCE.md` — p50/p95 for the routes a student uses.
 - No database, no framework, no build step for the front end: `data/*.txt` and one jar.

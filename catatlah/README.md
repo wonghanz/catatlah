@@ -29,7 +29,7 @@ You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 205 tests, make out/catatlah.jar
+./build.sh      # compile, run all 208 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 java -cp out/classes catatlah.Main --bench   # the numbers in docs/PERFORMANCE.md
 ```
@@ -123,7 +123,7 @@ that no longer matches its manifest).
 | Backend in Java | Everything in `src/catatlah` (no libraries). `WebServer`, `Api` and `StudentApi` serve the HTML. |
 | Any frontend | `web/`: HTML, CSS and JavaScript. The console version is a second frontend on the same core. |
 | `.txt` files as the database | `DataStore`, [FILE_FORMATS.md](FILE_FORMATS.md) |
-| At least 10 classes | 49 classes |
+| At least 10 classes | 57 classes |
 | Plain arrays with a separate counter, no `ArrayList`, `HashMap` etc. | `Ledger`, `UserRegistry`, `ProfileBook`, `InstalmentBook`, `ReceivableBook`, `SessionStore`, `UsageLimiter`, `ConfigFile`. A test scans the source to prove it. |
 | Abstract class with 2+ subclasses | `LedgerRecord` → `ExpenseRecord`, `IncomeRecord` |
 | Custom exceptions | `InvalidInputException`, `AIServiceException`, `ApiException`, `EndOfInputException` |
@@ -142,7 +142,7 @@ that no longer matches its manifest).
 - **Requests that change data:** must be JSON from the same site (cross-site forms get 415 or 403). Bodies are capped at 256 KB. Every input is checked on the server.
 - **Headers:** a strict Content-Security-Policy (no inline script or style), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`.
 - **Files:** only files inside `web/` are served, never hidden files like `config.txt`. The frontend writes user data as text only, never as HTML.
-- **No external assets:** the whole book (HTML, CSS, JavaScript, icons, favicon) is served by the app itself, about 105 KB in total, with no CDN and no web font, so it works on a campus network and offline from `127.0.0.1`. Every input, select and button carries a name for a screen reader.
+- **No external assets:** the whole book (HTML, CSS, JavaScript, icons, favicon) is served by the app itself, about 110 KB in total, with no CDN and no web font, so it works on a campus network and offline from `127.0.0.1`. Every input, select and button carries a name for a screen reader.
 - **Access:** after logging in, each person only reaches their own records.
 - **AI guards:**
   - a daily allowance of 20 replies per user
@@ -154,7 +154,7 @@ that no longer matches its manifest).
 
 ## Tests
 
-`./build.sh` runs 133 tests with no libraries, covering:
+`./build.sh` runs 208 tests with no libraries, covering:
 
 - the decision rules, money parsing and the file format
 - receipts and sentence parsing

@@ -27,6 +27,17 @@ public final class DataExport {
 
     /** Copies the data files into outDir and writes manifest.txt. Returns 0, or 2 when there is nothing to copy. */
     public static int export(Path dataDir, Path outDir, String stamp, PrintStream out) throws IOException {
+        int available = 0;
+        for (String name : FILES) {
+            if (Files.isRegularFile(dataDir.resolve(name))) {
+                available++;
+            }
+        }
+        if (available == 0) {
+            // Checked before the target is touched: a typo in the data folder must not wipe a good export.
+            out.println("Nothing to export: no data files in " + dataDir);
+            return 2;
+        }
         Files.createDirectories(outDir);
         String refusal = clearForExport(outDir);
         if (refusal != null) {
@@ -44,10 +55,6 @@ public final class DataExport {
             Files.write(outDir.resolve(name), bytes);
             body.append(name).append('|').append(hash(bytes)).append('|').append(bytes.length).append('\n');
             copied++;
-        }
-        if (copied == 0) {
-            out.println("Nothing to export: no data files in " + dataDir);
-            return 2;
         }
         StringBuilder manifest = new StringBuilder();
         manifest.append("# CATATLAH export v1\n");
@@ -213,12 +220,25 @@ public final class DataExport {
             out.print(buffer.toString(StandardCharsets.UTF_8));
             return 1;
         }
+        if (isLocked(dataDir)) {
+            out.println("That data folder is in use: " + dataDir.toAbsolutePath());
+            out.println("  Stop CATATLAH first, then run --restore again.");
+            return 2;
+        }
         if (Files.isDirectory(dataDir) && !force && !isEmpty(dataDir)) {
             out.println("The data folder is not empty: " + dataDir.toAbsolutePath());
             out.println("  Stop CATATLAH first, then add --force to replace it from " + exportDir + ".");
             return 2;
         }
         Files.createDirectories(dataDir);
+        // The old book's journal and half-written tables must not survive: the next start would replay
+        // them over the snapshot we are about to write.
+        Files.deleteIfExists(dataDir.resolve(DataStore.COMMIT));
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(dataDir, "*.tmp")) {
+            for (Path stale : stream) {
+                Files.deleteIfExists(stale);
+            }
+        }
         String[] names = manifestNames(exportDir);
         for (String name : names) {
             Files.copy(exportDir.resolve(name), dataDir.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -226,6 +246,28 @@ public final class DataExport {
         out.println("Restored " + names.length + " files into " + dataDir.toAbsolutePath());
         out.println("  Start the app again to read the book.");
         return 0;
+    }
+
+    /** True when another CATATLAH holds data/.lock, i.e. the book is open right now. */
+    private static boolean isLocked(Path dataDir) throws IOException {
+        if (!Files.isDirectory(dataDir)) {
+            return false;
+        }
+        Path lockFile = dataDir.resolve(".lock");
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(lockFile,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)) {
+            java.nio.channels.FileLock lock;
+            try {
+                lock = channel.tryLock();
+            } catch (java.nio.channels.OverlappingFileLockException e) {
+                return true;
+            }
+            if (lock == null) {
+                return true;
+            }
+            lock.release();
+            return false;
+        }
     }
 
     private static boolean isEmpty(Path dir) throws IOException {
