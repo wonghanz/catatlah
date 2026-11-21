@@ -107,6 +107,14 @@ public class Companion {
         }
     }
 
+    /**
+     * Decision-AI calls (triage, category) are not part of the 20 replies a student gets, but they do
+     * spend the owner's API key, so they get their own ceiling: without it a script could call
+     * /api/entries/parse forever and never touch the reply allowance.
+     */
+    static final int DECISION_CALLS_PER_DAY = 200;
+    private static final long DAY_MILLIS = 24L * 60 * 60 * 1000;
+    private final RateLimiter decisionCalls = new RateLimiter();
     private final AIHelper ai;
     private final UsageLimiter usage;
     private final AiLog log;
@@ -135,28 +143,42 @@ public class Companion {
 
     /** Refines "Other" using Laya System-1 when Decision AI is enabled; otherwise returns the given category. */
     public String refineCategory(String text, String currentCategory) {
+        return refineCategory(null, text, currentCategory, null);
+    }
+
+    /** The same, for a real student: the call is counted against that student's decision budget. */
+    public String refineCategory(User user, String text, String currentCategory, LocalDate today) {
         if (!"Other".equals(currentCategory) || !ai.isDecisionReady()) {
+            return currentCategory;
+        }
+        if (!mayCallDecision(user)) {
             return currentCategory;
         }
         String guessed = AppLock.offLock(() -> ai.classifyCategory(text));
         return guessed == null ? currentCategory : guessed;
     }
 
+    /** False once this student has used up the decision-ceiling calls; a null user (tests, tools) is never limited. */
+    private boolean mayCallDecision(User user) {
+        return user == null || decisionCalls.allow("decision:" + user.getUsername(), DECISION_CALLS_PER_DAY,
+                DAY_MILLIS, System.currentTimeMillis());
+    }
+
     // ---------------------------------------------------------------- chat
 
     public Reply chat(User user, String facts, String summary, String message, LocalDate today) {
         String said = Sanitizer.clean(message, 300);
-        AIHelper.Decision triage = AppLock.offLock(() -> ai.triageChat(said));
+        AIHelper.Decision triage = mayCallDecision(user) ? AppLock.offLock(() -> ai.triageChat(said)) : null;
         if (triage != null && triage.injectionScore >= 0.65) {
             return logged(user, "chat", new Reply(summary, "BLOCKED",
                     "Laya System-1 flagged potential prompt injection.", new Proposal[0]));
         }
         if (triage != null && "out_of_scope_or_abuse".equals(triage.intent) && triage.intentConfidence >= 0.75) {
-            return logged(user, "chat", ruleChat(said, summary, today, "Laya System-1 routed as out of scope"));
+            return logged(user, "chat", ruleChat(user, said, summary, today, "Laya System-1 routed as out of scope"));
         }
         String why = whyNoAi(user, today);
         if (why != null) {
-            return logged(user, "chat", ruleChat(said, summary, today, why));
+            return logged(user, "chat", ruleChat(user, said, summary, today, why));
         }
         String triageNote = triage == null ? ""
                 : "\nLaya triage: intent=" + triage.intent + ", mood=" + triage.sentiment;
@@ -180,7 +202,7 @@ public class Companion {
         try {
             raw = AppLock.offLockAi(() -> ai.ask(prompt));
         } catch (AIServiceException e) {
-            return logged(user, "chat", ruleChat(said, summary, today, e.getMessage()));
+            return logged(user, "chat", ruleChat(user, said, summary, today, e.getMessage()));
         }
         StringBuilder words = new StringBuilder();
         Proposal[] found = new Proposal[4];
@@ -208,7 +230,7 @@ public class Companion {
             Proposal typed = typedEntry(said, today);
             if (typed != null) {
                 if ("ADD_EXPENSE".equals(typed.getKind())) {
-                    String refined = refineCategory(said, typed.getExtra());
+                    String refined = refineCategory(user, said, typed.getExtra(), today);
                     if (!refined.equals(typed.getExtra())) {
                         typed = new Proposal("ADD_EXPENSE", typed.getAmountSen(), typed.getText(), refined, typed.getDate());
                     }
@@ -270,14 +292,14 @@ public class Companion {
     }
 
     /** Works with no AI at all: reads an entry from the sentence, or answers with the ledger's figures. */
-    Reply ruleChat(String said, String summary, LocalDate today, String why) {
+    Reply ruleChat(User user, String said, String summary, LocalDate today, String why) {
         String lower = said.toLowerCase();
         CaptureParser p = new CaptureParser(said, today);
         if (p.hasAmount() && p.getQuestion() == null) {
             Proposal proposal = p.isIncome()
                     ? new Proposal("ADD_INCOME", p.getAmountSen(), p.getDescription(), "", p.getDate())
                     : new Proposal("ADD_EXPENSE", p.getAmountSen(), p.getDescription(),
-                            refineCategory(said, p.getCategory()), p.getDate());
+                            refineCategory(user, said, p.getCategory(), today), p.getDate());
             return new Reply("I read that as an entry:", "FALLBACK", why, new Proposal[]{proposal});
         }
         if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja") || lower.contains("花")

@@ -251,13 +251,18 @@ final class StudentApi {
         if (app.getLastSaveError() != null) {
             throw new ApiException(500, "Could not save. Please try again.");
         }
+        // The ledger is saved even when only the history log refused, so this is a warning, not an error.
+        if (app.getLastAuditError() != null) {
+            j.field("auditWarning", "Saved, but the history log could not be written. Check the data folder.");
+        }
         return ApiReply.ok(j.end());
     }
 
     private ApiReply parse(ApiRequest r, User u) throws ApiException {
         String sentence = r.required("sentence", 200, "The sentence");
         CaptureParser p = new CaptureParser(sentence, app.today());
-        String category = p.isIncome() ? p.getCategory() : app.getCompanion().refineCategory(sentence, p.getCategory());
+        String category = p.isIncome() ? p.getCategory()
+                : app.getCompanion().refineCategory(u, sentence, p.getCategory(), app.today());
         JsonWriter j = new JsonWriter().object().field("type", p.isIncome() ? "income" : "expense")
                 .field("hasAmount", p.hasAmount()).money("amount", Math.max(0, p.getAmountSen()))
                 .field("description", p.getDescription()).field("category", category)
@@ -421,7 +426,8 @@ final class StudentApi {
             j.object().field("id", rec.getId()).field("debtor", rec.getDebtor()).money("amount", rec.getAmountSen())
                     .field("item", rec.getItem()).field("due", rec.getDue().toString()).field("status", rec.getStatus())
                     .field("bucket", rec.bucket(today)).field("verdict", rec.verdict(today))
-                    .field("remindersThisWeek", rec.remindersThisWeek(today)).field("canRemind", rec.canRemind(today))
+                    .field("remindersThisWeek", app.getReceivables().remindersThisWeek(u.getUsername(), rec.getDebtor(), today))
+                    .field("canRemind", app.getReceivables().canRemind(u.getUsername(), rec.getDebtor(), today))
                     .end();
         }
         j.end().money("openTotal", app.getReceivables().openTotal(u.getUsername()));
@@ -446,7 +452,7 @@ final class StudentApi {
 
     private ApiReply remind(ApiRequest r, User u) throws ApiException {
         Receivable rec = openReceivable(r, u);
-        if (!rec.canRemind(app.today())) {
+        if (!app.getReceivables().canRemind(u.getUsername(), rec.getDebtor(), app.today())) {
             throw new ApiException(429, "You already reminded " + rec.getDebtor() + " "
                     + Receivable.MAX_REMINDERS_PER_WEEK + " times this week. Give them a few days.");
         }
@@ -461,7 +467,7 @@ final class StudentApi {
     private ApiReply owedAction(ApiRequest r, User u, String action) throws ApiException {
         Receivable rec = openReceivable(r, u);
         if (action.equals("sent")) {
-            if (!rec.canRemind(app.today())) {
+            if (!app.getReceivables().canRemind(u.getUsername(), rec.getDebtor(), app.today())) {
                 throw new ApiException(429, "You already reminded " + rec.getDebtor() + " twice this week.");
             }
             app.receivableReminded(u, rec);
@@ -538,9 +544,9 @@ final class StudentApi {
         ReceiptReader reader = new ReceiptReader(text);
         String verdict = reader.check(app.getLedger(), u.getUsername());
         CaptureParser guess = new CaptureParser(reader.getMerchant() == null ? "" : reader.getMerchant(), app.today());
-        String category = app.getCompanion().refineCategory(
+        String category = app.getCompanion().refineCategory(u,
                 reader.getMerchant() == null ? text.substring(0, Math.min(200, text.length())) : reader.getMerchant(),
-                guess.getCategory());
+                guess.getCategory(), app.today());
         JsonWriter j = new JsonWriter().object().field("verdict", verdict).field("merchant", reader.getMerchant())
                 .field("date", reader.getDate() == null ? null : reader.getDate().toString())
                 .money("total", Math.max(0, reader.getTotalSen())).money("tax", reader.getTaxSen())

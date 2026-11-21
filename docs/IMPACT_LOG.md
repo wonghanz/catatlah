@@ -415,3 +415,85 @@ cd catatlah && sh build.sh            # 172 passed, 0 failed
 Day 6 moves from the files to the guards: an audit failure that the next successful save quietly clears
 (`S4`), an AI allowance that does not count the decision calls (`W7`), and a reminder cap that is per
 record instead of per friend (`L9`).
+
+---
+
+## Day 6 — 2026-11-21 (sixth session)
+
+Starting point: `618e7f0`, 172 tests green. This session was about the guards: a history failure that
+was reported wrongly, an AI budget that could be spent without limit, and a reminder cap in the wrong
+place.
+
+### Impact 1 · A failed history write no longer looks like a failed save
+
+`audit()` stored its failure in `lastSaveError`, the same field the data save used. So when `audit.txt`
+could not be written (a folder in its place, a full disk, a read-only file), the API answered
+**500 "Could not save"** although the entry *had* been saved — and the next successful save cleared the
+field, so the missing history row was never mentioned again.
+
+The two failures now live in separate fields. The reply is `200` with the entry plus an `auditWarning`,
+and the console prints "Saved, but the history log could not be written."
+
+| Probe | Before | After |
+|---|---|---|
+| `POST /api/entries` while `audit.txt` is a folder | `500 {"error":"Could not save…"}` (entry was saved anyway) | `200` + entry + `auditWarning` |
+| the stored error after the call | cleared by the next save | kept in `getLastAuditError()` |
+
+Files: `LedgerApp.java`, `StudentApi.java`, `StudentMenu.java`. Tests: 2 cases.
+
+### Impact 2 · The decision AI has its own ceiling
+
+The 20/day allowance covered the *replies*, but triage and category classification also call an AI model
+and were counted nowhere. `POST /api/entries/parse` in a loop could spend the owner's API key without
+limit: 210 captures produced 210 model calls.
+
+Decision calls now go through their own budget (200 per student in any 24 hours). When it runs out the
+book silently keeps using its own Java category guess — no error, no uncounted spend.
+
+| Probe | Before | After |
+|---|---|---|
+| 210 sentence captures, each needing a category | 210 model calls | **200** model calls, then `Other` from Java |
+| one student after the ceiling | keeps calling | Java guess, no call |
+
+Files: `Companion.java` (`DECISION_CALLS_PER_DAY`, `mayCallDecision`), `StudentApi.java` (parse and
+receipt now use the budgeted form). Tests: 1 case.
+
+### Impact 3 · Reminders are capped per friend, not per record
+
+`canRemind` lived on a single receivable, so two records for the same friend allowed **four** reminders
+a week while the book says two. The cap is now computed across every open record for that debtor, and the
+list endpoint reports the same figure the send endpoint enforces.
+
+| Probe | Before | After |
+|---|---|---|
+| Two records for Ali, remind twice on each | `200 200 200 200` | `200 200 429 429` |
+| another friend meanwhile | — | still allowed |
+
+Files: `ReceivableBook.java` (`remindersThisWeek`, `canRemind`), `StudentApi.java`, `StudentMenu.java`.
+Tests: 1 case.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 172 green | **176 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 3 / 3 | **0 / 3** |
+| New regression tests | — | 4 |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 176 passed, 0 failed
+./run.sh                              # http://127.0.0.1:8080
+```
+
+1. `rm data/audit.txt && mkdir data/audit.txt`, add an expense: the entry appears and a toast-level warning
+   says the history could not be written (previously the entry silently stayed but the API said it failed).
+2. Remind the same friend twice on a record, then try a second record: the third remind is refused.
+3. With a Decision-AI key set, a loop of sentence parses stops calling the model at 200 and still answers.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+The reliability backlog is now low: `W9` (HEAD/405 semantics), `W10` (Secure cookie on a LAN), `S6`
+(timestamped bad-backup), `S8` (fsync). Day 7 switches to product: CSV statement export, an export bundle
+with a manifest, and property tests over the split maths.

@@ -28,6 +28,8 @@ public class LedgerApp {
     private final Companion companion;
     private final LocalDate fixedToday;
     private String lastSaveError;
+    /** Kept apart from lastSaveError: a successful data save must not hide a failed history write. */
+    private String lastAuditError;
 
     // undo steps of this run (only the user who made a change can undo it)
     private final String[] undoUser = new String[MAX_UNDO];
@@ -99,9 +101,16 @@ public class LedgerApp {
     void audit(String username, String action, String detail) {
         try {
             audit.record(username, action, detail);
+            lastAuditError = null;
         } catch (IOException e) {
-            lastSaveError = "audit log: " + e.getMessage();
+            lastAuditError = e.getMessage();
+            System.err.println("catatlah: could not write the history log: " + e.getMessage());
         }
+    }
+
+    /** Why the last change could not be written to audit.txt, or null when it was. */
+    public String getLastAuditError() {
+        return lastAuditError;
     }
 
     // ---------------------------------------------------------------- accounts

@@ -279,6 +279,84 @@ final class HardeningTests {
             }
         });
 
+        suite("Guards: history, decision budget and reminders");
+        test("a failed history write is kept, not cleared by the successful data save", () -> {
+            Path dir = TestRunner.tempDir("guard-audit");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                Path audit = dir.resolve(DataStore.AUDIT);
+                Files.delete(audit);
+                Files.createDirectory(audit);
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                eq(1, app.countEntries("aina"), "the entry itself was saved");
+                eq(null, app.getLastSaveError(), "the data save did not fail");
+                check(app.getLastAuditError() != null, "the history failure is still reported");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("the HTTP reply warns when only the history log failed", () -> {
+            Path root = TestRunner.tempDir("guard-audit-api");
+            WebServer server = null;
+            try {
+                server = start(root);
+                WebTests.Browser b = new WebTests.Browser(server.getPort());
+                eq(200, b.post("/api/register", "{\"username\":\"aina\",\"password\":\"password123\"}").status,
+                        "register");
+                Path audit = root.resolve("data").resolve(DataStore.AUDIT);
+                Files.delete(audit);
+                Files.createDirectory(audit);
+                WebTests.Resp r = b.post("/api/entries",
+                        "{\"type\":\"expense\",\"amount\":\"12.00\",\"description\":\"Lunch\",\"date\":\"2026-11-20\"}");
+                eq(200, r.status, "the entry is still accepted");
+                contains(r.body, "auditWarning", "and the reply says the history was not written");
+            } finally {
+                if (server != null) {
+                    server.stop();
+                }
+                TestRunner.deleteTree(root);
+            }
+        });
+        test("the decision AI stops at its own ceiling instead of spending the key", () -> {
+            Path dir = TestRunner.tempDir("guard-decision");
+            FakeAi fake = new FakeAi();
+            try {
+                AIConfig cfg = AIConfig.load(fake.configWithLaya(dir, 3));
+                Companion comp = new Companion(new AIHelper(cfg), new UsageLimiter(), new AiLog(dir.resolve("ai.txt")));
+                User u = new User("aina", "hash", TODAY);
+                fake.replyLayaCategory("Food", 0.99);
+                for (int i = 0; i < Companion.DECISION_CALLS_PER_DAY + 10; i++) {
+                    comp.refineCategory(u, "Mamak Bistro " + i, "Other", TODAY);
+                }
+                eq(Companion.DECISION_CALLS_PER_DAY, fake.calls, "calls stop at the ceiling");
+                eq("Other", comp.refineCategory(u, "Mamak Bistro last", "Other", TODAY),
+                        "the Java guess is used once the ceiling is reached");
+            } finally {
+                fake.close();
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("reminders are capped per friend, not per record", () -> {
+            Path dir = TestRunner.tempDir("guard-remind");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addReceivable(u, "Ali", 1000, "Burger", TODAY.plusDays(7));
+                app.addReceivable(u, "Ali", 2000, "Nasi", TODAY.plusDays(7));
+                Receivable[] mine = app.getReceivables().forUser("aina", true);
+                eq(2, mine.length, "two records for the same friend");
+                app.receivableReminded(u, mine[0]);
+                app.receivableReminded(u, mine[0]);
+                eq(2, app.getReceivables().remindersThisWeek("aina", "Ali", TODAY), "two this week");
+                check(!app.getReceivables().canRemind("aina", "Ali", TODAY), "the friend is at the cap");
+                app.addReceivable(u, "Bala", 500, "Teh", TODAY.plusDays(7));
+                check(app.getReceivables().canRemind("aina", "Bala", TODAY), "another friend is unaffected");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+
         suite("Files from other tools: BOM, comments and a torn last line");
         test("a UTF-8 BOM does not break the first setting", () -> {
             Path dir = TestRunner.tempDir("bom-config");

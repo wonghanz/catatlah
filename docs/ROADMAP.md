@@ -35,7 +35,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | L7 | S2 | `percentShares` accepted a zero/negative total and printed **negative money** | `SplitBill.percentShares` | done · day 1 |
 | L8 | S2 | A 0% share made the whole split unsavable (400 "Amount must be between…") | `StudentApi.split`, `StudentMenu` | done · day 1 |
 | L3 | S2 | Category percentages summed to **102%** (six equal categories) | `CategoryTotals.percent` | done · day 1 |
-| L9 | S3 | Reminder cap is per record, not per friend (README promises per friend): 4 reminders to one debtor in a week | `Receivable.canRemind` | todo |
+| L9 | S3 | Reminder cap is per record, not per friend (README promises per friend): 4 reminders to one debtor in a week | `Receivable.canRemind` | done · day 6 |
 | L12 | S4 | A BNPL-only CAUTION is explained by a sentence that contradicts it; `facts()` omits the instalment figures so the AI cannot cite them | `PurchaseCheck.explain/facts` | todo |
 | L-1 | S3 | No property test proving shares always equal the total for every input | — | todo |
 
@@ -46,7 +46,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | S3 | S2 | `AuditLog.verify()` exists but nothing calls it: a tampered log is never reported | `LedgerApp` ctor | done · day 3 |
 | S1 | S2 | Deleting the tail of `audit.txt` (or the file) verifies as intact; no external anchor | `AuditLog` ctor + `verify` | done · day 3 |
 | S2 | S2 | An append without a trailing newline glues the next audit line onto the partial one, breaking the chain forever | `AuditLog.record` | done · day 5 |
-| S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | todo |
+| S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | done · day 6 |
 | S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | done · day 4 |
 | S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | todo |
 | S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | done · day 4 |
@@ -65,7 +65,7 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 | W4 | S1 | Register and password change answer 200 when the write failed; the old password still works after a restart | `LedgerApp.register/changePassword` | done · day 2 |
 | W5 | S1 | A failed save leaves the change committed in memory and in `audit.txt`, then answers 500 | `StudentApi.saved` | done · day 2 |
 | W3 | S3 | Unthrottled `/api/register`: unbounded tables, O(n) rewrite per signup, a fresh AI allowance per identity | `Api.register` | partial · day 2 (sign-up 20/10 min, login 10/min per name+IP; per-IP AI units open) |
-| W7 | S3 | The 20/day AI allowance does not cover the decision-AI calls (triage, category) | `Companion.chat/refineCategory` | todo |
+| W7 | S3 | The 20/day AI allowance does not cover the decision-AI calls (triage, category) | `Companion.chat/refineCategory` | done · day 6 |
 | W8 | S3 | Failed logins append to `audit.txt` forever, unauthenticated, no cap | `LedgerApp.login` | bounded · day 2 (the login cap limits growth; rotation open) |
 | W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | done · day 2 |
 | W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
@@ -88,9 +88,11 @@ abuse · **S4** polish. `done` means fixed with a test in this repo.
 - **Day 5 (done)** — S10 (UTF-8 BOM in config, data and the audit log), S12 (comments and quotes in
   config values), S2 (an append torn in the middle is cut back so the chain survives). Theme: *the boring
   inputs cannot corrupt the book.*
-- **Day 6** — S4 (an audit failure is cleared by the next save), W7 (the AI allowance does not cover the
-  decision calls), L9 (the reminder cap is per record, not per friend). Theme: *the guards actually
-  guard.*
+- **Day 6 (done)** — S4 (a history-write failure is reported and kept), W7 (the decision AI has its own
+  daily ceiling), L9 (reminders are capped per friend). Theme: *the guards actually guard.*
+- **Day 7** — the product side, now that the book can be trusted: `W-2` CSV statement export, `S-1`
+  export bundle with a SHA-256 manifest (`--export` / `--verify-export`), `L-1` property tests over the
+  split maths. Theme: *a judge can take the numbers away and check them.*
 - **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
 - **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
 - **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).

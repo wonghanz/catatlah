@@ -1,5 +1,7 @@
 package catatlah;
 
+import java.time.LocalDate;
+
 /** Money friends owe each user, in a plain array with a counter. */
 public class ReceivableBook {
 
@@ -72,6 +74,27 @@ public class ReceivableBook {
             }
         }
         return null;
+    }
+
+    /**
+     * Reminders sent to one friend this week, added up across every open record for that friend. The cap
+     * belongs to the friend, not to a single record: two records for the same person used to allow four
+     * reminders a week while the book promised two.
+     */
+    public int remindersThisWeek(String username, String debtor, LocalDate today) {
+        int total = 0;
+        for (int i = 0; i < itemCount; i++) {
+            Receivable r = items[i];
+            if (belongs(r, username, true) && r.getDebtor().equalsIgnoreCase(debtor)) {
+                total += r.remindersThisWeek(today);
+            }
+        }
+        return total;
+    }
+
+    /** Whether another reminder to this friend is still allowed this week. */
+    public boolean canRemind(String username, String debtor, LocalDate today) {
+        return remindersThisWeek(username, debtor, today) < Receivable.MAX_REMINDERS_PER_WEEK;
     }
 
     public long openTotal(String username) {

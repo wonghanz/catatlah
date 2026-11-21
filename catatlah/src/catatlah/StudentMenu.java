@@ -51,6 +51,8 @@ public class StudentMenu {
             }
             if (app.getLastSaveError() != null) {
                 ui.error("Could not save to the data folder: " + app.getLastSaveError());
+            } else if (app.getLastAuditError() != null) {
+                ui.error("Saved, but the history log could not be written.");
             }
         }
     }
@@ -421,7 +423,7 @@ public class StudentMenu {
                 continue;
             }
             if (c == 2) {
-                if (!r.canRemind(today)) {
+                if (!app.getReceivables().canRemind(user.getUsername(), r.getDebtor(), today)) {
                     ui.error("You already reminded " + r.getDebtor() + " " + Receivable.MAX_REMINDERS_PER_WEEK
                             + " times this week. Give them a few days.");
                     continue;
