@@ -10,6 +10,17 @@ public final class TxtCodec {
     private TxtCodec() {
     }
 
+    /**
+     * Drops a UTF-8 byte-order mark. Notepad and PowerShell write one in front of the first line, and
+     * without this the first key becomes "\uFEFFAI_API_KEY" and the first record id "\uFEFFE00001".
+     */
+    public static String stripBom(String text) {
+        if (text != null && !text.isEmpty() && text.charAt(0) == '\uFEFF') {
+            return text.substring(1);
+        }
+        return text;
+    }
+
     public static String escape(String value) {
         if (value == null) {
             return "";
@@ -65,6 +76,7 @@ public final class TxtCodec {
 
     /** Splits a line on unescaped '|' and unescapes each field. */
     public static String[] split(String line) {
+        line = stripBom(line);
         int count = 1;
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);

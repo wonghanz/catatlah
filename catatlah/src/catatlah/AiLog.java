@@ -69,6 +69,7 @@ public class AiLog {
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
                 if (line.isBlank() || line.startsWith("#")) {
                     continue;
                 }

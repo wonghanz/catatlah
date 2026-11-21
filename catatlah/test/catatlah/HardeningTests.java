@@ -279,6 +279,73 @@ final class HardeningTests {
             }
         });
 
+        suite("Files from other tools: BOM, comments and a torn last line");
+        test("a UTF-8 BOM does not break the first setting", () -> {
+            Path dir = TestRunner.tempDir("bom-config");
+            try {
+                Path cfg = dir.resolve("config.txt");
+                Files.writeString(cfg, "\uFEFFAI_API_KEY=sk-test-123\nPORT=9090\n", StandardCharsets.UTF_8);
+                ConfigFile c = ConfigFile.load(cfg, false);
+                eq("sk-test-123", c.get("AI_API_KEY", ""), "the key is not BOM-prefixed");
+                eq(9090, c.getInt("PORT", 8080, 1, 65535), "the port still reads");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a BOM in front of the data or the audit log does not hide the first row", () -> {
+            Path dir = TestRunner.tempDir("bom-data");
+            try {
+                LedgerApp app = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                User u = app.register("aina", "password123".toCharArray());
+                app.addEntry(u, app.newExpense(u, 1200, TODAY, "Lunch", "Food", "manual"));
+                Path entries = dir.resolve(DataStore.ENTRIES);
+                Files.writeString(entries, "\uFEFF" + Files.readString(entries, StandardCharsets.UTF_8),
+                        StandardCharsets.UTF_8);
+                Path audit = dir.resolve(DataStore.AUDIT);
+                Files.writeString(audit, "\uFEFF" + Files.readString(audit, StandardCharsets.UTF_8),
+                        StandardCharsets.UTF_8);
+                LedgerApp again = new LedgerApp(dir, AIConfig.disabled("t"), TODAY);
+                eq(1, again.countEntries("aina"), "the entry is still readable");
+                eq(0, again.getStore().getWarnings().length, "and nothing was thrown away");
+                contains(again.verifyAudit(), "chain intact", "the audit log still verifies");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("a comment after a value is not part of the value", () -> {
+            Path dir = TestRunner.tempDir("config-comment");
+            try {
+                Path cfg = dir.resolve("config.txt");
+                Files.writeString(cfg, "PORT=9090 # the port\nHOST=\"127.0.0.1\" # quoted, with a note\n"
+                        + "AI_API_KEY=sk-a#b\n", StandardCharsets.UTF_8);
+                ConfigFile c = ConfigFile.load(cfg, false);
+                eq(9090, c.getInt("PORT", 8080, 1, 65535), "the port, not the fallback");
+                eq("127.0.0.1", c.get("HOST", ""), "quotes and the comment are gone");
+                eq("sk-a#b", c.get("AI_API_KEY", ""), "a '#' inside a word is kept");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+        test("an append torn in the middle no longer glues the next entry onto it", () -> {
+            Path dir = TestRunner.tempDir("audit-torn");
+            try {
+                Path file = dir.resolve("audit.txt");
+                AuditLog log = new AuditLog(file);
+                log.record("aina", "ADD", "E00001");
+                log.record("aina", "ADD", "E00002");
+                log.record("aina", "ADD", "E00003");
+                Files.writeString(file, "4|2026-11-21T10:00:00|aina|ADD|half-writ", StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.APPEND);
+                AuditLog again = new AuditLog(file);
+                again.record("aina", "ADD", "E00004");
+                contains(again.verify(), "OK: 4 entries, chain intact.", "the chain survives");
+                check(!Files.readString(file, StandardCharsets.UTF_8).contains("half-writ"),
+                        "the torn line was removed");
+            } finally {
+                TestRunner.deleteTree(dir);
+            }
+        });
+
         suite("Storage: one writer, and a save that finishes");
         test("a '|' cannot be moved between audit fields without breaking the digest", () -> {
             Path dir = TestRunner.tempDir("audit-digest");

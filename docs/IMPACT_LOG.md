@@ -340,3 +340,78 @@ cd catatlah && sh build.sh            # 168 passed, 0 failed
 Day 5 is the boring inputs: a UTF-8 BOM from Notepad (`S10`), `PORT=9090 # comment` being read as 8080
 (`S12`), an append that lost its trailing newline (`S2`), and an audit failure that the next successful
 save quietly clears (`S4`).
+
+---
+
+## Day 5 — 2026-11-21 (fifth session)
+
+Starting point: `d6b713f`, 168 tests green. This session was about the boring inputs: files written by
+other programs, and a save interrupted in the middle of a line.
+
+### Impact 1 · A UTF-8 BOM no longer hides the first setting, row or log line
+
+Notepad and PowerShell write a byte-order mark in front of the first line. The first key became
+`\uFEFFAI_API_KEY` (the AI silently stayed off), the first record's id became `\uFEFFE00001` (it could
+never be edited or deleted again), and the audit log failed to verify forever.
+
+| Probe | Before | After |
+|---|---|---|
+| `config.txt` saved with a BOM | `AI_API_KEY=<missing>` | `AI_API_KEY=sk-test-123` |
+| First data field of a BOM'd row | `[\uFEFFE00001]` | `[E00001]` |
+| BOM'd audit log | `BROKEN at line 1: wrong number of fields.` | `OK: 1 entries, chain intact.` |
+
+Files: `TxtCodec.java` (`stripBom`, also applied inside `split`), `ConfigFile.java`, `DataStore.java`,
+`AuditLog.java`, `AiLog.java`. Tests: 2 cases.
+
+### Impact 2 · A comment after a value is no longer part of the value
+
+`PORT=9090 # the port` was read as the string `9090 # the port`, so the port fell back to 8080, and a
+quoted `HOST="127.0.0.1" # note` kept both the quotes and the comment, which then failed to bind.
+
+| Probe | Before | After |
+|---|---|---|
+| `PORT=9090 # the port` | `8080` (fallback) | `9090` |
+| `HOST="127.0.0.1" # quoted` | `"127.0.0.1" # quoted` | `127.0.0.1` |
+| `AI_API_KEY=sk-a#b` | kept | kept (a `#` inside a word is not a comment) |
+
+Files: `ConfigFile.java` (`stripComment`, `unquote`), `config.example.txt` note. Tests: 1 case.
+
+### Impact 3 · A torn last line no longer breaks the chain for good
+
+If the program was killed in the middle of an append, the file ended without a newline, and the *next*
+entry was glued onto the partial line: the file then had one line with two records and `verify()` said
+BROKEN forever. Before appending, the log now cuts the file back to the last newline (the partial line
+never received a digest, so nothing verifiable is lost), adds a `# recovered:` comment and re-reads its
+own tail.
+
+| Probe | Before | After |
+|---|---|---|
+| Append torn mid-line, then one more entry | `BROKEN at line 5: wrong number of fields.` | `OK: 4 entries, chain intact.` |
+
+Files: `AuditLog.java` (`repairIncompleteTail`, `scan`). Tests: 1 case.
+
+### Numbers
+
+| | Before | After |
+|---|---|---|
+| Tests | 168 green | **172 green** (`sh build.sh`) |
+| Wrong behaviours in the probe | 5 / 5 | **0 / 5** |
+| New regression tests | — | 4 |
+
+### Check it in two minutes
+
+```sh
+cd catatlah && sh build.sh            # 172 passed, 0 failed
+```
+
+1. Save `config.txt` from Notepad (or `printf '\xEF\xBB\xBFAI_API_KEY=sk-...' > config.txt`), start the
+   app: the console shows the AI as on rather than "no key".
+2. Add `PORT=9090 # a note` and restart: it listens on 9090.
+3. Append half a line to `data/audit.txt` with `printf '4|2026-11-21T10:00:00|aina|ADD|half' >>`, restart
+   and make any change: the chain still says intact and the torn text is gone.
+
+### Still open (see [ROADMAP.md](ROADMAP.md))
+
+Day 6 moves from the files to the guards: an audit failure that the next successful save quietly clears
+(`S4`), an AI allowance that does not count the decision calls (`W7`), and a reminder cap that is per
+record instead of per friend (`L9`).

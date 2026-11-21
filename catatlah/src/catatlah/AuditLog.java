@@ -3,6 +3,7 @@ package catatlah;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,25 +38,7 @@ public class AuditLog {
     public AuditLog(Path file) throws IOException {
         this.file = file;
         this.headFile = file.resolveSibling("audit.head");
-        if (Files.isRegularFile(file)) {
-            try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.isBlank() || line.startsWith("#")) {
-                        continue;
-                    }
-                    String[] f = TxtCodec.split(line);
-                    if (f.length == 7) {
-                        try {
-                            lastSeq = Long.parseLong(f[0]);
-                            lastHash = f[6];
-                        } catch (NumberFormatException ignored) {
-                            // a broken line is reported by verify()
-                        }
-                    }
-                }
-            }
-        }
+        scan();
         if (loadAnchor()) {
             if (!Files.isRegularFile(file)) {
                 problem = "BROKEN: the audit log is missing but the saved marker says " + anchorSeq
@@ -67,6 +50,66 @@ public class AuditLog {
                 problem = "BROKEN: the last entry does not match the saved marker (it was replaced).";
             }
         }
+    }
+
+    /** Remembers the last complete entry in the file. */
+    private void scan() throws IOException {
+        lastSeq = 0;
+        lastHash = GENESIS;
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String line;
+            boolean first = true;
+            while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
+                first = false;
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                String[] f = TxtCodec.split(line);
+                if (f.length == 7) {
+                    try {
+                        lastSeq = Long.parseLong(f[0]);
+                        lastHash = f[6];
+                    } catch (NumberFormatException ignored) {
+                        // a broken line is reported by verify()
+                    }
+                }
+            }
+            if (first) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * A crash in the middle of an append leaves a partial line with no digest. Without this, the next
+     * entry is glued onto it and the chain is broken for good. The partial line was never completed, so
+     * cutting back to the last newline restores the chain; a comment records what happened.
+     */
+    private void repairIncompleteTail() throws IOException {
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        byte[] bytes = Files.readAllBytes(file);
+        if (bytes.length == 0 || bytes[bytes.length - 1] == '\n') {
+            return;
+        }
+        int cut = 0;
+        for (int i = bytes.length - 1; i >= 0; i--) {
+            if (bytes[i] == '\n') {
+                cut = i + 1;
+                break;
+            }
+        }
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE)) {
+            channel.truncate(cut);
+        }
+        Files.writeString(file, "# recovered: an incomplete line was removed before this save\n",
+                StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        scan();
     }
 
     /** Reads audit.head ("seq|hash") into the anchor fields. Returns false when there is no usable marker. */
@@ -108,6 +151,7 @@ public class AuditLog {
     }
 
     public void record(String username, String action, String detail) throws IOException {
+        repairIncompleteTail();
         long seq = lastSeq + 1;
         String time = LocalDateTime.now(LedgerApp.ZONE).withNano(0).toString();
         String[] f = {Long.toString(seq), time, username, action, Sanitizer.clean(detail, 200), lastHash, ""};
@@ -155,6 +199,7 @@ public class AuditLog {
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
                 lineNo++;
                 if (line.isBlank() || line.startsWith("#")) {
                     continue;

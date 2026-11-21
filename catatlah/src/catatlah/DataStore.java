@@ -171,6 +171,7 @@ public final class DataStore {
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
                 if (line.isBlank() || line.startsWith("#")) {
                     continue;
                 }

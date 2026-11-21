@@ -40,7 +40,7 @@ public final class ConfigFile {
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
-                line = line.trim();
+                line = TxtCodec.stripBom(line).trim();
                 if (line.isEmpty() || line.startsWith("#")) {
                     continue;
                 }
@@ -51,18 +51,46 @@ public final class ConfigFile {
                 if (eq <= 0) {
                     continue;
                 }
-                String key = line.substring(0, eq).trim();
-                String value = line.substring(eq + 1).trim();
-                if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"")
-                        || value.startsWith("'") && value.endsWith("'"))) {
-                    value = value.substring(1, value.length() - 1);
-                }
+                String key = TxtCodec.stripBom(line.substring(0, eq)).trim();
+                String value = unquote(stripComment(line.substring(eq + 1)).trim());
                 env.put(key, value);
             }
         } catch (IOException e) {
             System.err.println("Warning: could not read " + file + " (" + e.getMessage() + ")");
         }
         return env;
+    }
+
+    /**
+     * Cuts a "#" comment that starts the value or follows a space, unless it is inside quotes. So
+     * "PORT=9090 # the port" is 9090, while a key that really contains "#" on its own stays whole.
+     */
+    static String stripComment(String text) {
+        boolean single = false;
+        boolean doubleQuoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' && !single) {
+                doubleQuoted = !doubleQuoted;
+            } else if (c == '\'' && !doubleQuoted) {
+                single = !single;
+            } else if (c == '#' && !single && !doubleQuoted && (i == 0 || Character.isWhitespace(text.charAt(i - 1)))) {
+                return text.substring(0, i);
+            }
+        }
+        return text;
+    }
+
+    /** Removes one pair of matching quotes and anything a comment left after the closing quote. */
+    static String unquote(String value) {
+        if (value.length() >= 2) {
+            char quote = value.charAt(0);
+            int end = quote == '"' || quote == '\'' ? value.indexOf(quote, 1) : -1;
+            if (end > 0) {
+                return value.substring(1, end);
+            }
+        }
+        return value;
     }
 
     private void put(String key, String value) {
