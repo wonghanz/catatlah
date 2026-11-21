@@ -12,8 +12,10 @@ import java.util.regex.Pattern;
  */
 public class CaptureParser {
 
+    /** Digits with optional thousands separators ("1,234.50") and at most two decimal places. */
+    private static final String NUMBER = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?";
     private static final Pattern MONEY = Pattern.compile(
-            "(?i)(?:\\b(rm|myr)\\s*(\\d+(?:\\.\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*(rm|ringgit|myr|块|元|令吉)?)");
+            "(?i)(?:\\b(rm|myr)\\s*(" + NUMBER + ")|(" + NUMBER + ")\\s*(rm|ringgit|myr|块|元|令吉)?)");
 
     private static final String[] CATEGORY_NAMES = {"Food", "Transport", "Shopping", "Bills", "Study",
             "Entertainment", "Health"};
@@ -63,6 +65,7 @@ public class CaptureParser {
         int start = -1;
         int end = -1;
         int candidates = 0;
+        int markedCandidates = 0;
         boolean sure = false;
         int bestScore = 0;
         // a number marked with RM / 块 wins; then one with sen (7.50); then the last plain number
@@ -73,6 +76,9 @@ public class CaptureParser {
             }
             boolean marked = m.group(1) != null || m.group(4) != null;
             candidates++;
+            if (marked) {
+                markedCandidates++;
+            }
             int score = marked ? 3 : number.indexOf('.') >= 0 ? 2 : 1;
             if (score >= bestScore && !(sure && !marked)) {
                 try {
@@ -92,6 +98,8 @@ public class CaptureParser {
         if (amountSen <= 0) {
             amountSen = -1;
             question = candidates > 0 ? "That amount looks wrong. How much was it?" : "How much was it?";
+        } else if (markedCandidates > 1) {
+            question = "I saw more than one amount. Is " + MoneyUtil.format(amountSen) + " the total?";
         } else if (candidates > 1 && !sure) {
             question = "Is " + MoneyUtil.format(amountSen) + " the total?";
         }

@@ -83,9 +83,37 @@ public class CategoryTotals {
         return sum;
     }
 
-    /** Whole-number share of the grand total, 0..100. */
+    /**
+     * Whole-number share of the grand total, 0..100. Rounded with the largest-remainder method so the
+     * categories shown always add up to exactly 100% (six equal categories are 17+17+17+17+16+16, not 102).
+     */
     public int percent(int i) {
         long all = grandTotal();
-        return all == 0 ? 0 : (int) Math.round(totals[i] * 100.0 / all);
+        if (all == 0) {
+            return 0;
+        }
+        int[] percent = new int[count];
+        long[] remainder = new long[count];
+        int given = 0;
+        for (int k = 0; k < count; k++) {
+            long exact = totals[k] * 100L;
+            percent[k] = (int) (exact / all);
+            remainder[k] = exact % all;
+            given += percent[k];
+        }
+        for (int left = 100 - given; left > 0; left--) {
+            int best = -1;
+            for (int k = 0; k < count; k++) {
+                if (remainder[k] > 0 && (best < 0 || remainder[k] > remainder[best])) {
+                    best = k;
+                }
+            }
+            if (best < 0) {
+                break;
+            }
+            percent[best]++;
+            remainder[best] = 0;
+        }
+        return percent[i];
     }
 }

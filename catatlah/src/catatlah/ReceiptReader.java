@@ -20,9 +20,13 @@ public class ReceiptReader {
             "(?i)\\b(grand\\s*total|net\\s*total|jumlah\\s*besar|amount\\s*due|total\\s*due|total\\s*payable)\\b");
     private static final Pattern TOTAL = Pattern.compile("(?i)\\b(total|jumlah)\\b");
     private static final Pattern NOT_TOTAL = Pattern.compile(
-            "(?i)\\b(sub\\s*-?\\s*total|total\\s*(qty|quantity|items?|disc(ount)?|saving))\\b");
+            "(?i)\\b(sub\\s*-?\\s*total|jumlah\\s*kecil|total\\s*(qty|quantity|items?|disc(ount)?|saving))\\b");
     private static final Pattern TAX = Pattern.compile("(?i)\\b(sst|service\\s*tax|sales\\s*tax|gst|cukai)\\b");
+    private static final Pattern SERVICE = Pattern.compile(
+            "(?i)\\b(service\\s*charge|svc\\s*charge|caj\\s*perkhidmatan)\\b");
     private static final Pattern ROUNDING = Pattern.compile("(?i)\\b(rounding|round\\s*adj|pelarasan)\\b");
+    /** "SST (included)" / "termasuk SST": the tax is already inside the printed prices. */
+    private static final Pattern INCLUSIVE = Pattern.compile("(?i)\\b(incl|included|inclusive|termasuk|nett)\\b");
     private static final Pattern SKIP = Pattern.compile("(?i)\\b(total|jumlah|sub\\s*total|sst|tax|cukai|gst|rounding|"
             + "cash|change|baki|tunai|card|visa|master|paid|tendered|service\\s*charge|discount|tel|invoice|receipt|resit)\\b");
     private static final Pattern DATE = Pattern.compile(
@@ -35,7 +39,9 @@ public class ReceiptReader {
     private LocalDate date;
     private long totalSen = -1;
     private long taxSen = 0;
+    private long serviceChargeSen = 0;
     private long roundingSen = 0;
+    private boolean taxIncluded = false;
     private String[] itemNames = new String[8];
     private long[] itemSens = new long[8];
     private int itemCount = 0;
@@ -56,40 +62,37 @@ public class ReceiptReader {
             if (line.isEmpty()) {
                 continue;
             }
-            Matcher am = AMOUNT.matcher(line);
-            boolean hasAmount = am.find();
-            long amount = 0;
-            if (hasAmount) {
-                try {
-                    String number = am.group(1);
-                    boolean negative = number.startsWith("-");
-                    amount = MoneyUtil.parse(negative ? number.substring(1) : number) * (negative ? -1 : 1);
-                } catch (InvalidInputException e) {
-                    hasAmount = false;
-                }
-            }
+            long amount = amountOn(line);
+            boolean hasAmount = amount != Long.MIN_VALUE;
+            // A date and the total often share one line ("Date: 15/11/2026 TOTAL RM 10.90"), so the date is
+            // removed from the line and the rest of it is still read for a total.
             if (date == null) {
                 Matcher dm = DATE.matcher(line);
                 if (dm.find()) {
                     LocalDate d = parseDate(dm.group(1));
                     if (d != null) {
                         date = d;
-                        continue;
+                        line = (line.substring(0, dm.start()) + " " + line.substring(dm.end())).trim();
+                        amount = amountOn(line);
+                        hasAmount = amount != Long.MIN_VALUE;
                     }
                 }
             }
             if (hasAmount && GRAND.matcher(line).find()) {
                 totalSen = amount;
                 grandFound = true;
-            } else if (hasAmount && !grandFound && TOTAL.matcher(line).find() && !NOT_TOTAL.matcher(line).find()
-                    && !TAX.matcher(line).find()) {
+            } else if (hasAmount && !grandFound && TOTAL.matcher(line).find() && !NOT_TOTAL.matcher(line).find()) {
                 totalSen = amount;
             } else if (hasAmount && TAX.matcher(line).find()) {
-                taxSen = amount;
+                taxSen += amount;
+                taxIncluded |= INCLUSIVE.matcher(line).find();
+            } else if (hasAmount && SERVICE.matcher(line).find()) {
+                serviceChargeSen += amount;
             } else if (hasAmount && ROUNDING.matcher(line).find()) {
-                roundingSen = amount;
+                roundingSen += amount;
             } else if (hasAmount && totalSen < 0 && !SKIP.matcher(line).find()) {
-                String name = line.substring(0, am.start()).trim();
+                Matcher am = AMOUNT.matcher(line);
+                String name = am.find() ? line.substring(0, am.start()).trim() : "";
                 if (name.toLowerCase().endsWith("rm")) {
                     name = name.substring(0, name.length() - 2).trim();
                 }
@@ -100,6 +103,21 @@ public class ReceiptReader {
                     && !line.toLowerCase().matches(".*(tax invoice|receipt|resit|invois|tel[:.]|sst no|gst id).*")) {
                 merchant = line;
             }
+        }
+    }
+
+    /** The sen amount at the end of the line, or Long.MIN_VALUE when there is none. */
+    private static long amountOn(String line) {
+        Matcher am = AMOUNT.matcher(line);
+        if (!am.find()) {
+            return Long.MIN_VALUE;
+        }
+        String number = am.group(1);
+        boolean negative = number.startsWith("-");
+        try {
+            return MoneyUtil.parse(negative ? number.substring(1) : number) * (negative ? -1 : 1);
+        } catch (InvalidInputException e) {
+            return Long.MIN_VALUE;
         }
     }
 
@@ -155,7 +173,7 @@ public class ReceiptReader {
     public String check(Ledger ledger, String username) {
         reasonCount = 0;
         if (ledger != null && merchant != null && date != null && totalSen > 0
-                && ledger.looksDuplicate(username, totalSen, merchant, date)) {
+                && ledger.looksDuplicate(username, totalSen, Sanitizer.clean(merchant, 60), date)) {
             verdict = "DUPLICATE_SUSPECT";
             reason("An entry with the same shop, date and amount is already in your ledger.");
             return verdict;
@@ -170,13 +188,18 @@ public class ReceiptReader {
             reason("Could not read a positive total.");
         }
         if (totalSen > 0 && itemCount > 0) {
-            long sum = taxSen + roundingSen;
+            long items = 0;
             for (int i = 0; i < itemCount; i++) {
-                sum += itemSens[i];
+                items += itemSens[i];
             }
+            long sum = items + serviceChargeSen + roundingSen + (taxIncluded ? 0 : taxSen);
+            // A Malaysian receipt can be right in two ways: tax and service charge added on top of the
+            // items, or a nett price list where the printed total already includes them.
+            boolean nettItems = taxSen > 0 && items == totalSen;
             // cash totals are rounded to the nearest 5 sen, sometimes without a rounding line
-            boolean cashRounding = roundingSen == 0 && totalSen % 5 == 0 && Math.abs(sum - totalSen) <= 2;
-            if (sum != totalSen && !cashRounding) {
+            boolean cashRounding = roundingSen == 0 && totalSen % 5 == 0
+                    && (Math.abs(sum - totalSen) <= 2 || Math.abs(sum + taxSen - totalSen) <= 2);
+            if (sum != totalSen && !nettItems && !cashRounding) {
                 reason("Items add up to " + MoneyUtil.format(sum) + " but the total says " + MoneyUtil.format(totalSen) + ".");
             }
         }
@@ -201,6 +224,11 @@ public class ReceiptReader {
 
     public long getTaxSen() {
         return taxSen;
+    }
+
+    /** Service charge on top of the items (10% at many Malaysian restaurants), 0 when the receipt has none. */
+    public long getServiceChargeSen() {
+        return serviceChargeSen;
     }
 
     public int getItemCount() {

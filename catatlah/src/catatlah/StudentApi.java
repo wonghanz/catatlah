@@ -379,12 +379,17 @@ final class StudentApi {
                     throw new ApiException(400, "Add 'me' to the names to record your share.");
                 }
                 String what = r.required("what", 40, "What the bill was for");
-                LedgerRecord e = app.newExpense(u, shares[me], app.today(), what + " (split)",
-                        Companion.matchCategory(r.raw("category").isEmpty()
-                                ? CaptureParser.guessCategory(what) : r.raw("category")), "split");
-                app.addEntry(u, e);
                 j.name("entry");
-                entryJson(j, e);
+                if (shares[me] > 0) {
+                    LedgerRecord e = app.newExpense(u, shares[me], app.today(), what + " (split)",
+                            Companion.matchCategory(r.raw("category").isEmpty()
+                                    ? CaptureParser.guessCategory(what) : r.raw("category")), "split");
+                    app.addEntry(u, e);
+                    entryJson(j, e);
+                } else {
+                    // A 0% share is a real choice: record the split and the money owed, but no expense.
+                    j.value((String) null);
+                }
                 j.name("owed").array();
                 if (payer == me && r.flag("recordOwed")) {
                     for (SplitBill.Transfer t : transfers) {
@@ -535,6 +540,7 @@ final class StudentApi {
         JsonWriter j = new JsonWriter().object().field("verdict", verdict).field("merchant", reader.getMerchant())
                 .field("date", reader.getDate() == null ? null : reader.getDate().toString())
                 .money("total", Math.max(0, reader.getTotalSen())).money("tax", reader.getTaxSen())
+                .money("serviceCharge", reader.getServiceChargeSen())
                 .field("category", category).strings("reasons", reader.getReasons()).name("items").array();
         for (int i = 0; i < reader.getItemCount(); i++) {
             j.object().field("name", reader.getItemName(i)).money("amount", reader.getItemSen(i)).end();

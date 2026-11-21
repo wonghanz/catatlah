@@ -34,6 +34,8 @@ public class LedgerApp {
     private final String[] undoKind = new String[MAX_UNDO];
     private final LedgerRecord[] undoBefore = new LedgerRecord[MAX_UNDO];
     private final LedgerRecord[] undoAfter = new LedgerRecord[MAX_UNDO];
+    /** Cash on hand before the change, so undo restores the exact figure instead of re-doing the sum. */
+    private final long[] undoCash = new long[MAX_UNDO];
     private int undoCount = 0;
 
     public LedgerApp(Path dataDir, AIConfig config, LocalDate fixedToday) throws IOException {
@@ -151,9 +153,10 @@ public class LedgerApp {
 
     public void addEntry(User user, LedgerRecord record) {
         requireOwner(user, record);
+        long cashBefore = cashOf(user.getUsername());
         ledger.add(record);
         moveCash(user, record, 1);
-        pushUndo(user.getUsername(), "ADD", null, record.copy());
+        pushUndo(user.getUsername(), "ADD", null, record.copy(), cashBefore);
         audit(user.getUsername(), "ADD", record.getId() + " " + record.typeCode() + " " + record.getAmountSen());
         save();
     }
@@ -166,10 +169,11 @@ public class LedgerApp {
             throw new IllegalArgumentException("No such entry");
         }
         LedgerRecord saved = before.copy();
+        long cashBefore = cashOf(user.getUsername());
         moveCash(user, before, -1);
         ledger.replace(edited);
         moveCash(user, edited, 1);
-        pushUndo(user.getUsername(), "EDIT", saved, edited.copy());
+        pushUndo(user.getUsername(), "EDIT", saved, edited.copy(), cashBefore);
         audit(user.getUsername(), "EDIT", edited.getId());
         save();
     }
@@ -177,8 +181,9 @@ public class LedgerApp {
     public LedgerRecord deleteEntry(User user, String id) {
         LedgerRecord removed = ledger.delete(user.getUsername(), id);
         if (removed != null) {
+            long cashBefore = cashOf(user.getUsername());
             moveCash(user, removed, -1);
-            pushUndo(user.getUsername(), "DELETE", removed.copy(), null);
+            pushUndo(user.getUsername(), "DELETE", removed.copy(), null, cashBefore);
             audit(user.getUsername(), "DELETE", removed.getId());
             save();
         }
@@ -194,6 +199,7 @@ public class LedgerApp {
             String kind = undoKind[i];
             LedgerRecord before = undoBefore[i];
             LedgerRecord after = undoAfter[i];
+            long cashBefore = undoCash[i];
             removeUndo(i);
             String message;
             if (kind.equals("ADD")) {
@@ -216,13 +222,27 @@ public class LedgerApp {
                 message = "Restored the entry before your edit: " + before.describe().trim();
             }
             audit(user.getUsername(), "UNDO", kind + " " + (before != null ? before.getId() : after.getId()));
+            restoreCash(user, cashBefore);
             save();
             return message;
         }
         return null;
     }
 
-    private void pushUndo(String username, String kind, LedgerRecord before, LedgerRecord after) {
+    /** Puts the cash figure back exactly as it was before the undone change (never re-does the maths). */
+    private void restoreCash(User user, long cashBefore) {
+        Profile p = profiles.find(user.getUsername());
+        if (p != null && cashBefore >= 0) {
+            p.setCashOnHandSen(cashBefore);
+        }
+    }
+
+    private long cashOf(String username) {
+        Profile p = profiles.find(username);
+        return p == null ? -1 : p.getCashOnHandSen();
+    }
+
+    private void pushUndo(String username, String kind, LedgerRecord before, LedgerRecord after, long cashBefore) {
         if (undoCount == MAX_UNDO) {
             removeUndo(0);
         }
@@ -230,6 +250,7 @@ public class LedgerApp {
         undoKind[undoCount] = kind;
         undoBefore[undoCount] = before;
         undoAfter[undoCount] = after;
+        undoCash[undoCount] = cashBefore;
         undoCount++;
     }
 
@@ -239,12 +260,14 @@ public class LedgerApp {
             undoKind[j] = undoKind[j + 1];
             undoBefore[j] = undoBefore[j + 1];
             undoAfter[j] = undoAfter[j + 1];
+            undoCash[j] = undoCash[j + 1];
         }
         undoCount--;
         undoUser[undoCount] = null;
         undoKind[undoCount] = null;
         undoBefore[undoCount] = null;
         undoAfter[undoCount] = null;
+        undoCash[undoCount] = 0;
     }
 
     private void clearUndo(String username) {

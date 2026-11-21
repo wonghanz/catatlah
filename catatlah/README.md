@@ -18,13 +18,16 @@ A ledger book for Malaysian students:
 
 The Java backend decides every number and verdict. The AI only puts the backend's decisions into words. A reply that contains a figure not in your ledger is never shown.
 
+How the project moves forward, and every day's shipped change:
+[../docs/ROADMAP.md](../docs/ROADMAP.md) · [../docs/IMPACT_LOG.md](../docs/IMPACT_LOG.md)
+
 ## Run it
 
 You need **JDK 17 or newer**. Nothing else to install.
 
 ```sh
 cd catatlah
-./build.sh      # compile, run all 134 tests, make out/catatlah.jar
+./build.sh      # compile, run all 150 tests, make out/catatlah.jar
 ./run.sh        # start the backend, then open http://127.0.0.1:8080
 ```
 

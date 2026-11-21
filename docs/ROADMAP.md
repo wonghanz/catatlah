@@ -1,0 +1,89 @@
+# CATATLAH — Roadmap and audit backlog
+
+This file is the plan of record for the daily work. It is not a wish list: every row comes from a
+reproduced defect or a measured gap, and a row only moves to `done` when the fix ships with a
+regression test that fails on the previous commit.
+
+## How a day of work is chosen
+
+1. **Evidence first.** A change starts as a finding with a file, a line and a trigger that produces a
+   wrong outcome. Findings come from a code audit, a benchmark, or a real user flow broken on purpose.
+2. **Rank by what a judge or a student would actually hit.** Money that is wrong beats a feature that
+   is missing; a site that freezes beats a new screen.
+3. **Three impact points a day**, each one shippable on its own: code + regression test + a number
+   that moved. Recorded in [IMPACT_LOG.md](IMPACT_LOG.md).
+4. **Nothing merges red.** `sh build.sh` must build clean with `-Xlint:all -Werror` and every test green.
+5. **Hackathon rules stay intact**: JDK only, no libraries, no `java.util` collections for storing
+   objects (plain arrays), all data in `.txt` files, one `AIHelper` over `HttpURLConnection`.
+
+## Status of the audit backlog
+
+Severity: **S1** wrong money / data loss · **S2** wrong outcome a user sees · **S3** availability or
+abuse · **S4** polish. `done` means fixed with a test in this repo.
+
+### Money and domain logic
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| L1 | S1 | `RM 1,234.50` was recorded as **RM 1.00**: the number pattern stopped at the comma | `CaptureParser` MONEY pattern | done · day 1 |
+| L11 | S2 | Two amounts marked with `RM` silently took the first, no question | `CaptureParser` candidate loop | done · day 1 |
+| L4 | S1 | Date and total on one line (`Date: 15/11/2026 TOTAL RM 10.90`) dropped the total | `ReceiptReader` date branch (`continue`) | done · day 1 |
+| L5 | S1 | `TOTAL (incl SST) 7.50` was stored as **tax**, total lost | `ReceiptReader` total/tax ordering | done · day 1 |
+| L6 | S1 | Service charge was skipped as a line and never added, so a correct receipt failed the sum check | `ReceiptReader` `SKIP` + sum | done · day 1 |
+| L10 | S2 | Duplicate receipt missed when the OCR shop name had double spaces | `ReceiptReader.check` vs `Sanitizer.clean` | done · day 1 |
+| L2 | S1 | Cash clamped at zero, then undo added the full amount back: RM 10 + RM 30 expense + undo = **RM 30** | `LedgerApp.moveCash` + `undo` | done · day 1 |
+| L7 | S2 | `percentShares` accepted a zero/negative total and printed **negative money** | `SplitBill.percentShares` | done · day 1 |
+| L8 | S2 | A 0% share made the whole split unsavable (400 "Amount must be between…") | `StudentApi.split`, `StudentMenu` | done · day 1 |
+| L3 | S2 | Category percentages summed to **102%** (six equal categories) | `CategoryTotals.percent` | done · day 1 |
+| L9 | S3 | Reminder cap is per record, not per friend (README promises per friend): 4 reminders to one debtor in a week | `Receivable.canRemind` | todo |
+| L12 | S4 | A BNPL-only CAUTION is explained by a sentence that contradicts it; `facts()` omits the instalment figures so the AI cannot cite them | `PurchaseCheck.explain/facts` | todo |
+| L-1 | S3 | No property test proving shares always equal the total for every input | — | todo |
+
+### Persistence and integrity
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| S3 | S2 | `AuditLog.verify()` exists but nothing calls it: a tampered log is never reported | `LedgerApp` ctor | todo |
+| S1 | S2 | Deleting the tail of `audit.txt` (or the file) verifies as intact; no external anchor | `AuditLog` ctor + `verify` | todo |
+| S2 | S2 | An append without a trailing newline glues the next audit line onto the partial one, breaking the chain forever | `AuditLog.record` | todo |
+| S4 | S2 | An audit write failure is silently cleared by the next successful data save | `LedgerApp.save/audit` | todo |
+| S5 | S1 | Two processes on one `data/` folder lose each other's rows (no lock, fixed `.tmp` name) | `DataStore.writeRows` | todo |
+| S6 | S2 | A damaged line is erased by the next save with no audit entry; `.bad-backup` is overwritten | `DataStore.loadAll` | todo |
+| S7 | S2 | Six files are renamed one by one; a crash between them leaves entries and profiles disagreeing | `DataStore.saveAll` | todo |
+| S9 | S2 | A path that is not a regular file reads as "empty", then the save fails half-way | `DataStore.readRows` | todo |
+| S10 | S3 | A UTF-8 BOM breaks `config.txt` keys, `entries.txt` ids and the whole audit log | `ConfigFile`, `DataStore`, `AuditLog` | todo |
+| S11 | S3 | Audit digest is computed over unescaped fields, so `|` can move text between fields with the chain intact | `AuditLog.body` | todo |
+| S12 | S4 | `PORT=9090 # comment` yields 8080; a quoted `HOST` with a trailing comment keeps its quotes | `ConfigFile` | todo |
+| S-1 | S3 | `--export` / `--verify-export`: six `.txt` files + reports + a SHA-256 manifest, JDK only | — | todo |
+
+### Web, security and availability
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| W1 | S3 | Eight half-open POST bodies starve the fixed 8-thread pool; the whole site stops answering | `WebServer` pool + `readBody` | todo |
+| W2 | S3 | The global `synchronized (app)` is held across outbound AI calls: one slow reply freezes every user | `WebServer.handleApi` → `Companion.chat` | todo |
+| W4 | S1 | Register and password change answer 200 when the write failed; the old password still works after a restart | `LedgerApp.register/changePassword` | todo |
+| W5 | S1 | A failed save leaves the change committed in memory and in `audit.txt`, then answers 500 | `StudentApi.saved` | todo |
+| W3 | S3 | Unthrottled `/api/register`: unbounded tables, O(n) rewrite per signup, a fresh AI allowance per identity | `Api.register` | todo |
+| W7 | S3 | The 20/day AI allowance does not cover the decision-AI calls (triage, category) | `Companion.chat/refineCategory` | todo |
+| W8 | S3 | Failed logins append to `audit.txt` forever, unauthenticated, no cap | `LedgerApp.login` | todo |
+| W6 | S4 | A 500 body leaks the absolute data path | `StudentApi` save error | todo |
+| W9 | S4 | `HEAD /api/*` is 405; 405 has no `Allow`; `GET /api/report` writes a file | `WebServer`, `Api.need` | todo |
+| W10 | S4 | `Secure` cookie is off in the LAN deployment the docs suggest; no HSTS | `Main`, `Api.sessionCookie` | todo |
+| W-1 | S2 | Audit viewer + "chain intact" badge in Settings (makes S1/S3 visible to a user) | — | todo |
+| W-2 | S2 | CSV statement export (`GET /api/export?month=`) | — | todo |
+| W-3 | S3 | TOTP two-factor login, JDK only (`HmacSHA1` + Base32) | — | todo |
+
+## Planned order
+
+- **Day 2** — W1 (thread starvation), W2 (AI call outside the lock), W4+W5 (a save that fails must say
+  so and leave nothing behind). Theme: *the book never lies and never freezes.*
+- **Day 3** — S1+S3+S11 (audit anchor, verify at start-up, delimiter-safe digest) + W-1 (the badge).
+  Theme: *tamper-evident, and the user can see it.*
+- **Day 4** — S5+S7 (single-writer lock, crash-safe commit), S10 (BOM), S12 (config parsing).
+- **Day 5** — W3+W7+W8 (abuse limits), L9, L12.
+- **Day 6** — W-2 (CSV export), S-1 (export bundle with manifest), L-1 (property tests).
+- **Day 7** — W-3 (2FA) if the demo still needs a trust feature; otherwise polish and a measured
+  performance report (p50/p95 for `/api/home`, `/api/entries`, `/api/companion`).
+
+Anything not on this list stays out: no new screens without a number behind them.

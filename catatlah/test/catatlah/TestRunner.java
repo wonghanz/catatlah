@@ -102,6 +102,7 @@ final class TestRunner {
         long start = System.currentTimeMillis();
         CoreTests.run();
         FeatureTests.run();
+        TrustTests.run();
         StorageTests.run();
         AiTests.run();
         EndToEndTests.run();

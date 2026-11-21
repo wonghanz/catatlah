@@ -440,8 +440,9 @@ function wireDecide() {
         on: {
           click: guard(async () => {
             const saved = await api("/api/split", { ...body, save: true, recordOwed: payerIsMe, what: body.what || "Shared bill" });
-            card.append(el("p", { class: "hand" }, `✓ ${saved.entry.id}`
-              + (saved.owed.length ? ` · ${saved.owed.length} → Owed` : "")));
+            card.append(el("p", { class: "hand" }, saved.entry
+              ? `✓ ${saved.entry.id}` + (saved.owed.length ? ` · ${saved.owed.length} → Owed` : "")
+              : "Your share is RM 0.00 — the split is saved, nothing added to your spending."));
           }),
         },
       }, icon("check"), payerIsMe ? "My share + who owes me" : "My share")));

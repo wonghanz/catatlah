@@ -61,6 +61,9 @@ public class SplitBill {
      */
     public static long[] percentShares(long totalSen, String[] people, int[] percents) throws InvalidInputException {
         checkPeople(people);
+        if (totalSen <= 0) {
+            throw new InvalidInputException("The total must be more than zero.");
+        }
         if (percents.length != people.length) {
             throw new InvalidInputException("Give one percentage per person.");
         }

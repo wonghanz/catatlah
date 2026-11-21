@@ -368,7 +368,8 @@ public class StudentMenu {
         for (SplitBill.Transfer t : transfers) {
             ui.say("  " + t);
         }
-        if (me >= 0 && ui.confirm("Write your share of " + MoneyUtil.format(shares[me]) + " as an expense?")) {
+        if (me >= 0 && shares[me] > 0
+                && ui.confirm("Write your share of " + MoneyUtil.format(shares[me]) + " as an expense?")) {
             String what = ui.askRequired("What was the bill for? ", 40);
             saveEntry(app.newExpense(user, shares[me], app.today(), what + " (split)", CaptureParser.guessCategory(what), "split"));
             if (payer == me && ui.confirm("Record what the others owe you?")) {
@@ -379,6 +380,8 @@ public class StudentMenu {
                     }
                 }
             }
+        } else if (me >= 0 && shares[me] <= 0) {
+            ui.say("Your share is RM 0.00, so no expense is written. The shares and transfers above still stand.");
         }
     }
 
