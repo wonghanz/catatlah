@@ -1,216 +1,103 @@
-/* CATATLAH gold glass theme: warm frosted panels over a gold and bronze glow, matching the app. Loaded after book.css and app.css,
-   so it only restyles surfaces; layout and behaviour stay the same. Gold foil stays as the brand accent. */
+/* CATATLAH paper-first refinement layer. Loaded after book.css and app.css:
+   keeps the cream ruled-paper book, leather cover, and semantic ink colours intact,
+   adding only paper-safe polish, the ink-glass active nav capsule, and the guided tour overlay. */
 
-:root {
-  color-scheme: dark;
-  --ink: #FBF4E6;                     /* main text on glass */
-  --ink-2: rgba(251, 244, 230, .74);  /* secondary text, ~8:1 on the panels */
-  --ink-faint: rgba(251, 244, 230, .45);
-  --rule: rgba(255, 225, 170, .14);
-  --gold: #F2C35B;
-  --berry: #FF9F98;
-  --sage: #7FE3AA;
-  --night: #130C06;
-  --glass: rgba(255, 236, 200, .075);
-  --glass-strong: rgba(255, 236, 200, .13);
-  --glass-edge: rgba(255, 225, 170, .22);
-  --glass-hi: inset 0 1px 0 rgba(255, 240, 210, .2);
-  --blur: blur(22px) saturate(160%);
-  --shadow: 0 24px 60px rgba(8, 4, 0, .55);
-  --radius: 18px;
-}
-
-/* ---------- backdrop: the colour field the glass frosts ---------- */
-body {
-  background-color: var(--night);
-  background-image:
-    radial-gradient(44vmax 44vmax at 12% 6%, rgba(250, 217, 132, .42), transparent 62%),
-    radial-gradient(46vmax 46vmax at 94% 24%, rgba(217, 140, 40, .36), transparent 64%),
-    radial-gradient(42vmax 42vmax at 26% 98%, rgba(181, 120, 60, .38), transparent 62%),
-    radial-gradient(34vmax 34vmax at 86% 94%, rgba(255, 228, 170, .16), transparent 60%),
-    linear-gradient(160deg, #1D130A, #0E0804);
-  background-attachment: fixed;
-  color: var(--ink);
-}
-.desk { background: none; }
-
-/* one recipe for every frosted surface */
-.leather, .book, .stat, .card, .tab, .ghost-button, .icon-button, .usage-pill, .chip, .auth-tab, .demo-button,
-.bubble, .toast, .tip, .paper, .copy-text, .field input, .icon-field input, .icon-field select, select, textarea,
-.chat-form input {
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
-}
-
-/* ---------- cover ---------- */
-.leather {
-  border-radius: 28px;
-  background: linear-gradient(160deg, rgba(255, 236, 200, .17), rgba(255, 236, 200, .05));
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-hi), var(--shadow);
-  color: var(--ink);
-  transform-origin: center;
-  transition: transform .5s var(--settle), opacity .5s;
-}
-.cover.opening .leather { transform: scale(.96) translateY(-10px); opacity: 0; }
-.foil-border { inset: 12px; border: 1px solid rgba(242, 195, 91, .35); border-radius: 20px; }
-.emblem { color: var(--gold); text-shadow: 0 0 24px rgba(242, 195, 91, .55); }
-.cover-sub, .cover-note { color: var(--ink-2); }
-
-/* cover spacing: every control gets breathing room */
-.auth-tabs { gap: 10px; margin-bottom: 18px; }
-.auth-tab {
-  background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink-2);
-  min-height: 44px; transition: background .2s, color .2s;
-}
-.auth-tab:hover { background: var(--glass-strong); color: var(--ink); }
-.auth-tab.active { background: rgba(242, 195, 91, .2); border-color: rgba(242, 195, 91, .55); color: #FFE3A3; }
+/* ---------- cover & button polish ---------- */
+.auth-tabs { gap: 10px; margin-bottom: 16px; }
+.auth-tab { min-height: 44px; transition: background .2s, color .2s, border-color .2s; }
+.auth-tab:hover { background: rgba(220, 168, 66, .12); }
+.auth-tab.active { background: rgba(220, 168, 66, .22); border-color: rgba(220, 168, 66, .65); color: #FAD984; }
 .auth-form .icon-field { margin: 0 0 14px; }
 .auth-form .foil-button { margin-top: 6px; }
-.auth-form .icon-field input { background: rgba(255, 255, 255, .1); color: var(--ink); }
-.auth-form .icon-field > .mi { color: var(--gold); }
-.demo-button {
-  margin-top: 16px; background: rgba(255, 255, 255, .06); border: 1px dashed rgba(242, 195, 91, .55); color: #FFE3A3;
-}
-.demo-button:hover { background: rgba(242, 195, 91, .14); }
-.auth-error { color: var(--berry); margin-top: 12px; }
+.demo-button { margin-top: 16px; }
+.auth-error { margin-top: 12px; }
 
-/* ---------- buttons ---------- */
 .foil-button {
-  box-shadow: 0 8px 24px rgba(242, 195, 91, .35), inset 0 1px 0 rgba(255, 255, 255, .5);
+  box-shadow: 0 4px 14px rgba(181, 138, 74, .32), inset 0 1px 0 rgba(255, 255, 255, .45);
   transition: transform .15s, box-shadow .2s;
 }
-.foil-button:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(242, 195, 91, .45), inset 0 1px 0 rgba(255, 255, 255, .5); }
-.foil-button:active { transform: none; }
-.ghost-button {
-  background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink); box-shadow: var(--glass-hi);
-  transition: background .2s;
+.foil-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(181, 138, 74, .42), inset 0 1px 0 rgba(255, 255, 255, .45);
 }
-.ghost-button:hover { background: var(--glass-strong); }
-.icon-button { background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink-2); box-shadow: var(--glass-hi); }
-.icon-button:hover { background: var(--glass-strong); color: var(--gold); border-color: rgba(242, 195, 91, .5); }
-.inline-link, .link-button { color: var(--gold); }
-.chip { background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink); }
-.chip:hover { background: var(--glass-strong); }
+.foil-button:active { transform: none; }
+.ghost-button, .icon-button, .chip { transition: background .2s, border-color .2s, color .2s; }
+.ghost-button:hover, .chip:hover { background: var(--paper-2); border-color: rgba(181, 138, 74, .65); }
+.icon-button:hover { background: var(--paper-2); border-color: var(--gold); color: var(--ink); }
 .btn-row, .card .btns { gap: 10px; }
 
-/* ---------- the book becomes one glass panel ---------- */
-.book {
-  border-radius: 28px;
-  background: linear-gradient(170deg, rgba(255, 236, 200, .12), rgba(255, 236, 200, .04));
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-hi), var(--shadow);
+/* ---------- navigation: icon-only chapters + sliding ink-glass capsule ---------- */
+.nav {
+  position: relative; display: flex; gap: 8px; overflow: visible; flex-wrap: nowrap;
+  padding: 4px 22px 10px 26px; border-bottom: 1px solid var(--rule);
 }
-.page { background-image: none; }
-.page-kicker { color: var(--gold); }
-.usage-pill { background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink-2); }
-.nav { border-bottom: 1px solid var(--rule); }
-.tab { background: var(--glass); border: 1px solid var(--glass-edge); color: var(--ink-2); transition: background .2s, color .2s; }
-.tab:hover { background: var(--glass-strong); color: var(--ink); }
-.tab.active { background: var(--foil); color: #2D1F17; border-color: transparent; box-shadow: 0 6px 18px rgba(242, 195, 91, .35); }
-
-/* ---------- content ---------- */
-.stat {
-  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 16px; box-shadow: var(--glass-hi);
+.nav .tab {
+  position: relative; z-index: 1; background: transparent; border: 1px solid transparent; color: var(--ink-2);
+  gap: 0; padding: 8px 12px; min-width: 44px; min-height: 44px; justify-content: center;
+  transition: color .45s ease, background .35s ease, padding .55s cubic-bezier(.22, .8, .28, 1);
 }
-.stat-value { color: #fff; }
-.sticky {
-  transform: none; border-radius: 16px; color: #FFF4D6;
-  background: linear-gradient(135deg, rgba(242, 195, 91, .24), rgba(242, 195, 91, .08));
-  border: 1px solid rgba(242, 195, 91, .4); box-shadow: var(--glass-hi);
-}
-.tip { background: var(--glass); border: 1px dashed rgba(242, 195, 91, .5); }
-.ruled li { border-bottom: 1px solid var(--rule); padding: 9px 2px; }
-.ruled li:last-child { border-bottom: 0; }
-.ruled .tag { border-color: var(--glass-edge); color: var(--ink-2); }
-.tag.WRITE_OFF_REVIEW { color: #2D1F17; background: var(--berry); }
-.bars .bar { background: rgba(255, 255, 255, .1); }
-.bars .bar i { background: linear-gradient(90deg, #FAD984, #DCA842); box-shadow: 0 0 12px rgba(242, 195, 91, .45); }
-
-.card {
-  background: linear-gradient(160deg, rgba(255, 236, 200, .14), rgba(255, 236, 200, .05));
-  border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), 0 12px 30px rgba(8, 4, 0, .35);
-}
-.slip { background: rgba(255, 255, 255, .08); border: 1px dashed rgba(242, 195, 91, .5); }
-.v-INSUFFICIENT_DATA .badge { background: rgba(255, 236, 200, .25); color: #fff; }
-.v-SAFE .badge { color: #0E2A1B; }
-.v-OVER_BUDGET .badge { color: #3A0D0B; }
-.verdict .mi { color: var(--ink-2); }
-.paper, .copy-text { background: rgba(0, 0, 0, .28); border: 1px solid var(--glass-edge); color: var(--ink); }
-
-/* ---------- inputs ---------- */
-.field input, .icon-field input, .icon-field select, select, textarea, .chat-form input {
-  background: rgba(255, 236, 200, .07); border: 1px solid rgba(255, 225, 170, .18); color: var(--ink);
-  transition: border-color .2s, box-shadow .2s, background .2s;
-}
-.field input:focus, .icon-field input:focus, select:focus, textarea:focus, .chat-form input:focus {
-  outline: none; border-color: rgba(242, 195, 91, .7); background: rgba(255, 255, 255, .1);
-  box-shadow: 0 0 0 3px rgba(242, 195, 91, .22);
-}
-::placeholder { color: rgba(251, 244, 230, .45); }
-select option { background: #2A1D10; color: var(--ink); }
-.fold summary { color: var(--ink-2); display: inline-flex; align-items: center; }
-.fold summary:hover { color: var(--ink); }
-
-/* ---------- companion ---------- */
-.bubble { border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi); }
-.bubble.user { background: rgba(242, 195, 91, .18); border-color: rgba(242, 195, 91, .4); }
-.bubble.ai { background: var(--glass); }
-.chat-form { background: none; }
-.nib { filter: drop-shadow(0 0 4px rgba(255, 255, 255, .6)); }
-
-/* ---------- toast ---------- */
-.toast {
-  background: rgba(36, 24, 12, .78); color: var(--ink); border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-hi), 0 12px 30px rgba(0, 0, 0, .4);
-}
-
-/* where frosted glass is not available or the user asks for less transparency: solid panels */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .leather, .book, .card, .toast { background: rgba(40, 28, 16, .95); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .leather, .book, .card, .toast { background: rgba(40, 28, 16, .97); }
-}
-
-/* chapter tabs: icons only, the open chapter also shows its name (the word stays in the DOM for screen readers) */
-.nav { display: flex; gap: 8px; overflow: visible; flex-wrap: nowrap; }
-.nav .tab { gap: 0; padding: 8px 11px; min-width: 42px; justify-content: center; }
 .nav .tab:not(.active) { font-size: 0; }
 .nav .tab:not(.active) .mi { width: 20px; height: 20px; margin: 0; }
-.nav .tab.active .mi { margin-right: 6px; }
+.nav .tab:hover { background: rgba(181, 138, 74, .11); color: var(--ink); }
+.nav .tab.active {
+  background: transparent; border-color: transparent; color: #FBF4E6;
+  box-shadow: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .28);
+}
+.nav .tab.active .mi { margin-right: 6px; color: #FAD984; }
+.nav .tab.active:hover { background: transparent; }
+
+.nav-pill {
+  position: absolute; top: 0; left: 0; width: 0; height: 0; border-radius: 999px;
+  pointer-events: none; z-index: 0; opacity: 0; transform-origin: center center;
+  will-change: left, top, width, height, transform;
+  background: linear-gradient(155deg, rgba(64, 46, 36, .92), rgba(34, 23, 17, .84) 55%, rgba(45, 31, 23, .90));
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(181, 138, 74, .58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, .45),
+    inset 0 -1px 0 rgba(181, 138, 74, .28),
+    0 6px 16px rgba(42, 33, 29, .26),
+    0 0 12px rgba(181, 138, 74, .14);
+}
+.nav-pill::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 244, 214, .82), rgba(220, 168, 66, .42) 48%, rgba(255, 240, 200, .55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
 .facts { align-items: start; }
-.facts .section { margin-top: 6px; }
-.ruled .tag.CHASE_NOW, .ruled .tag.late { color: var(--berry); border-color: rgba(255, 159, 152, .5); }
-.ruled .tag.CHASE_SOON { color: var(--gold); border-color: rgba(242, 195, 91, .5); }
-.ruled .tag.PAID, .ruled .tag.paid { color: var(--sage); border-color: rgba(127, 227, 170, .45); }
-.ruled .tag.WRITE_OFF_REVIEW { color: #2D1F17; background: var(--berry); border-color: transparent; }
+.facts .section { margin-top: 0; }
+.view { animation: page-in .55s cubic-bezier(.22, .78, .28, 1); }
 
 @media (max-width: 560px) {
   .nav { gap: 4px; justify-content: space-between; padding-left: 16px; padding-right: 16px; }
-  .nav .tab { padding: 8px; min-width: 38px; }
+  .nav .tab { padding: 8px; min-width: 40px; }
   .nav .tab.active { font-size: 0; }
   .nav .tab.active .mi { margin: 0; width: 20px; height: 20px; }
 }
 
-/* ---------- tour button + guided tour ---------- */
-.tour-button { color: #FFE3A3; border-color: rgba(242, 195, 91, .5); }
+/* ---------- tour button + paper tour card ---------- */
+.tour-button { color: var(--ink); border-color: rgba(181, 138, 74, .55); }
 .mi.flip { transform: scaleX(-1); }
 .tour { position: fixed; inset: 0; z-index: 50; animation: tour-in .25s var(--settle); }
 .tour.closing { opacity: 0; transition: opacity .2s; }
 .tour-blocker { position: absolute; inset: 0; }
 .tour-hole {
   position: fixed; border-radius: 16px; pointer-events: none;
-  box-shadow: 0 0 0 9999px rgba(10, 6, 2, .66), 0 0 0 2px rgba(242, 195, 91, .9), 0 0 28px rgba(242, 195, 91, .55);
+  box-shadow: 0 0 0 9999px rgba(18, 10, 4, .64), 0 0 0 2px rgba(220, 168, 66, .9), 0 0 24px rgba(181, 138, 74, .45);
   transition: top .22s var(--settle), left .22s var(--settle), width .22s var(--settle), height .22s var(--settle);
   will-change: top, left, width, height;
 }
-.tour-hole.none { top: 50% !important; left: 50% !important; width: 0 !important; height: 0 !important; box-shadow: 0 0 0 9999px rgba(10, 6, 2, .66); }
+.tour-hole.none { top: 50% !important; left: 50% !important; width: 0 !important; height: 0 !important; box-shadow: 0 0 0 9999px rgba(18, 10, 4, .64); }
 .tour-card {
-  position: fixed; width: min(340px, calc(100vw - 24px)); padding: 16px 16px 14px; border-radius: 20px; color: var(--ink);
-  background: linear-gradient(160deg, rgba(60, 42, 22, .92), rgba(30, 20, 10, .92));
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-  border: 1px solid rgba(242, 195, 91, .45); box-shadow: var(--glass-hi), 0 20px 50px rgba(0, 0, 0, .5);
+  position: fixed; width: min(340px, calc(100vw - 24px)); padding: 16px 16px 14px; border-radius: 18px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--rule);
+  box-shadow: 0 22px 52px rgba(18, 10, 4, .42), inset 0 1px 0 rgba(255, 255, 255, .6);
   transition: top .22s var(--settle), left .22s var(--settle);
   will-change: top, left;
 }
@@ -218,24 +105,24 @@ select option { background: #2A1D10; color: var(--ink); }
 .tour-top { display: flex; align-items: center; gap: 10px; }
 .tour-icon {
   width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex: none;
-  background: var(--foil); color: #2D1F17; box-shadow: 0 4px 12px rgba(242, 195, 91, .4);
+  background: var(--foil); color: var(--leather-dark); box-shadow: 0 3px 10px rgba(181, 138, 74, .35);
 }
 .tour-icon .mi { width: 20px; height: 20px; margin: 0; }
 .tour-count { font-size: 12px; color: var(--ink-2); letter-spacing: .08em; flex: 1; }
 .tour-skip { border: 0; background: none; color: var(--ink-2); cursor: pointer; font: inherit; font-size: 13px; padding: 6px 4px; min-height: 32px; }
-.tour-skip:hover { color: var(--gold); }
-.tour-title { margin: 12px 0 4px; font-size: 18px; }
+.tour-skip:hover { color: var(--berry); }
+.tour-title { margin: 12px 0 4px; font-size: 18px; color: var(--ink); }
 .tour-text { margin: 0 0 12px; color: var(--ink-2); font-size: 15px; }
-.tour-bar { height: 4px; border-radius: 4px; background: rgba(255, 236, 200, .12); overflow: hidden; margin-bottom: 14px; }
+.tour-bar { height: 4px; border-radius: 4px; background: var(--paper-2); overflow: hidden; margin-bottom: 14px; }
 .tour-bar i { display: block; height: 100%; background: var(--foil); border-radius: 4px; transition: width .25s var(--settle); }
 .tour-btns { display: flex; justify-content: space-between; gap: 10px; }
 .tour-btns .mi { margin: 0 4px; }
 .tour-btns .foil-button .mi { margin: 0 0 0 6px; }
 .tour-btns button:disabled { opacity: .35; cursor: default; }
 .tour-skip:focus-visible, .tour-btns button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.tour-typing { border-color: rgba(242, 195, 91, .8) !important; box-shadow: 0 0 0 3px rgba(242, 195, 91, .25) !important; }
+.tour-typing { border-color: var(--gold) !important; box-shadow: 0 0 0 3px rgba(181, 138, 74, .22) !important; }
 @keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) {
-  .tour-button { font-size: 0; padding: 0 10px; }
+  .tour-button { font-size: 0; padding: 0 10px; min-width: 38px; }
   .tour-button .mi { margin: 0; width: 20px; height: 20px; }
 }
