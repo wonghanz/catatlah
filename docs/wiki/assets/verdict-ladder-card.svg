@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 260" width="920" height="260" role="img" aria-label="PurchaseCheck 6-Rank Verdict Ladder on Ruled Paper">
+  <defs>
+    <linearGradient id="pBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6EFE6"/>
+      <stop offset="100%" stop-color="#EDE3D5"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="920" height="260" rx="14" fill="url(#pBg)" stroke="#D8C8B2" stroke-width="1.5"/>
+  <rect x="0" y="0" width="12" height="260" rx="6" fill="#2D1F17"/>
+  <line x1="40" y1="0" x2="40" y2="260" stroke="#A33B38" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <text x="58" y="34" font-family="'Lora', 'Palatino Linotype', Georgia, serif" font-size="17.5" font-weight="700" fill="#2A211D">Deterministic Java Verdict Ladder · PurchaseCheck.java (Zero LLM Math)</text>
+
+  <!-- Formula box -->
+  <rect x="58" y="48" width="830" height="44" rx="10" fill="#FAF5EC" stroke="#B58A4A" stroke-width="1.2"/>
+  <text x="473" y="75" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="14" font-weight="700" fill="#2A211D">Margin M = A (Cash) − O (BNPL Due) − C (Cost)   |   Daily Room S = M / max(P, 1)   |   Goal Delay d = ceil(C / r)</text>
+
+  <!-- 6 Verdict Stamp Badges (2 rows of 3) -->
+  <!-- 1. INSUFFICIENT_DATA -->
+  <g transform="translate(58,108)">
+    <rect width="264" height="62" rx="10" fill="#EFE6D8" stroke="#A3968C" stroke-width="1.4"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#5E5148">RANK 5 · INSUFFICIENT_DATA</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">Cash or income not set yet</text>
+  </g>
+
+  <!-- 2. OVER_BUDGET -->
+  <g transform="translate(341,108)">
+    <rect width="264" height="62" rx="10" fill="#F9E7E6" stroke="#A33B38" stroke-width="1.6"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#A33B38">RANK 4 · OVER_BUDGET</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">Margin M &lt; 0 before payday</text>
+  </g>
+
+  <!-- 3. DEFER_TO_PAYDAY -->
+  <g transform="translate(624,108)">
+    <rect width="264" height="62" rx="10" fill="#FBF2DE" stroke="#B58A4A" stroke-width="1.5"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#8C6223">RANK 3 · DEFER_TO_PAYDAY</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">Room S &lt; RM 10/day &amp; P ≤ 7 days</text>
+  </g>
+
+  <!-- 4. DELAYS_GOAL -->
+  <g transform="translate(58,182)">
+    <rect width="264" height="62" rx="10" fill="#FBF2DE" stroke="#B58A4A" stroke-width="1.5"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#8C6223">RANK 2 · DELAYS_GOAL</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">Pushes goal back d ≥ 14 days</text>
+  </g>
+
+  <!-- 5. CAUTION -->
+  <g transform="translate(341,182)">
+    <rect width="264" height="62" rx="10" fill="#FBF2DE" stroke="#B58A4A" stroke-width="1.5"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#8C6223">RANK 1 · CAUTION</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">M &lt; 15% income or BNPL &gt; 20%</text>
+  </g>
+
+  <!-- 6. SAFE -->
+  <g transform="translate(624,182)">
+    <rect width="264" height="62" rx="10" fill="#E6F2EA" stroke="#3B7A57" stroke-width="1.6"/>
+    <text x="16" y="25" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#3B7A57">RANK 0 · SAFE ✓</text>
+    <text x="16" y="47" font-family="'Lora', Georgia, serif" font-size="12.5" fill="#2A211D">Comfortable daily room &amp; buffer</text>
+  </g>
+</svg>

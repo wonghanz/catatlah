@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 320" width="920" height="320" role="img" aria-label="Malaysian Student Finance Pain Points and CATATLAH Book Answers">
+  <defs>
+    <linearGradient id="pageBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6EFE6"/>
+      <stop offset="100%" stop-color="#EFE6D8"/>
+    </linearGradient>
+    <linearGradient id="goldBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FAD984"/>
+      <stop offset="50%" stop-color="#DCA842"/>
+      <stop offset="100%" stop-color="#B5832E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer book page frame -->
+  <rect width="920" height="320" rx="14" fill="url(#pageBg)" stroke="#D8C8B2" stroke-width="1.5"/>
+  <!-- Left dark leather spine -->
+  <rect x="0" y="0" width="12" height="320" rx="6" fill="#2D1F17"/>
+  <!-- Red vertical margin rule -->
+  <line x1="42" y1="0" x2="42" y2="320" stroke="#A33B38" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <!-- 32px horizontal ruled paper lines -->
+  <g stroke="#E4D7C4" stroke-width="1">
+    <line x1="12" y1="48" x2="920" y2="48"/>
+    <line x1="12" y1="100" x2="920" y2="100"/>
+    <line x1="12" y1="152" x2="920" y2="152"/>
+    <line x1="12" y1="204" x2="920" y2="204"/>
+    <line x1="12" y1="256" x2="920" y2="256"/>
+    <line x1="12" y1="308" x2="920" y2="308"/>
+  </g>
+
+  <!-- Header row -->
+  <text x="58" y="34" font-family="'Lora', 'Palatino Linotype', Georgia, serif" font-size="18" font-weight="700" fill="#2A211D">Why Malaysian Students Need CATATLAH · Evidence vs. Book Answer</text>
+  <rect x="734" y="16" width="166" height="24" rx="12" fill="#EDE3D5" stroke="#B58A4A" stroke-width="1"/>
+  <text x="817" y="32" text-anchor="middle" font-family="'Lora', 'Palatino Linotype', Georgia, serif" font-size="11.5" font-weight="700" fill="#8C6223">5 VERIFIED GAPS</text>
+
+  <!-- Row 1 -->
+  <rect x="58" y="60" width="108" height="26" rx="6" fill="#F9E7E6" stroke="#A33B38" stroke-width="1.2"/>
+  <text x="112" y="77" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="12" font-weight="700" fill="#A33B38">37.9% BNPL</text>
+  <text x="180" y="77" font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="700" fill="#2A211D">Youth BNPL hit RM 5.4B (RM 2.4B unpaid)</text>
+  <text x="488" y="77" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13.5" fill="#19263E">→ Subtracts next 30 days of instalments before you buy</text>
+
+  <!-- Row 2 -->
+  <rect x="58" y="112" width="108" height="26" rx="6" fill="#F9E7E6" stroke="#A33B38" stroke-width="1.2"/>
+  <text x="112" y="129" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="12" font-weight="700" fill="#A33B38">61% No Buffer</text>
+  <text x="180" y="129" font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="700" fill="#2A211D">Struggle to raise RM 1,000 emergency cash (BNM)</text>
+  <text x="488" y="129" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13.5" fill="#19263E">→ First Ink locks investing behind an RM 1,000 buffer</text>
+
+  <!-- Row 3 -->
+  <rect x="58" y="164" width="108" height="26" rx="6" fill="#FBF2DE" stroke="#B58A4A" stroke-width="1.2"/>
+  <text x="112" y="181" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="12" font-weight="700" fill="#8C6223">58–60% Regret</text>
+  <text x="180" y="181" font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="700" fill="#2A211D">Gen Z wish they learned capital markets earlier</text>
+  <text x="488" y="181" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13.5" fill="#19263E">→ 4-step readiness ladder (Buffer → Debt → Goal → Learn)</text>
+
+  <!-- Row 4 -->
+  <rect x="58" y="216" width="108" height="26" rx="6" fill="#FBF2DE" stroke="#B58A4A" stroke-width="1.2"/>
+  <text x="112" y="233" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="12" font-weight="700" fill="#8C6223">2-Week Quit</text>
+  <text x="180" y="233" font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="700" fill="#2A211D">Manual entry fatigue; apps fail on SST &amp; 5-sen</text>
+  <text x="488" y="233" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13.5" fill="#19263E">→ 1-sentence (EN/BM/ZH) &amp; Malaysian SST receipt parser</text>
+
+  <!-- Row 5 -->
+  <rect x="58" y="268" width="108" height="26" rx="6" fill="#E6F2EA" stroke="#3B7A57" stroke-width="1.2"/>
+  <text x="112" y="285" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="12" font-weight="700" fill="#3B7A57">Zero Trust AI</text>
+  <text x="180" y="285" font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="700" fill="#2A211D">Raw chatbots hallucinate figures &amp; auto-mutate</text>
+  <text x="488" y="285" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13.5" fill="#19263E">→ NumberCheck blocks invented figures; user confirms all</text>
+</svg>

@@ -6,6 +6,8 @@
 
 ## 1. The 6-Rank Purchase Verdict Ladder (`PurchaseCheck.java`)
 
+![PurchaseCheck 6-Rank Verdict Ladder](assets/verdict-ladder-card.svg)
+
 When a student asks *"Can I afford headphones for RM 200?"*, CATATLAH solves three equations using live data from `profiles.txt`, `entries.txt`, and `instalments.txt`:
 
 - **Available Cash (`A`):** Confirmed cash on hand (or payday income minus spending since last payday)
@@ -15,6 +17,7 @@ When a student asks *"Can I afford headphones for RM 200?"*, CATATLAH solves thr
 - **Goal Delay (`d`):** `d = ceil(C / r)` (days the item pushes back the student's active savings goal)
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart TD
     IN["Inputs: A (Cash), O (BNPL Due), C (Cost), P (Days to Payday), r (Goal/Day)"] --> MATH["M = A - O - C | S = M / max(P,1) | d = ceil(C / r)"]
     MATH --> R5{"1. Cash / Income Missing?"}
@@ -54,6 +57,7 @@ flowchart TD
 CATATLAH treats the AI as a **language helper inside strict Java guardrails**:
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart LR
     MSG["User Input (Web Chat / --console)"] --> SAN["Sanitizer.clean() + Companion.extractMemo()"]
     SAN --> LAYA["Optional Laya System-1 Triage<br/>(Prompt-Injection Score, Intent, Mood)"]

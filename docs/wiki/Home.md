@@ -18,7 +18,9 @@ Malaysian university students track money across three disconnected places: a ba
 
 > *"If I spend RM 60 tonight, can I still pay my Buy-Now-Pay-Later (BNPL) instalment before payday?"*
 
-### Why Current Tools Fail Students
+![Malaysian Student Finance Pain Points and CATATLAH Book Answers](assets/painpoints-board.svg)
+
+### Detailed Evidence & Solutions
 
 | # | Real Malaysian Pain Point | Evidence | How CATATLAH Solves It |
 |---|---|---|---|
@@ -36,9 +38,11 @@ How can we give Malaysian students a daily money habit that feels as natural as 
 
 ## 2. The Book Design Experience (UI Showcase)
 
+![CATATLAH 7 Book Chapters and Frosted Glass Navigation Capsule](assets/book-chapters-strip.svg)
+
 Instead of another cold dark dashboard, CATATLAH looks and behaves like a **real leather-bound ledger book**:
 - **Cognac Leather & 24K Gold Foil Cover** (`1.75s` smooth cover-open swing from the right edge to the left spine line).
-- **Cream Ruled Paper (`32px` lines)** with blue-black fountain-pen handwriting for entries and agent notes, paired with **typeset serif figures** for Java-verified totals so students always know what is AI-written vs. system-calculated.
+- **Cream Ruled Paper (`32px` lines)** with `Lora` serif headings and blue-black fountain-pen handwriting for entries and agent notes, paired with **typeset serif figures** for Java-verified totals so students always know what is AI-written vs. system-calculated.
 - **Two Complete Frontends on One Java Core**: the **Web Book UI** (`http://127.0.0.1:8080`, zero external CDN, ~110 KB) and the **Terminal `--console` `Scanner` Menu**.
 
 | Book Cover & 2FA Lock | Today Dashboard & Safe/Day | AI Companion on Ruled Paper |
@@ -56,6 +60,7 @@ CATATLAH follows a **Three-Layer Guarded Decision Methodology**:
 3. **Explain & Confirm (`Companion` + `AIHelper`)** — Let the AI explain the result or propose a card, verified by `Sanitizer`, `NumberCheck`, and explicit user confirmation before writing to disk.
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart LR
     A["1. Open Book Cover<br/>Sign Up / Log In + Optional 2FA"] --> B["2. Choose Entry Mode"]
     B --> C1["Write Tab<br/>One Sentence (EN/BM/ZH) or Receipt Paste"]
@@ -75,6 +80,8 @@ flowchart LR
     H --> I["Me Tab: Monthly Report .txt,<br/>Spend Wrap & CSV Export"]
 ```
 
+![PurchaseCheck 6-Rank Verdict Ladder](assets/verdict-ladder-card.svg)
+
 ![Ruled paper divider](assets/ruled-divider.svg)
 
 ## 4. Technical Architecture Diagram
@@ -82,6 +89,7 @@ flowchart LR
 CATATLAH runs on **JDK 17+ with zero external libraries** (`javax`/`java.*` standard library only, plus `sqlite3` CLI for chat history persistence):
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart TB
     subgraph L1["Layer 1 · Dual Frontends"]
         WEB["Web Book SPA (web/index.html, app.js, pen.js, book.css)<br/>7 Chapters · Frosted Glass Nav · Streaming Cursor · Stop/Regenerate"]
