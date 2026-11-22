@@ -1113,6 +1113,22 @@ async function loadFirstInk() {
   ink($("#m-ink"), f.message + (f.educationOnly ? " (Under 18: learning only)" : ""));
 }
 
+async function loadAudit() {
+  const node = $("#m-audit");
+  if (!node) return;
+  const a = await api("/api/audit");
+  node.textContent = `History: ${a.message}`;
+  node.classList.toggle("bad", !a.ok);
+}
+
+async function loadActivity() {
+  const node = $("#m-activity");
+  if (!node) return;
+  const r = await api("/api/audit/recent");
+  const items = Array.isArray(r.items) ? r.items : [];
+  node.textContent = items.length ? `Latest: ${items.map((x) => x.text).join(" · ")}` : "Latest: none yet.";
+}
+
 async function loadMe() {
   fillProfile(await api("/api/profile"));
   await loadAudit();

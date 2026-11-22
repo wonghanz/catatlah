@@ -68,16 +68,19 @@ final class RulesTests {
             check(Files.readString(pkg.resolve("Main.java"), StandardCharsets.UTF_8).contains("\"config.txt\""),
                     "Main reads config.txt");
             String example = Files.readString(root.resolve("config.example.txt"), StandardCharsets.UTF_8);
-            check(example.contains("AI_API_KEY=\n"), "empty key in the example");
+            check(example.replace("\r\n", "\n").contains("AI_API_KEY=\n"), "empty key in the example");
             check(!KEY_LIKE.matcher(example).find(), "no real key in the example");
             check(Files.exists(root.resolve("FILE_FORMATS.md")), "file formats documented");
         });
         test("the HTML front end never uses innerHTML with data and has no inline script", () -> {
-            Path web = src.toAbsolutePath().getParent().resolve("web");
+            Path root = src.toAbsolutePath().getParent();
+            Path web = root.resolve("web");
             String app = Files.readString(web.resolve("js").resolve("app.js"), StandardCharsets.UTF_8);
             check(!app.contains("innerHTML") && !app.contains("insertAdjacentHTML") && !app.contains("eval("),
                     "app.js writes text only");
-            String html = Files.readString(web.resolve("index.html"), StandardCharsets.UTF_8);
+            Path outerHtml = root.resolve("index.html");
+            String html = Files.readString(Files.isRegularFile(outerHtml) ? outerHtml : web.resolve("index.html"),
+                    StandardCharsets.UTF_8);
             check(!html.contains("<script>") && !html.contains(" onclick=") && !html.contains(" style="),
                     "no inline script or style (strict CSP)");
             // after an await the browser has cleared event.currentTarget, so a form must be read before it

@@ -271,8 +271,19 @@ public final class WebServer {
             sendText(ex, 404, "Not found");
             return;
         }
-        Path file = webRoot.resolve(path.substring(1)).normalize();
-        if (!file.startsWith(webRoot) || !Files.isRegularFile(file)) {
+        Path file;
+        if (path.equals("/index.html") && webRoot.getParent() != null
+                && Files.isRegularFile(webRoot.getParent().resolve("index.html"))) {
+            file = webRoot.getParent().resolve("index.html").normalize();
+        } else {
+            String rel = path.startsWith("/web/") ? path.substring(5) : path.substring(1);
+            file = webRoot.resolve(rel).normalize();
+            if (!file.startsWith(webRoot)) {
+                sendText(ex, 404, "Not found");
+                return;
+            }
+        }
+        if (!Files.isRegularFile(file)) {
             sendText(ex, 404, "Not found");
             return;
         }

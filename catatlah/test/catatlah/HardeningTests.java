@@ -31,7 +31,16 @@ final class HardeningTests {
     }
 
     private static void readOnly(Path dir, boolean on) throws IOException {
-        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(on ? "r-x------" : "rwx------"));
+        try {
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(on ? "r-x------" : "rwx------"));
+        } catch (UnsupportedOperationException win) {
+            Path blocker = dir.resolve("users.txt.tmp");
+            if (on) {
+                Files.createDirectories(blocker);
+            } else {
+                Files.deleteIfExists(blocker);
+            }
+        }
     }
 
     private static void load(Path dir) throws IOException {

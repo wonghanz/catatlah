@@ -34,9 +34,20 @@ public final class Main {
     private Main() {
     }
 
+    private static Path resolveDefault(String explicit, String defaultName) {
+        String target = (explicit == null || explicit.isBlank()) ? defaultName : explicit.trim();
+        Path here = Paths.get(target);
+        if (java.nio.file.Files.exists(here)) {
+            return here;
+        }
+        Path nested = Paths.get("catatlah", target);
+        return java.nio.file.Files.exists(nested) ? nested : here;
+    }
+
     public static void main(String[] args) {
-        ConfigFile env = ConfigFile.load(Paths.get(System.getProperty("ledger.config", "config.txt")));
-        Path data = Paths.get(System.getProperty("ledger.data", env.get("DATA_DIR", "data")));
+        ConfigFile env = ConfigFile.load(resolveDefault(System.getProperty("ledger.config"), "config.txt"));
+        String dataProp = System.getProperty("ledger.data", env.get("DATA_DIR", ""));
+        Path data = resolveDefault(dataProp, "data");
         LocalDate today = null;
         String fixed = System.getProperty("ledger.today");
         if (fixed != null && !fixed.isBlank()) {
@@ -138,7 +149,7 @@ public final class Main {
                             String demoPassword) {
         String host = env.get("HOST", "127.0.0.1");
         int port = env.getInt("PORT", 8080, 1, 65535);
-        Path web = Paths.get(env.get("WEB_DIR", "web"));
+        Path web = resolveDefault(env.get("WEB_DIR", ""), "web");
         boolean secureCookie = env.getBool("COOKIE_SECURE", false);
         String exposed = exposureProblem(host, secureCookie);
         if (exposed != null) {

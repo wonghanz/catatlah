@@ -122,3 +122,51 @@ export function thinking(label = "Thinking…") {
   wrap.appendChild(span);
   return wrap;
 }
+
+/** Attaches a miniature gold fountain-pen nib that follows the caret while typing on a ruled input. */
+export function attachTypingNib(input, isEnabled = () => true) {
+  if (!input || !input.parentElement) return;
+  const nib = document.createElement("span");
+  nib.className = "write-nib";
+  nib.setAttribute("aria-hidden", "true");
+  nib.innerHTML = NIB_SVG;
+  input.parentElement.appendChild(nib);
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  let pulseTimer = null;
+
+  const update = (typing) => {
+    if (!isEnabled() || reduceMotion() || document.activeElement !== input) {
+      nib.classList.remove("on", "typing");
+      return;
+    }
+    const cs = getComputedStyle(input);
+    const padLeft = parseFloat(cs.paddingLeft) || 36;
+    let width = 0;
+    if (ctx) {
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const caret = typeof input.selectionEnd === "number" ? input.selectionEnd : input.value.length;
+      width = ctx.measureText(input.value.slice(0, caret)).width;
+    }
+    const maxX = Math.max(padLeft, input.clientWidth - 20);
+    const x = Math.max(padLeft, Math.min(maxX, padLeft + width - input.scrollLeft));
+    nib.style.left = `${x}px`;
+    nib.classList.add("on");
+    if (typing) {
+      nib.classList.add("typing");
+      clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => nib.classList.remove("typing"), 150);
+    }
+  };
+
+  input.addEventListener("focus", () => update(false));
+  input.addEventListener("input", () => update(true));
+  input.addEventListener("keyup", () => update(false));
+  input.addEventListener("click", () => update(false));
+  input.addEventListener("scroll", () => update(false));
+  input.addEventListener("blur", () => nib.classList.remove("on", "typing"));
+  if (input.form) {
+    input.form.addEventListener("reset", () => setTimeout(() => update(false), 0));
+  }
+}

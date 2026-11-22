@@ -27,6 +27,10 @@ final class PageTests {
     }
 
     private static String html() throws IOException {
+        Path outer = Path.of("index.html");
+        if (Files.isRegularFile(outer)) {
+            return Files.readString(outer, StandardCharsets.UTF_8);
+        }
         return Files.readString(Path.of("web", "index.html"), StandardCharsets.UTF_8);
     }
 
