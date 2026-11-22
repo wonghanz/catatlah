@@ -26,6 +26,7 @@ public class LedgerApp {
     private final AuditLog audit;
     private final AiLog aiLog;
     private final Companion companion;
+    private final ChatStore chatStore;
     private final LocalDate fixedToday;
     private String lastSaveError;
     /** Kept apart from lastSaveError: a successful data save must not hide a failed history write. */
@@ -55,6 +56,7 @@ public class LedgerApp {
         }
         this.aiLog = new AiLog(store.file(DataStore.AI_LOG));
         this.companion = new Companion(new AIHelper(config), usage, aiLog);
+        this.chatStore = new ChatStore(store.file("catatlah.db"));
     }
 
     public LocalDate today() {
@@ -738,6 +740,10 @@ public class LedgerApp {
 
     public Companion getCompanion() {
         return companion;
+    }
+
+    public ChatStore getChatStore() {
+        return chatStore;
     }
 
     public DataStore getStore() {
