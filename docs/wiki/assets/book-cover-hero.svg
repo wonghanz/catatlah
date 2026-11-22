@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 270" width="920" height="270" role="img" aria-label="CATATLAH: My Ledger book cover banner">
+  <defs>
+    <linearGradient id="desk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#281A12"/>
+      <stop offset="100%" stop-color="#170E09"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#533B2D"/>
+      <stop offset="55%" stop-color="#432F24"/>
+      <stop offset="100%" stop-color="#2B1D15"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE39C"/>
+      <stop offset="50%" stop-color="#DCA842"/>
+      <stop offset="100%" stop-color="#B07D28"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F6EFE6"/>
+      <stop offset="100%" stop-color="#EDE3D5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Desk backdrop -->
+  <rect width="920" height="270" rx="14" fill="url(#desk)"/>
+
+  <!-- Stacked parchment edge under right side -->
+  <rect x="30" y="20" width="868" height="232" rx="14" fill="#DED0BC" opacity="0.85"/>
+  <rect x="26" y="17" width="868" height="232" rx="14" fill="#E9DCC9"/>
+
+  <!-- Leather cover -->
+  <rect x="22" y="14" width="868" height="232" rx="14" fill="url(#leather)"/>
+  <!-- Spine shadow band -->
+  <rect x="22" y="14" width="22" height="232" rx="8" fill="#1F140E" opacity="0.55"/>
+  <line x1="48" y1="14" x2="48" y2="246" stroke="#1A100B" stroke-width="2" opacity="0.6"/>
+
+  <!-- Embossed gold foil frame -->
+  <rect x="40" y="26" width="836" height="208" rx="10" fill="none" stroke="url(#foil)" stroke-width="1.6" opacity="0.72"/>
+
+  <!-- Left bookmark ribbon -->
+  <path d="M80 14 L106 14 L106 56 L93 46 L80 56 Z" fill="#A33B38"/>
+
+  <!-- Mini fountain nib emblem -->
+  <g transform="translate(460,52)">
+    <path d="M0 -14 L11 4 L4 11 L-4 11 L-11 4 Z" fill="url(#foil)"/>
+    <circle cx="0" cy="1" r="2.1" fill="#2D1F17"/>
+    <line x1="0" y1="-14" x2="0" y2="-1" stroke="#2D1F17" stroke-width="1.2"/>
+  </g>
+
+  <!-- Main gold-foil title -->
+  <text x="460" y="106" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-weight="700" letter-spacing="6" fill="url(#foil)">CATATLAH</text>
+  <text x="460" y="132" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="16" fill="#E8D2AA">write it down, lah — A Ledger That Proves Its Own Numbers</text>
+
+  <!-- Feature ribbon strip in cream parchment -->
+  <rect x="92" y="150" width="736" height="36" rx="18" fill="url(#paper)" opacity="0.96"/>
+  <text x="460" y="173" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="600" fill="#2A211D">Java decides every number  ·  AI only writes the words  ·  Zero external libraries  ·  Plain arrays + .txt storage</text>
+
+  <!-- Hackathon badges row -->
+  <g font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <rect x="96" y="198" width="194" height="24" rx="12" fill="rgba(220,168,66,0.16)" stroke="#DCA842" stroke-opacity="0.55"/>
+    <text x="193" y="214" fill="#FAD984">Fintech &amp; Personal Finance</text>
+
+    <rect x="304" y="198" width="164" height="24" rx="12" fill="rgba(220,168,66,0.16)" stroke="#DCA842" stroke-opacity="0.55"/>
+    <text x="386" y="214" fill="#FAD984">WIX1002 + FOP 2026</text>
+
+    <rect x="482" y="198" width="150" height="24" rx="12" fill="rgba(220,168,66,0.16)" stroke="#DCA842" stroke-opacity="0.55"/>
+    <text x="557" y="214" fill="#FAD984">Team CatatLAH (4)</text>
+
+    <rect x="646" y="198" width="178" height="24" rx="12" fill="rgba(59,122,87,0.32)" stroke="#75C294" stroke-opacity="0.6"/>
+    <text x="735" y="214" fill="#CBEFD9">58 Classes · 206+ Tests</text>
+  </g>
+</svg>
