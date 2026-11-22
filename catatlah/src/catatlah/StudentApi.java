@@ -1,8 +1,12 @@
 package catatlah;
 
+import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 
@@ -11,9 +15,25 @@ final class StudentApi {
 
     private static final String[] SOURCES = {"manual", "sentence", "receipt", "split", "companion", "bnpl"};
 
+    private static final class ActiveStream {
+        final String id;
+        final String username;
+        final String sessionId;
+        final AIHelper.StreamHandle handle = new AIHelper.StreamHandle();
+        final StringBuilder partial = new StringBuilder();
+
+        ActiveStream(String id, String username, String sessionId) {
+            this.id = id;
+            this.username = username;
+            this.sessionId = sessionId;
+        }
+    }
+
     private final LedgerApp app;
     private final SessionStore sessions;
     private final Api api;
+    private final ActiveStream[] activeStreams = new ActiveStream[16];
+    private long nextStreamId = 1;
 
     StudentApi(LedgerApp app, SessionStore sessions, Api api) {
         this.app = app;
@@ -111,6 +131,24 @@ final class StudentApi {
             case "/api/companion":
                 Api.need(r, "POST");
                 return companion(r, u);
+            case "/api/companion/stop":
+                Api.need(r, "POST");
+                return companionStop(r, u);
+            case "/api/companion/regenerate":
+                Api.need(r, "POST");
+                return companionRegenerate(r, u);
+            case "/api/chat/sessions":
+                if (r.getMethod().equals("GET")) {
+                    return chatSessionsGet(r, u);
+                }
+                Api.need(r, "POST");
+                return chatSessionsPost(r, u);
+            case "/api/chat/compress":
+                Api.need(r, "POST");
+                return chatCompress(r, u);
+            case "/api/chat/memos":
+                Api.need(r, "POST");
+                return chatMemos(r, u);
             case "/api/export":
                 Api.need(r, "GET");
                 return export(r, u);
@@ -120,6 +158,9 @@ final class StudentApi {
             case "/api/wrap":
                 Api.need(r, "POST");
                 return report(r, u, true);
+            case "/api/report/download":
+                Api.need(r, "GET");
+                return reportDownload(r, u);
             default:
                 throw new ApiException(404, "No such page.");
         }
@@ -702,15 +743,416 @@ final class StudentApi {
     private ApiReply companion(ApiRequest r, User u) throws ApiException {
         String message = r.required("message", 300, "Your message");
         Companion.Reply reply = app.getCompanion().chat(u, app.facts(u), app.summary(u), message, app.today());
-        JsonWriter j = replyJson(new JsonWriter().object(), reply).name("proposals").array();
-        for (Companion.Proposal p : reply.getProposals()) {
+        JsonWriter j = replyJson(new JsonWriter().object(), reply).name("proposals");
+        proposalsJson(j, reply.getProposals());
+        aiJson(j, u);
+        return ApiReply.ok(j.end());
+    }
+
+    private static void proposalsJson(JsonWriter j, Companion.Proposal[] proposals) {
+        j.array();
+        for (Companion.Proposal p : proposals) {
             j.object().field("kind", p.getKind()).field("amount", MoneyUtil.plain(p.getAmountSen()))
                     .field("text", p.getText()).field("extra", p.getExtra()).field("date", p.getDate().toString())
                     .field("summary", p.summary()).end();
         }
         j.end();
+    }
+
+    private static String proposalsToJsonString(Companion.Proposal[] proposals) {
+        JsonWriter j = new JsonWriter();
+        proposalsJson(j, proposals);
+        return j.toString();
+    }
+
+    private String nowStamp() {
+        return LocalDateTime.now(LedgerApp.ZONE).withNano(0).toString();
+    }
+
+    private synchronized ActiveStream registerStream(String username, String sessionId) {
+        String id = "ST" + (nextStreamId++);
+        ActiveStream st = new ActiveStream(id, username, sessionId);
+        for (int i = 0; i < activeStreams.length; i++) {
+            if (activeStreams[i] == null) {
+                activeStreams[i] = st;
+                return st;
+            }
+        }
+        activeStreams[0] = st;
+        return st;
+    }
+
+    private synchronized ActiveStream findStream(String username, String streamId) {
+        if (streamId == null || streamId.isBlank()) {
+            return null;
+        }
+        for (ActiveStream s : activeStreams) {
+            if (s != null && s.username.equals(username) && s.id.equals(streamId)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private synchronized void removeStream(ActiveStream st) {
+        if (st == null) {
+            return;
+        }
+        for (int i = 0; i < activeStreams.length; i++) {
+            if (activeStreams[i] == st) {
+                activeStreams[i] = null;
+            }
+        }
+    }
+
+    private ApiReply companionStop(ApiRequest r, User u) {
+        String streamId = r.raw("streamId");
+        ActiveStream st = findStream(u.getUsername(), streamId);
+        boolean found = st != null;
+        if (st != null) {
+            st.handle.cancel();
+        }
+        return ApiReply.ok(new JsonWriter().object().field("ok", true).field("stopped", found).end());
+    }
+
+    private ApiReply companionRegenerate(ApiRequest r, User u) throws ApiException {
+        String sessionId = r.raw("sessionId");
+        String prompt = app.getChatStore().deleteLastAssistantForRegenerate(u.getUsername(), sessionId);
+        if (prompt == null) {
+            throw new ApiException(400, "Nothing to regenerate yet.");
+        }
+        return ApiReply.ok(new JsonWriter().object().field("prompt", prompt).field("sessionId", sessionId).end());
+    }
+
+    private ApiReply chatSessionsGet(ApiRequest r, User u) {
+        String reqId = r.query("sessionId");
+        ChatStore store = app.getChatStore();
+        ChatStore.Session active = store.ensureSession(u.getUsername(), reqId, nowStamp());
+        return ApiReply.ok(sessionStateJson(u, active));
+    }
+
+    private ApiReply chatSessionsPost(ApiRequest r, User u) {
+        ChatStore store = app.getChatStore();
+        String action = r.raw("action");
+        ChatStore.Session active;
+        if ("new".equals(action)) {
+            active = store.createSession(u.getUsername(), r.text("title", 40), nowStamp());
+        } else {
+            active = store.ensureSession(u.getUsername(), r.raw("sessionId"), nowStamp());
+        }
+        return ApiReply.ok(sessionStateJson(u, active));
+    }
+
+    private JsonWriter sessionStateJson(User u, ChatStore.Session active) {
+        ChatStore store = app.getChatStore();
+        ChatStore.Session[] all = store.listSessions(u.getUsername());
+        ChatStore.Message[] msgs = store.listMessages(active.id);
+        ChatStore.Memo[] memos = store.listMemos(u.getUsername());
+        JsonWriter j = new JsonWriter().object();
+        j.name("active").object()
+                .field("id", active.id)
+                .field("title", active.title)
+                .field("memorySummary", active.memorySummary)
+                .field("compressedUntilSeq", active.compressedUntilSeq)
+                .field("sqlite", store.isSqliteBacked()).end();
+        j.name("sessions").array();
+        for (ChatStore.Session s : all) {
+            j.object().field("id", s.id).field("title", s.title).field("updatedAt", s.updatedAt).end();
+        }
+        j.end();
+        j.name("messages").array();
+        for (ChatStore.Message m : msgs) {
+            j.object().field("seq", m.seq).field("role", m.role).field("content", m.content)
+                    .field("status", m.status).field("source", m.source).field("note", m.note)
+                    .field("proposalsJson", m.proposalsJson).field("createdAt", m.createdAt).end();
+        }
+        j.end();
+        j.name("memos").array();
+        for (ChatStore.Memo m : memos) {
+            j.object().field("id", m.id).field("memo", m.memo).field("createdAt", m.createdAt).end();
+        }
+        j.end();
         aiJson(j, u);
-        return ApiReply.ok(j.end());
+        return j.end();
+    }
+
+    private ApiReply chatCompress(ApiRequest r, User u) throws ApiException {
+        ChatStore store = app.getChatStore();
+        ChatStore.Session active = store.findSession(u.getUsername(), r.raw("sessionId"));
+        if (active == null) {
+            throw new ApiException(404, "Session not found.");
+        }
+        ChatStore.Message[] uncompressed = store.listUncompressedMessages(active.id, active.compressedUntilSeq);
+        if (uncompressed.length < 3) {
+            return ApiReply.ok(new JsonWriter().object().field("compressed", false)
+                    .field("memorySummary", active.memorySummary)
+                    .field("message", "Conversation is already short.").end());
+        }
+        int keepTail = Math.min(2, uncompressed.length - 1);
+        int compressCount = uncompressed.length - keepTail;
+        ChatStore.Message[] slice = new ChatStore.Message[compressCount];
+        System.arraycopy(uncompressed, 0, slice, 0, compressCount);
+        String nextSummary = app.getCompanion().compressMessages(u, active.memorySummary, slice, app.today());
+        long untilSeq = slice[slice.length - 1].seq;
+        store.saveCompression(u.getUsername(), active.id, nextSummary, untilSeq, nowStamp());
+        return ApiReply.ok(new JsonWriter().object().field("compressed", true)
+                .field("compressedCount", compressCount)
+                .field("compressedUntilSeq", untilSeq)
+                .field("memorySummary", nextSummary).end());
+    }
+
+    private ApiReply chatMemos(ApiRequest r, User u) throws ApiException {
+        ChatStore store = app.getChatStore();
+        String action = r.raw("action");
+        if ("delete".equals(action)) {
+            long id = r.integer("id", 1, Integer.MAX_VALUE, "Memo id");
+            store.deleteMemo(u.getUsername(), id);
+        } else {
+            String text = r.required("memo", 160, "Memo");
+            store.addMemo(u.getUsername(), r.raw("sessionId"), text, nowStamp());
+        }
+        ChatStore.Memo[] memos = store.listMemos(u.getUsername());
+        JsonWriter j = new JsonWriter().object().name("memos").array();
+        for (ChatStore.Memo m : memos) {
+            j.object().field("id", m.id).field("memo", m.memo).field("createdAt", m.createdAt).end();
+        }
+        return ApiReply.ok(j.end().end());
+    }
+
+    void handleStream(HttpExchange ex, ApiRequest r, User u) throws IOException {
+        String message;
+        String reqSessionId;
+        boolean reuseLastUser;
+        try {
+            message = r.required("message", 300, "Your message");
+            reqSessionId = r.raw("sessionId");
+            reuseLastUser = r.flag("reuseLastUser");
+        } catch (ApiException e) {
+            WebServer.send(ex, ApiReply.error(e.getStatus(), e.getMessage()));
+            return;
+        }
+        String said = Sanitizer.clean(message, 300);
+        ChatStore store = app.getChatStore();
+        ChatStore.Session session;
+        ChatStore.Message[] contextMsgs;
+        ChatStore.Memo[] memos;
+        String facts;
+        String summary;
+        LocalDate today;
+        AppLock.lock();
+        try {
+            today = app.today();
+            String now = nowStamp();
+            session = store.ensureSession(u.getUsername(), reqSessionId, now);
+            if (!reuseLastUser) {
+                store.appendMessage(u.getUsername(), session.id, "user", said, "done", "", "", "[]", now);
+                String autoMemo = Companion.extractMemo(said);
+                if (autoMemo != null) {
+                    store.addMemo(u.getUsername(), session.id, autoMemo, now);
+                }
+            }
+            ChatStore.Message[] allUncomp = store.listUncompressedMessages(session.id, session.compressedUntilSeq);
+            int ctxLen = reuseLastUser ? allUncomp.length : Math.max(0, allUncomp.length - 1);
+            contextMsgs = new ChatStore.Message[ctxLen];
+            if (ctxLen > 0) {
+                System.arraycopy(allUncomp, 0, contextMsgs, 0, ctxLen);
+            }
+            memos = store.listMemos(u.getUsername());
+            facts = app.facts(u);
+            summary = app.summary(u);
+        } finally {
+            AppLock.unlock();
+        }
+
+        // Fast Laya triage outside AppLock (~35-50ms)
+        AIHelper.Decision triage = app.getCompanion().triageForUser(u, said);
+        Companion.Reply preflight;
+        AppLock.lock();
+        try {
+            preflight = app.getCompanion().preflightChat(u, summary, said, triage, today);
+        } finally {
+            AppLock.unlock();
+        }
+
+        ActiveStream st = registerStream(u.getUsername(), session.id);
+        ex.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        ex.sendResponseHeaders(200, 0);
+        try (OutputStream out = ex.getResponseBody()) {
+            writeNdjson(out, new JsonWriter().object().field("type", "start")
+                    .field("sessionId", session.id).field("streamId", st.id).end().toString());
+            if (preflight != null) {
+                streamFixedReply(out, u, session.id, preflight, st);
+                return;
+            }
+            String prompt = app.getCompanion().buildContextPrompt(
+                    facts, session.memorySummary, memos, contextMsgs, said, triage, today);
+            StringBuilder allowed = new StringBuilder(facts).append(' ').append(said).append(' ').append(today);
+            if (!session.memorySummary.isBlank()) {
+                allowed.append(' ').append(session.memorySummary);
+            }
+            for (ChatStore.Memo m : memos) {
+                allowed.append(' ').append(m.memo);
+            }
+            for (ChatStore.Message m : contextMsgs) {
+                allowed.append(' ').append(m.content);
+            }
+            String raw = "";
+            String errFallback = null;
+            try {
+                final StringBuilder lineBuf = new StringBuilder();
+                raw = app.getCompanion().getAi().askStream(prompt, st.handle, delta -> {
+                    if (st.handle.stopped) {
+                        return;
+                    }
+                    // Buffer lines that might start with ACTION: so raw commands never flash in the bubble
+                    lineBuf.append(delta);
+                    int nl;
+                    while ((nl = lineBuf.indexOf("\n")) >= 0) {
+                        String completed = lineBuf.substring(0, nl + 1);
+                        lineBuf.delete(0, nl + 1);
+                        if (!Companion.unwrap(completed).toUpperCase().startsWith("ACTION:")) {
+                            st.partial.append(completed);
+                            writeNdjson(out, new JsonWriter().object().field("type", "delta")
+                                    .field("text", completed).end().toString());
+                        }
+                    }
+                    String rem = lineBuf.toString();
+                    String up = Companion.unwrap(rem).toUpperCase();
+                    if (!rem.isEmpty() && !"ACTION:".startsWith(up) && !up.startsWith("ACTION:")) {
+                        lineBuf.setLength(0);
+                        st.partial.append(rem);
+                        writeNdjson(out, new JsonWriter().object().field("type", "delta")
+                                .field("text", rem).end().toString());
+                    }
+                });
+                if (!st.handle.stopped && lineBuf.length() > 0) {
+                    String tail = lineBuf.toString();
+                    if (!Companion.unwrap(tail).toUpperCase().startsWith("ACTION:")) {
+                        st.partial.append(tail);
+                        writeNdjson(out, new JsonWriter().object().field("type", "delta")
+                                .field("text", tail).end().toString());
+                    }
+                }
+            } catch (AIServiceException e) {
+                errFallback = e.getMessage();
+            } catch (IOException clientClosed) {
+                st.handle.cancel();
+            }
+
+            if (st.handle.stopped) {
+                String partialText = Sanitizer.cleanKeepLines(st.partial.toString(), 1200);
+                if (partialText.isEmpty()) {
+                    partialText = "(stopped)";
+                }
+                ChatStore.Message savedMsg;
+                AppLock.lock();
+                try {
+                    app.getCompanion().logStopped(u, partialText);
+                    savedMsg = store.appendMessage(u.getUsername(), session.id, "assistant", partialText,
+                            "stopped", "AI", "Stopped by user", "[]", nowStamp());
+                } finally {
+                    AppLock.unlock();
+                }
+                try {
+                    JsonWriter dj = new JsonWriter().object().field("type", "stopped")
+                            .field("seq", savedMsg.seq).field("text", partialText)
+                            .field("status", "stopped").field("source", "AI");
+                    aiJson(dj, u);
+                    writeNdjson(out, dj.end().toString());
+                } catch (IOException ignored) {
+                    // client aborted fetch socket directly
+                }
+                return;
+            }
+
+            Companion.Reply reply;
+            boolean compressed = false;
+            String compressedSummary = session.memorySummary;
+            ChatStore.Message savedMsg;
+            AppLock.lock();
+            try {
+                if (errFallback != null) {
+                    reply = app.getCompanion().logged(u, "chat",
+                            app.getCompanion().ruleChat(u, said, summary, today, errFallback));
+                } else {
+                    reply = app.getCompanion().finalizeAiReply(u, allowed.toString(), summary, said, raw, today, true);
+                }
+                String pj = proposalsToJsonString(reply.getProposals());
+                savedMsg = store.appendMessage(u.getUsername(), session.id, "assistant", reply.getText(),
+                        "done", reply.getSource(), reply.getNote() == null ? "" : reply.getNote(), pj, nowStamp());
+                ChatStore.Message[] after = store.listUncompressedMessages(session.id, session.compressedUntilSeq);
+                if (after.length >= 12) {
+                    int keep = 4;
+                    int n = after.length - keep;
+                    ChatStore.Message[] slice = new ChatStore.Message[n];
+                    System.arraycopy(after, 0, slice, 0, n);
+                    compressedSummary = app.getCompanion().compressMessages(u, session.memorySummary, slice, today);
+                    store.saveCompression(u.getUsername(), session.id, compressedSummary, slice[n - 1].seq, nowStamp());
+                    compressed = true;
+                }
+            } finally {
+                AppLock.unlock();
+            }
+            JsonWriter dj = replyJson(new JsonWriter().object().field("type", "done").field("seq", savedMsg.seq)
+                    .field("status", "done").field("compressed", compressed)
+                    .field("memorySummary", compressedSummary), reply).name("proposals");
+            proposalsJson(dj, reply.getProposals());
+            aiJson(dj, u);
+            writeNdjson(out, dj.end().toString());
+        } finally {
+            removeStream(st);
+        }
+    }
+
+    private void streamFixedReply(OutputStream out, User u, String sessionId, Companion.Reply reply, ActiveStream st)
+            throws IOException {
+        String text = reply.getText();
+        int i = 0;
+        while (i < text.length() && !st.handle.stopped) {
+            int next = Math.min(text.length(), i + 14);
+            while (next < text.length() && text.charAt(next) != ' ') {
+                next++;
+            }
+            if (next < text.length()) {
+                next++;
+            }
+            String chunk = text.substring(i, next);
+            st.partial.append(chunk);
+            try {
+                writeNdjson(out, new JsonWriter().object().field("type", "delta").field("text", chunk).end().toString());
+            } catch (IOException e) {
+                st.handle.cancel();
+                break;
+            }
+            i = next;
+        }
+        String finalText = st.handle.stopped ? Sanitizer.cleanKeepLines(st.partial.toString(), 1200) : text;
+        String status = st.handle.stopped ? "stopped" : "done";
+        String pj = st.handle.stopped ? "[]" : proposalsToJsonString(reply.getProposals());
+        ChatStore.Message savedMsg;
+        AppLock.lock();
+        try {
+            savedMsg = app.getChatStore().appendMessage(u.getUsername(), sessionId, "assistant", finalText, status,
+                    reply.getSource(), reply.getNote() == null ? "" : reply.getNote(), pj, nowStamp());
+        } finally {
+            AppLock.unlock();
+        }
+        try {
+            JsonWriter dj = replyJson(new JsonWriter().object()
+                    .field("type", st.handle.stopped ? "stopped" : "done")
+                    .field("seq", savedMsg.seq).field("status", status), reply).name("proposals");
+            proposalsJson(dj, st.handle.stopped ? new Companion.Proposal[0] : reply.getProposals());
+            aiJson(dj, u);
+            writeNdjson(out, dj.end().toString());
+        } catch (IOException ignored) {
+            // client closed socket
+        }
+    }
+
+    private static void writeNdjson(OutputStream out, String jsonLine) throws IOException {
+        out.write((jsonLine + "\n").getBytes(StandardCharsets.UTF_8));
+        out.flush();
     }
 
     // ---------------------------------------------------------------- reports
@@ -737,9 +1179,10 @@ final class StudentApi {
     private ApiReply report(ApiRequest r, User u, boolean wrap) throws ApiException {
         YearMonth now = YearMonth.from(app.today());
         YearMonth month = now;
-        if (!r.raw("month").isBlank()) {
+        String rawMonth = !r.raw("month").isBlank() ? r.raw("month").trim() : r.query("month").trim();
+        if (!rawMonth.isEmpty()) {
             try {
-                month = YearMonth.parse(r.raw("month").trim());
+                month = YearMonth.parse(rawMonth);
             } catch (RuntimeException e) {
                 throw new ApiException(400, "Use a month like " + now + ".");
             }
@@ -768,6 +1211,16 @@ final class StudentApi {
             throw new ApiException(500, "Could not save the report.");
         }
         return ApiReply.ok(j.field("month", month.toString()).field("text", text).end());
+    }
+
+    private ApiReply reportDownload(ApiRequest r, User u) throws ApiException {
+        boolean wrap = "wrap".equalsIgnoreCase(r.query("kind"));
+        ApiReply built = report(r, u, wrap);
+        String body = built.getBody();
+        String text = JsonText.stringValue(body, "text", 0);
+        String month = JsonText.stringValue(body, "month", 0);
+        String fileName = u.getUsername() + (wrap ? "-spendwrap-" : "-report-") + month + ".txt";
+        return ApiReply.download(fileName, text == null ? "" : text);
     }
 
     ApiReply password(ApiRequest r, User u) throws ApiException {
