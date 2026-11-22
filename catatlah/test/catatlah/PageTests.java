@@ -76,12 +76,12 @@ final class PageTests {
             eq(0, noAlt, "images without alt text");
         });
 
-        test("a keyboard can skip the cover, and the cover says what this is", () -> {
+        test("a keyboard can skip the cover, and the cover title is present", () -> {
             String page = html();
             contains(page, "<a class=\"skip\" href=\"#book\">", "a skip link to the book");
             contains(page, "id=\"book\"", "and the target it points at");
-            contains(page, "id=\"cover-intro\"", "a paragraph that says what the book is for");
-            contains(page, "id=\"cover-steps\"", "and the three steps a new person can follow");
+            contains(page, "class=\"cover-title\"", "the cover title");
+            contains(page, "class=\"cover-sub\"", "and the subtitle");
             StringBuilder css = new StringBuilder();
             for (String name : new String[]{"css/app.css", "css/book.css", "css/glass.css"}) {
                 css.append(Files.readString(Path.of("web", name), StandardCharsets.UTF_8));

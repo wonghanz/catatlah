@@ -82,13 +82,13 @@ button, input, textarea { font: inherit; color: inherit; }
   100% { transform: rotateY(-106deg) translateZ(0); opacity: 0; }
 }
 .foil-border { position: absolute; inset: 18px; border: 2px solid rgba(220,168,66,.55); border-radius: 8px 12px 12px 8px; pointer-events: none; }
-.emblem { font-size: 32px; line-height: 1; margin: auto 0 4px; color: #DCA842; }
+.emblem { font-size: 38px; line-height: 1; margin: auto 0 6px; color: #DCA842; }
 .cover-title {
-  margin: 0; font-size: 36px; line-height: 1.15; letter-spacing: .12em; font-weight: 700;
+  margin: 0; font-size: 40px; line-height: 1.15; letter-spacing: .12em; font-weight: 700;
   background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.cover-sub { margin: 2px 0 10px; font-style: italic; color: #E6CFA6; }
-.cover-note { margin: 10px 0 auto; font-size: 13px; color: #D9C3A0; max-width: 28ch; }
+.cover-sub { margin: 4px 0 20px; font-style: italic; color: #E6CFA6; }
+.cover-note { margin: 18px 0 auto; font-size: 13px; color: #D9C3A0; max-width: 28ch; }
 
 .foil-button {
   border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer;

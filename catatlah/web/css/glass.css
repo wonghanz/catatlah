@@ -3,14 +3,14 @@
    adding only paper-safe polish, the ink-glass active nav capsule, and the guided tour overlay. */
 
 /* ---------- cover & button polish ---------- */
-.auth-tabs { gap: 10px; margin-bottom: 10px; }
-.auth-tab { min-height: 40px; transition: background .2s, color .2s, border-color .2s; }
+.auth-tabs { gap: 10px; margin-bottom: 14px; }
+.auth-tab { min-height: 42px; transition: background .2s, color .2s, border-color .2s; }
 .auth-tab:hover { background: rgba(220, 168, 66, .12); }
 .auth-tab.active { background: rgba(220, 168, 66, .22); border-color: rgba(220, 168, 66, .65); color: #FAD984; }
-.auth-form .icon-field { margin: 0 0 8px; }
-.auth-form .foil-button { margin-top: 4px; }
-.demo-button { margin-top: 10px; }
-.auth-error { margin-top: 8px; }
+.auth-form .icon-field { margin: 0 0 12px; }
+.auth-form .foil-button { margin-top: 6px; }
+.demo-button { margin-top: 14px; }
+.auth-error { margin-top: 10px; }
 
 .foil-button {
   box-shadow: 0 4px 14px rgba(181, 138, 74, .32), inset 0 1px 0 rgba(255, 255, 255, .45);
