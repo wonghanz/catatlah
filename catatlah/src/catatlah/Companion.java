@@ -141,6 +141,10 @@ public class Companion {
         return ai.decisionStatus();
     }
 
+    public AIHelper getAi() {
+        return ai;
+    }
+
     /** Refines "Other" using Laya System-1 when Decision AI is enabled; otherwise returns the given category. */
     public String refineCategory(String text, String currentCategory) {
         return refineCategory(null, text, currentCategory, null);
@@ -164,28 +168,64 @@ public class Companion {
                 DAY_MILLIS, System.currentTimeMillis());
     }
 
-    // ---------------------------------------------------------------- chat
+    /** Runs Laya triage off AppLock, respecting the daily decision cap. */
+    AIHelper.Decision triageForUser(User user, String said) {
+        return mayCallDecision(user) ? AppLock.offLock(() -> ai.triageChat(said)) : null;
+    }
 
-    public Reply chat(User user, String facts, String summary, String message, LocalDate today) {
-        String said = Sanitizer.clean(message, 300);
-        AIHelper.Decision triage = mayCallDecision(user) ? AppLock.offLock(() -> ai.triageChat(said)) : null;
-        if (triage != null && triage.injectionScore >= 0.65) {
-            return logged(user, "chat", new Reply(summary, "BLOCKED",
-                    "Laya System-1 flagged potential prompt injection.", new Proposal[0]));
+    // ---------------------------------------------------------------- chat & context window
+
+    /** Detects an explicit memo ("remember ...", "记住 ...", "备忘 ...") in a user message, or null. */
+    public static String extractMemo(String message) {
+        if (message == null) {
+            return null;
         }
-        if (triage != null && "out_of_scope_or_abuse".equals(triage.intent) && triage.intentConfidence >= 0.75) {
-            return logged(user, "chat", ruleChat(user, said, summary, today, "Laya System-1 routed as out of scope"));
+        String clean = Sanitizer.clean(message, 200);
+        String lower = clean.toLowerCase();
+        String[] prefixes = {"remember:", "remember ", "note:", "note that ", "memo:", "备忘:", "备忘：", "记住:", "记住：", "记住"};
+        for (String p : prefixes) {
+            if (lower.startsWith(p)) {
+                String body = clean.substring(p.length()).trim();
+                return body.length() >= 3 ? body : null;
+            }
         }
-        String why = whyNoAi(user, today);
-        if (why != null) {
-            return logged(user, "chat", ruleChat(user, said, summary, today, why));
+        return null;
+    }
+
+    public String buildContextPrompt(String facts, String memorySummary, ChatStore.Memo[] memos,
+                                     ChatStore.Message[] contextMsgs, String said, AIHelper.Decision triage,
+                                     LocalDate today) {
+        StringBuilder extra = new StringBuilder();
+        if (triage != null) {
+            extra.append("\nLaya triage: intent=").append(triage.intent).append(", mood=").append(triage.sentiment);
         }
-        String triageNote = triage == null ? ""
-                : "\nLaya triage: intent=" + triage.intent + ", mood=" + triage.sentiment;
-        String prompt = "You are the CATATLAH ledger companion for a student in Malaysia. Reply in the same "
+        if (memos != null && memos.length > 0) {
+            extra.append("\nUSER MEMOS:");
+            int lim = Math.min(8, memos.length);
+            for (int i = 0; i < lim; i++) {
+                extra.append("\n- ").append(Sanitizer.clean(memos[i].memo, 140));
+            }
+        }
+        if (memorySummary != null && !memorySummary.isBlank()) {
+            extra.append("\nEARLIER CONVERSATION SUMMARY:\n").append(Sanitizer.cleanKeepLines(memorySummary, 900));
+        }
+        if (contextMsgs != null && contextMsgs.length > 0) {
+            extra.append("\nRECENT CONVERSATION:");
+            int start = Math.max(0, contextMsgs.length - 10);
+            for (int i = start; i < contextMsgs.length; i++) {
+                ChatStore.Message m = contextMsgs[i];
+                extra.append("\n").append(m.role).append(": ")
+                        .append(Sanitizer.clean(m.content, 240));
+                if ("stopped".equals(m.status)) {
+                    extra.append(" [stopped]");
+                }
+            }
+        }
+        return "You are the CATATLAH ledger companion for a student in Malaysia. Reply in the same "
                 + "language as the user (English, Malay or Chinese), in at most 4 short sentences.\n"
                 + "Rules:\n"
-                + "- Use only numbers that appear in FACTS or in the USER MESSAGE. Never invent or estimate amounts.\n"
+                + "- Use only numbers that appear in FACTS, USER MEMOS, RECENT CONVERSATION, or in the USER MESSAGE. "
+                + "Never invent or estimate amounts.\n"
                 + "- Do not add up or work out new amounts yourself: every total, balance and percentage you need "
                 + "is already in FACTS, so copy it exactly.\n"
                 + "- Do not recommend any specific investment, loan or financial product.\n"
@@ -197,13 +237,27 @@ public class Companion {
                 + "ACTION: SET_CASH | amount\n"
                 + "Categories: " + String.join(", ", CATEGORIES) + ". Today is " + today + ".\n"
                 + "Only suggest an ACTION when the user clearly asks to record something.\n\n"
-                + "FACTS:\n<data>\n" + facts + triageNote + "\n</data>\n\nUSER MESSAGE:\n<data>\n" + said + "\n</data>";
-        String raw;
-        try {
-            raw = AppLock.offLockAi(() -> ai.ask(prompt));
-        } catch (AIServiceException e) {
-            return logged(user, "chat", ruleChat(user, said, summary, today, e.getMessage()));
+                + "FACTS:\n<data>\n" + facts + extra + "\n</data>\n\nUSER MESSAGE:\n<data>\n" + said + "\n</data>";
+    }
+
+    /** Checks quota & Laya triage before starting an AI chat; returns null when ready to call LLM. */
+    Reply preflightChat(User user, String summary, String said, AIHelper.Decision triage, LocalDate today) {
+        if (triage != null && triage.injectionScore >= 0.65) {
+            return logged(user, "chat", new Reply(summary, "BLOCKED",
+                    "Laya System-1 flagged potential prompt injection.", new Proposal[0]));
         }
+        if (triage != null && "out_of_scope_or_abuse".equals(triage.intent) && triage.intentConfidence >= 0.75) {
+            return logged(user, "chat", ruleChat(user, said, summary, today, "Laya System-1 routed as out of scope"));
+        }
+        String why = whyNoAi(user, today);
+        if (why != null) {
+            return logged(user, "chat", ruleChat(user, said, summary, today, why));
+        }
+        return null;
+    }
+
+    Reply finalizeAiReply(User user, String allowedNumbers, String summary, String said, String raw,
+                          LocalDate today, boolean logReply) {
         StringBuilder words = new StringBuilder();
         Proposal[] found = new Proposal[4];
         int count = 0;
@@ -225,8 +279,6 @@ public class Companion {
             }
         }
         if (count == 0 && dropped == 0) {
-            // The model does not always write the ACTION line. When the person plainly typed an entry with an
-            // amount, Java reads it the same way as with AI off, so "record lunch RM 9.90" always gives a card.
             Proposal typed = typedEntry(said, today);
             if (typed != null) {
                 if ("ADD_EXPENSE".equals(typed.getKind())) {
@@ -245,13 +297,78 @@ public class Companion {
         if (text.isEmpty()) {
             text = proposals.length > 0 ? "Here is what I can record for you:" : summary;
         }
-        String[] unknown = NumberCheck.unknownNumbers(text, facts + " " + said + " " + today);
+        String[] unknown = NumberCheck.unknownNumbers(text, allowedNumbers);
+        Reply reply;
         if (unknown.length > 0) {
-            return logged(user, "chat", new Reply(summary, "BLOCKED",
+            reply = new Reply(summary, "BLOCKED",
                     "The AI reply used numbers that are not in your ledger (" + String.join(", ", unknown)
-                            + "), so here are your own figures.", proposals));
+                            + "), so here are your own figures.", proposals);
+        } else {
+            reply = new Reply(text, "AI", note, proposals);
         }
-        return logged(user, "chat", new Reply(text, "AI", note, proposals));
+        return logReply ? logged(user, "chat", reply) : reply;
+    }
+
+    /** Compresses older conversation messages into a short memory summary (AI when ready, else rule compaction). */
+    public String compressMessages(User user, String prevSummary, ChatStore.Message[] oldMsgs, LocalDate today) {
+        StringBuilder transcript = new StringBuilder();
+        if (prevSummary != null && !prevSummary.isBlank()) {
+            transcript.append("Previous memory: ").append(Sanitizer.cleanKeepLines(prevSummary, 400)).append('\n');
+        }
+        for (ChatStore.Message m : oldMsgs) {
+            transcript.append(m.role).append(": ").append(Sanitizer.clean(m.content, 160)).append('\n');
+        }
+        if (ai.isReady() && usage.tryUse(user, today)) {
+            String prompt = "Summarize this ledger chat history into at most 4 concise bullet points (keep user goals, "
+                    + "questions, decisions, and exact RM amounts already stated; never invent new numbers):\n<data>\n"
+                    + transcript + "\n</data>";
+            try {
+                String out = Sanitizer.cleanKeepLines(AppLock.offLockAi(() -> ai.ask(prompt)), 800);
+                if (!out.isEmpty() && NumberCheck.unknownNumbers(out, transcript.toString()).length == 0) {
+                    return out;
+                }
+            } catch (AIServiceException ignored) {
+                // fall through to deterministic summary
+            }
+        }
+        // Deterministic fallback compression
+        StringBuilder fb = new StringBuilder();
+        if (prevSummary != null && !prevSummary.isBlank()) {
+            fb.append(Sanitizer.cleanKeepLines(prevSummary, 300));
+        }
+        for (ChatStore.Message m : oldMsgs) {
+            if ("user".equals(m.role)) {
+                if (fb.length() > 0) {
+                    fb.append(" | ");
+                }
+                fb.append(Sanitizer.clean(m.content, 80));
+                if (fb.length() > 750) {
+                    break;
+                }
+            }
+        }
+        return Sanitizer.cleanKeepLines(fb.toString(), 800);
+    }
+
+    void logStopped(User user, String partialText) {
+        log.save(user.getUsername(), "chat", "STOPPED", Sanitizer.clean(partialText, 400));
+    }
+
+    public Reply chat(User user, String facts, String summary, String message, LocalDate today) {
+        String said = Sanitizer.clean(message, 300);
+        AIHelper.Decision triage = triageForUser(user, said);
+        Reply blocked = preflightChat(user, summary, said, triage, today);
+        if (blocked != null) {
+            return blocked;
+        }
+        String prompt = buildContextPrompt(facts, "", new ChatStore.Memo[0], new ChatStore.Message[0], said, triage, today);
+        String raw;
+        try {
+            raw = AppLock.offLockAi(() -> ai.ask(prompt));
+        } catch (AIServiceException e) {
+            return logged(user, "chat", ruleChat(user, said, summary, today, e.getMessage()));
+        }
+        return finalizeAiReply(user, facts + " " + said + " " + today, summary, said, raw, today, true);
     }
 
     /** Words that show the person wants something written down, in English, Malay and Chinese. */
@@ -480,7 +597,7 @@ public class Companion {
      * Saves the reply that was shown. For BLOCKED replies the reason (which numbers were not in the ledger)
      * is kept with it, so the log shows why the AI's words were replaced.
      */
-    private Reply logged(User user, String feature, Reply reply) {
+    Reply logged(User user, String feature, Reply reply) {
         String shown = reply.getText();
         if (reply.getSource().equals("BLOCKED") && reply.getNote() != null) {
             shown = shown + " [why: " + reply.getNote() + "]";
