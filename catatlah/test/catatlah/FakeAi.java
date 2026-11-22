@@ -15,7 +15,9 @@ final class FakeAi implements AutoCloseable {
     private final HttpServer server;
     volatile int status = 200;
     volatile String body = "{}";
+    volatile String contentType = "application/json";
     volatile int delayMs = 0;
+    volatile int chunkDelayMs = 0;
     volatile String lastBody = "";
     volatile String lastAuth = "";
     volatile String lastGoogKey = "";
@@ -51,14 +53,33 @@ final class FakeAi implements AutoCloseable {
                 }
             }
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.getResponseHeaders().add("Content-Type", contentType);
             try {
-                exchange.sendResponseHeaders(status, bytes.length);
-                try (OutputStream out = exchange.getResponseBody()) {
-                    out.write(bytes);
+                if (contentType.startsWith("text/event-stream")) {
+                    exchange.sendResponseHeaders(status, 0);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        String[] lines = body.split("\n", -1);
+                        for (String line : lines) {
+                            out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                            out.flush();
+                            if (chunkDelayMs > 0 && line.isEmpty()) {
+                                try {
+                                    Thread.sleep(chunkDelayMs);
+                                } catch (InterruptedException ie) {
+                                    Thread.currentThread().interrupt();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    exchange.sendResponseHeaders(status, bytes.length);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        out.write(bytes);
+                    }
                 }
             } catch (IOException e) {
-                // the client gave up (timeout test)
+                // the client gave up (timeout or stop test)
             }
         });
         server.start();
@@ -71,12 +92,30 @@ final class FakeAi implements AutoCloseable {
     /** OpenAI-style reply carrying this text. */
     void replyOpenAi(String text) {
         status = 200;
+        contentType = "application/json";
+        chunkDelayMs = 0;
         body = "{\"id\":\"x\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":"
                 + JsonText.quote(text) + "},\"finish_reason\":\"stop\"}]}";
     }
 
+    /** OpenAI-style SSE stream carrying chunks. */
+    void replyOpenAiStream(int delayPerChunkMs, String... chunks) {
+        status = 200;
+        contentType = "text/event-stream";
+        chunkDelayMs = delayPerChunkMs;
+        StringBuilder sb = new StringBuilder();
+        for (String c : chunks) {
+            sb.append("data: {\"choices\":[{\"delta\":{\"content\":")
+                    .append(JsonText.quote(c)).append("}}]}\n\n");
+        }
+        sb.append("data: [DONE]\n\n");
+        body = sb.toString();
+    }
+
     void replyGemini(String text) {
         status = 200;
+        contentType = "application/json";
+        chunkDelayMs = 0;
         body = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":" + JsonText.quote(text)
                 + "}],\"role\":\"model\"}}]}";
     }
@@ -84,15 +123,34 @@ final class FakeAi implements AutoCloseable {
     /** Anthropic-style reply: a thinking block first (as GLM models send), then the text. */
     void replyAnthropic(String text) {
         status = 200;
+        contentType = "application/json";
+        chunkDelayMs = 0;
         body = "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"test-model\","
                 + "\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user said \\\"text\\\" so...\"},"
                 + "{\"type\": \"text\", \"text\": " + JsonText.quote(text) + "}],"
                 + "\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":5,\"output_tokens\":3}}";
     }
 
+    /** Anthropic-style SSE stream carrying chunks. */
+    void replyAnthropicStream(int delayPerChunkMs, String... chunks) {
+        status = 200;
+        contentType = "text/event-stream";
+        chunkDelayMs = delayPerChunkMs;
+        StringBuilder sb = new StringBuilder();
+        sb.append("event: message_start\ndata: {\"type\":\"message_start\"}\n\n");
+        for (String c : chunks) {
+            sb.append("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":")
+                    .append(JsonText.quote(c)).append("}}\n\n");
+        }
+        sb.append("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n");
+        body = sb.toString();
+    }
+
     /** Laya System-1 triage response. */
     void replyLayaTriage(String intent, double intentConf, double injScore, String sentiment) {
         status = 200;
+        contentType = "application/json";
+        chunkDelayMs = 0;
         body = "{\"model\":\"laya-rl-agent\",\"answers\":{"
                 + "\"intent\":{\"type\":\"choice\",\"choice\":" + JsonText.quote(intent)
                 + ",\"answer_confidence\":" + intentConf + "},"
@@ -104,6 +162,8 @@ final class FakeAi implements AutoCloseable {
     /** Laya System-1 category classification response. */
     void replyLayaCategory(String category, double conf) {
         status = 200;
+        contentType = "application/json";
+        chunkDelayMs = 0;
         body = "{\"model\":\"laya-rl-agent\",\"answers\":{"
                 + "\"category\":{\"type\":\"choice\",\"choice\":" + JsonText.quote(category)
                 + ",\"answer_confidence\":" + conf + "}"

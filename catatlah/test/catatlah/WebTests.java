@@ -353,6 +353,11 @@ final class WebTests {
                 Resp rep = aina.post("/api/report", json("month", "2026-11"));
                 contains(rep.body, "Money out", "report");
                 check(Files.exists(root.resolve("data").resolve("reports").resolve("aina-report-2026-11.txt")), "file");
+                Resp dl = aina.get("/api/report/download?kind=report&month=2026-11");
+                eq(200, dl.status, "download 200");
+                contains(dl.type, "text/plain", "text/plain");
+                contains(dl.disposition, "aina-report-2026-11.txt", "attachment filename");
+                contains(dl.body, "Money out", "download body");
                 Resp w = aina.post("/api/wrap", json("month", "2026-11"));
                 contains(w.body, "SPEND WRAP", "wrap");
                 eq(400, aina.post("/api/report", json("month", "2099-01")).status, "future month");
@@ -375,6 +380,76 @@ final class WebTests {
                 String log = Files.readString(root.resolve("data").resolve("ai_log.txt"), StandardCharsets.UTF_8);
                 contains(log, "|aina|chat|AI|", "logged");
                 contains(log, "|aina|chat|BLOCKED|", "logged");
+            });
+            test("streaming chat, stop, regenerate, memos and memory compression", () -> {
+                Resp sess0 = aina.get("/api/chat/sessions");
+                eq(200, sess0.status, sess0.body);
+                String sid = JsonText.stringValue(sess0.body, "id", 0);
+                check(sid != null && !sid.isEmpty(), "default session created");
+
+                fake.replyOpenAiStream(0, "You ", "spent ", "RM 0.00 ", "today.");
+                Resp st1 = aina.post("/api/companion/stream", json("sessionId", sid, "message", "how much today?"));
+                eq(200, st1.status, st1.body);
+                contains(st1.body, "\"type\":\"start\"", "stream start event");
+                contains(st1.body, "\"type\":\"delta\",\"text\":\"You \"", "delta event");
+                contains(st1.body, "\"type\":\"done\"", "stream done event");
+
+                // Add a memo + verify persistence
+                Resp memoAdd = aina.post("/api/chat/memos", json("action", "add", "sessionId", sid, "memo", "Payday 28th"));
+                eq(200, memoAdd.status, memoAdd.body);
+                contains(memoAdd.body, "Payday 28th", "memo stored");
+
+                // Regenerate deletes the last assistant turn and returns the preceding prompt
+                Resp reg = aina.post("/api/companion/regenerate", json("sessionId", sid));
+                eq(200, reg.status, reg.body);
+                contains(reg.body, "\"prompt\":\"how much today?\"", "preceding user prompt");
+                fake.replyOpenAiStream(0, "Regenerated ", "answer.");
+                Resp st2 = aina.post("/api/companion/stream",
+                        "{\"sessionId\":" + JsonText.quote(sid) + ",\"message\":\"how much today?\",\"reuseLastUser\":true}");
+                eq(200, st2.status, st2.body);
+                contains(st2.body, "Regenerated answer.", "regenerated reply");
+
+                // Another turn so we have >= 4 uncompressed messages, then compress
+                fake.replyOpenAiStream(0, "Noted ");
+                eq(200, aina.post("/api/companion/stream", json("sessionId", sid, "message", "remember my payday is 28th")).status,
+                        "second turn");
+                fake.replyOpenAi("Student asked about today spending and set payday to 28th.");
+                Resp comp = aina.post("/api/chat/compress", json("sessionId", sid));
+                eq(200, comp.status, comp.body);
+                contains(comp.body, "\"compressed\":true", "compressed");
+
+                // Start a slow stream and stop it mid-flight via /api/companion/stop
+                fake.replyOpenAiStream(120, "Part1 ", "Part2 ", "Part3 ", "Part4 ", "Part5 ");
+                java.net.URL u = java.net.URI.create("http://127.0.0.1:" + port + "/api/companion/stream").toURL();
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) u.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setRequestProperty("Cookie", WebServer.COOKIE + "=" + aina.cookie);
+                try (OutputStream out = conn.getOutputStream()) {
+                    out.write(json("sessionId", sid, "message", "tell me more").getBytes(StandardCharsets.UTF_8));
+                }
+                StringBuilder ndjson = new StringBuilder();
+                try (java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    boolean sentStop = false;
+                    while ((line = br.readLine()) != null) {
+                        ndjson.append(line).append("\n");
+                        if (!sentStop && line.contains("\"type\":\"delta\"")) {
+                            String streamId = JsonText.stringValue(ndjson.toString(), "streamId", 0);
+                            Resp stopRes = aina.post("/api/companion/stop", json("streamId", streamId));
+                            eq(200, stopRes.status, stopRes.body);
+                            contains(stopRes.body, "\"stopped\":true", "stop signal sent");
+                            sentStop = true;
+                        }
+                    }
+                } finally {
+                    conn.disconnect();
+                }
+                contains(ndjson.toString(), "\"type\":\"stopped\"", "stopped event emitted");
+                Resp after = aina.get("/api/chat/sessions?sessionId=" + sid);
+                contains(after.body, "\"status\":\"stopped\"", "stopped message persisted in session");
             });
 
             suite("Web: sessions and passwords");

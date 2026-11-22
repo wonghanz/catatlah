@@ -307,6 +307,53 @@ final class AiTests {
                     check(!e.getMessage().contains("laya-key-5678"), "decision key redacted");
                 }
             });
+
+            suite("SQLite ChatStore & SSE Streaming");
+            test("ChatStore persists sessions, messages, memos, compression and regenerate", () -> {
+                ChatStore store = new ChatStore(dir.resolve("chat-test.db"));
+                ChatStore.Session s1 = store.ensureSession("aina", "", "2026-11-20T10:00:00");
+                check(s1 != null && !s1.id.isEmpty(), "default session created");
+                store.appendMessage("aina", s1.id, "user", "hi", "done", "", "", "[]", "2026-11-20T10:00:01");
+                store.appendMessage("aina", s1.id, "assistant", "hello there", "stopped", "AI", "", "[]",
+                        "2026-11-20T10:00:02");
+                eq(2, store.listMessages(s1.id).length, "two messages saved");
+                store.addMemo("aina", s1.id, "Payday is on 28th", "2026-11-20T10:00:03");
+                ChatStore.Memo[] memos = store.listMemos("aina");
+                eq(1, memos.length, "one memo");
+                eq("Payday is on 28th", memos[0].memo, "memo text");
+                String prompt = store.deleteLastAssistantForRegenerate("aina", s1.id);
+                eq("hi", prompt, "regenerate returns preceding user message");
+                eq(1, store.listMessages(s1.id).length, "assistant message deleted");
+                store.appendMessage("aina", s1.id, "assistant", "hi again", "done", "AI", "", "[]", "2026-11-20T10:00:04");
+                ChatStore.Message[] all = store.listUncompressedMessages(s1.id, 0);
+                eq(2, all.length, "two uncompressed");
+                store.saveCompression("aina", s1.id, "User said hi", all[0].seq, "2026-11-20T10:00:05");
+                ChatStore.Session reloaded = store.findSession("aina", s1.id);
+                eq("User said hi", reloaded.memorySummary, "summary saved");
+                eq(1, store.listUncompressedMessages(s1.id, reloaded.compressedUntilSeq).length, "only tail left");
+                store.deleteMemo("aina", memos[0].id);
+                eq(0, store.listMemos("aina").length, "memo deleted");
+            });
+            test("AIHelper askStream delivers deltas and supports cancel()", () -> {
+                AIHelper anthro = new AIHelper(AIConfig.load(fake.config(dir, "anthropic", 5)));
+                fake.replyAnthropicStream(0, "Hello ", "student", "!");
+                StringBuilder got = new StringBuilder();
+                String full = anthro.askStream("hello", new AIHelper.StreamHandle(), got::append);
+                eq("Hello student!", full, "assembled full text");
+                eq("Hello student!", got.toString(), "chunks concatenated");
+
+                fake.replyAnthropicStream(60, "One ", "Two ", "Three ", "Four ");
+                StringBuilder partial = new StringBuilder();
+                AIHelper.StreamHandle handle = new AIHelper.StreamHandle();
+                String stopped = anthro.askStream("slow", handle, chunk -> {
+                    partial.append(chunk);
+                    if (partial.length() >= 4) {
+                        handle.cancel();
+                    }
+                });
+                check(handle.stopped, "handle marked stopped");
+                check(stopped.length() < "One Two Three Four ".length(), "cancelled before end: " + stopped);
+            });
         } finally {
             TestRunner.deleteTree(dir);
         }
