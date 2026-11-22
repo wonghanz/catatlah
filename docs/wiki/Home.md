@@ -92,7 +92,7 @@ CATATLAH runs on **JDK 17+ with zero external libraries** (`javax`/`java.*` stan
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart TB
     subgraph L1["Layer 1 · Dual Frontends"]
-        WEB["Web Book SPA (web/index.html, app.js, pen.js, book.css)<br/>7 Chapters · Frosted Glass Nav · Streaming Cursor · Stop/Regenerate"]
+        WEB["Web Book SPA (index.html, web/js/app.js, pen.js, book.css)<br/>7 Chapters · Frosted Glass Nav · Streaming Cursor · Stop/Regenerate"]
         CLI["Terminal UI (ConsoleUI + StudentMenu)<br/>java -jar catatlah.jar --console (Scanner Text Menu)"]
     end
 

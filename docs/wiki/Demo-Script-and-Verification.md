@@ -38,5 +38,5 @@ Measured on a seeded **500-entry** book (`120` requests per route on `127.0.0.1`
 ## 3. Verification Summary
 
 - **Compiler Strictness:** Compiled cleanly with `javac --release 17 -Xlint:all -Werror -encoding UTF-8`.
-- **Automated Test Suite (`catatlah.TestRunner src`):** **206 passed** across domain math, split-bill property tests (25,000+ cases), receipt OCR parsing, TOTP RFC 6238 2FA vectors, export/restore manifest checks, `ChatStore` SQLite persistence, SSE streaming + `cancel()`, and source-rule scans. *(5 platform-specific checks fail on Windows NTFS due to POSIX `setPosixFilePermissions` calls in `HardeningTests` ×4 and CRLF vs LF line endings in `config.example.txt`.)*
-- **Live Browser Verification:** End-to-end verified on `http://127.0.0.1:9000` with `0` console errors across Login, Cover animation, Today, Me Report + `.txt` download, Streaming Chat + Stop + Regenerate, Memos, and reload persistence.
+- **Automated Test Suite (`catatlah.TestRunner src`):** **211 passed, 0 failed** across domain math, split-bill property tests (25,000+ cases), receipt OCR parsing, TOTP RFC 6238 2FA vectors, export/restore manifest checks, `ChatStore` SQLite persistence, SSE streaming + `cancel()`, and source-rule scans.
+- **Live Browser Verification:** End-to-end verified on `http://127.0.0.1:8080/index.html` with `0` console errors across Login, Cover animation, Today, Me Report + `.txt` download, Streaming Chat + Stop + Regenerate, Memos, and reload persistence.

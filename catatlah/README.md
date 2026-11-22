@@ -16,7 +16,7 @@ A ledger book for Malaysian university students (**WIX1002 & FOP Hackathon 2026 
 |---|---|
 | **Backend** | Pure **Java 17+** (`58` classes). Uses the JDK's built-in `HttpServer` and `HttpURLConnection` — zero external libraries or frameworks. |
 | **Database** | Plain `.txt` files in `data/` ([FILE_FORMATS.md](FILE_FORMATS.md)) with atomic `*.tmp` → `commit.txt` save + SQLite `catatlah.db` for chat sessions/memos. |
-| **Web Book Frontend** | HTML, CSS, and plain JavaScript in `web/`: leather cover (`1.75s` right-to-left page turn), `32px` cream ruled paper, `Lora` serif typography, blue-black fountain-pen handwriting (`js/pen.js`), frosted-glass nav capsule (`css/glass.css`), and offline inline SVG icons. |
+| **Web Book Frontend** | HTML, CSS, and plain JavaScript (`index.html` + `web/`): leather cover (`1.75s` right-to-left page turn), `32px` cream ruled paper, `Lora` serif typography, blue-black fountain-pen handwriting (`web/js/pen.js`), frosted-glass nav capsule (`web/css/glass.css`), and offline inline SVG icons. |
 | **Terminal Frontend** | The exact same Java core in the terminal: `--console` gives a `Scanner` text menu (`ConsoleUI` & `StudentMenu`). |
 
 **Java decides every number and verdict.** The AI only puts the backend's decisions into words. Any AI reply that invents a number not in your ledger is blocked by `NumberCheck`.
@@ -87,7 +87,7 @@ Without a key, the app still works 100% and `Companion` falls back cleanly via `
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart LR
-    WEB["Browser (web/index.html, app.js, pen.js)"] -- "JSON / NDJSON + Strict Cookie" --> WS["WebServer -> Api -> StudentApi"]
+    WEB["Browser (index.html, web/js/app.js, pen.js)"] -- "JSON / NDJSON + Strict Cookie" --> WS["WebServer -> Api -> StudentApi"]
     CLI["ConsoleUI / StudentMenu (--console)"] --> APP["LedgerApp (AppLock + 20-Step Undo)"]
     WS --> APP
     APP --> DEC["Decisions: PurchaseCheck, SplitBill, Receivable, FirstInk, ReceiptReader, CaptureParser"]

@@ -63,7 +63,7 @@ flowchart LR
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
 flowchart TB
     subgraph L1["L1 · Dual Frontends (Same Java Core)"]
-        SPA["Web Book SPA (web/index.html, app.js, pen.js, book.css, glass.css)<br/>7 Chapters · 32px Ruled Paper · Streaming Cursor · Stop/Regenerate"]
+        SPA["Web Book SPA (index.html, web/js/app.js, pen.js, book.css, glass.css)<br/>7 Chapters · 32px Ruled Paper · Streaming Cursor · Stop/Regenerate"]
         CLI["Terminal Mode (ConsoleUI / StudentMenu)<br/>java -jar out/catatlah.jar --console (Scanner Text Menu)"]
     end
 
