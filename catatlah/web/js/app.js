@@ -1,6 +1,6 @@
 // CATATLAH web book. Talks only to the Java backend at /api (same site, cookie session).
 // Every piece of user data is written with textContent, never parsed as HTML.
-import { writeInk, thinking } from "./pen.js";
+import { writeInk, thinking, attachTypingNib } from "./pen.js";
 import { icon, iconize } from "./icons.js";
 import { startTour } from "./tour.js";
 
@@ -15,6 +15,10 @@ let me = null;
 let today = new Date().toISOString().slice(0, 10);
 let inkOn = true;
 try { inkOn = localStorage.getItem("catatlah-ink") !== "off"; } catch { /* private mode */ }
+let chatState = {
+  sessionId: "", sessions: [], messages: [], memos: [], memorySummary: "",
+  abort: null, streamId: "", stopPromise: null,
+};
 
 // ------------------------------------------------------------------ helpers
 
@@ -104,7 +108,7 @@ function entryRow(e, withActions) {
   if (withActions) {
     li.append(el("span", { class: "row-actions" },
       iconButton("edit", "Edit", () => editEntry(e)),
-      iconButton("delete", "Delete", guard(() => deleteEntry(e)))));
+      iconButton("delete", "Delete", guard(() => deleteEntry(e, li)))));
   }
   return li;
 }
@@ -147,7 +151,15 @@ async function boot() {
 
 function showCover() {
   me = null;
-  $("#book").classList.add("hidden");
+  clearTimeout(openTimer);
+  if (chatState.abort) { chatState.abort.abort(); chatState.abort = null; }
+  chatState = {
+    sessionId: "", sessions: [], messages: [], memos: [], memorySummary: "",
+    abort: null, streamId: "", stopPromise: null,
+  };
+  const book = $("#book");
+  book.classList.add("hidden");
+  book.classList.remove("revealing");
   $("#cover").classList.remove("hidden", "opening");
 }
 
@@ -174,19 +186,36 @@ function wireCover() {
   $("#register-form").addEventListener("submit", submit("/api/register"));
 }
 
+let pillAnim = null;
+let openTimer = null;
+
 function openBook(user) {
   me = user;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cover = $("#cover");
-  cover.classList.add("opening");
-  setTimeout(() => {
-    cover.classList.add("hidden");
-    $("#book").classList.remove("hidden");
-  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 520);
+  const book = $("#book");
+  clearTimeout(openTimer);
+  book.classList.remove("hidden", "revealing");
   const tabs = STUDENT_TABS;
-  clear($("#nav")).append(...tabs.map(([id, name, label]) =>
+  const pill = el("span", { class: "nav-pill", "aria-hidden": "true" });
+  clear($("#nav")).append(pill, ...tabs.map(([id, name, label]) =>
     el("button", { class: "tab", type: "button", "data-view": id, on: { click: () => go(id) } }, icon(name), label)));
   go(tabs[0][0]);
-  api("/api/tour").then((t) => { if (!t.done && me === user) setTimeout(() => tour(), 700); }).catch(() => {});
+  if (reduced) {
+    cover.classList.add("hidden");
+    requestAnimationFrame(() => moveNavPill(null, true));
+  } else {
+    requestAnimationFrame(() => {
+      moveNavPill(null, true);
+      book.classList.add("revealing");
+      cover.classList.add("opening");
+    });
+    openTimer = setTimeout(() => {
+      cover.classList.add("hidden");
+      book.classList.remove("revealing");
+    }, 1780);
+  }
+  api("/api/tour").then((t) => { if (!t.done && me === user) setTimeout(() => tour(), reduced ? 200 : 1850); }).catch(() => {});
 }
 
 /** Runs the guided tour; finishing or skipping is remembered in profiles.txt. */
@@ -202,9 +231,77 @@ const loaders = {
   chat: loadChat, me: loadMe,
 };
 
+function readPillBox(pill, nav) {
+  if (!pill || pill.style.opacity !== "1") return null;
+  const pRect = pill.getBoundingClientRect();
+  const nRect = nav.getBoundingClientRect();
+  if (pRect.width <= 0 || nRect.width <= 0) return null;
+  return {
+    left: pRect.left - nRect.left + nav.scrollLeft,
+    top: pRect.top - nRect.top + nav.scrollTop,
+    width: pRect.width,
+    height: pRect.height,
+  };
+}
+
+function moveNavPill(prevBox, instant) {
+  const nav = $("#nav");
+  const pill = nav && nav.querySelector(".nav-pill");
+  const target = nav && nav.querySelector(".tab.active");
+  if (!nav || !pill || !target || target.offsetWidth === 0) return;
+  if (pillAnim) {
+    pillAnim.cancel();
+    pillAnim = null;
+  }
+  const to = {
+    left: target.offsetLeft,
+    top: target.offsetTop,
+    width: target.offsetWidth,
+    height: target.offsetHeight,
+  };
+  pill.style.left = `${to.left}px`;
+  pill.style.top = `${to.top}px`;
+  pill.style.width = `${to.width}px`;
+  pill.style.height = `${to.height}px`;
+  pill.style.opacity = "1";
+  if (instant || !prevBox || matchMedia("(prefers-reduced-motion: reduce)").matches || typeof pill.animate !== "function") {
+    return;
+  }
+  const fromRight = prevBox.left + prevBox.width;
+  const toRight = to.left + to.width;
+  const dx = (to.left + to.width / 2) - (prevBox.left + prevBox.width / 2);
+  if (Math.abs(dx) < 2) return;
+  const dir = dx >= 0 ? 1 : -1;
+  const dist = Math.abs(to.left - prevBox.left);
+  const stretch = Math.min(24, Math.max(8, dist * 0.13));
+  const overshoot = Math.min(7, Math.max(3, dist * 0.038));
+  const rebound = Math.min(2.5, Math.max(1, dist * 0.013));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const midLeft = dir > 0
+    ? lerp(prevBox.left, to.left, 0.22)
+    : lerp(prevBox.left, to.left, 0.80) - stretch;
+  const midRight = dir > 0
+    ? lerp(fromRight, toRight, 0.80) + stretch
+    : lerp(fromRight, toRight, 0.22);
+  const midWidth = Math.max(to.width + stretch * 0.55, midRight - midLeft);
+  const segEase = "cubic-bezier(.32, .72, .24, 1)";
+  pillAnim = pill.animate([
+    { offset: 0, left: `${prevBox.left}px`, top: `${prevBox.top}px`, width: `${prevBox.width}px`, height: `${prevBox.height}px`, transform: "scaleY(1)", easing: "cubic-bezier(.42, 0, .58, 1)" },
+    { offset: 0.36, left: `${midLeft}px`, top: `${lerp(prevBox.top, to.top, 0.45)}px`, width: `${midWidth}px`, height: `${lerp(prevBox.height, to.height, 0.45)}px`, transform: "scaleY(0.935)", easing: segEase },
+    { offset: 0.68, left: `${to.left + dir * overshoot}px`, top: `${to.top}px`, width: `${Math.max(24, to.width * 0.96)}px`, height: `${to.height}px`, transform: "scaleY(1.025)", easing: segEase },
+    { offset: 0.84, left: `${to.left - dir * rebound}px`, top: `${to.top}px`, width: `${to.width * 1.015}px`, height: `${to.height}px`, transform: "scaleY(0.992)", easing: segEase },
+    { offset: 1, left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, transform: "scaleY(1)" },
+  ], { duration: 820, easing: "linear" });
+  const anim = pillAnim;
+  anim.onfinish = () => { if (pillAnim === anim) pillAnim = null; };
+}
+
 function go(id) {
+  const nav = $("#nav");
+  const prevBox = nav ? readPillBox(nav.querySelector(".nav-pill"), nav) : null;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
   document.querySelectorAll("#nav .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === id));
+  moveNavPill(prevBox, false);
   const view = $(`#view-${id}`);
   $("#page-kicker").textContent = new Date(`${today}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
   clear($("#page-title")).append(icon(view.dataset.icon), view.dataset.title);
@@ -225,6 +322,7 @@ function wireBook() {
     await api("/api/logout", {});
     showCover();
   }));
+  window.addEventListener("resize", () => moveNavPill(null, true));
   document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
   wireLedger();
   wireWrite();
@@ -306,9 +404,13 @@ function editEntry(e) {
   card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-async function deleteEntry(e) {
+async function deleteEntry(e, li) {
   if (!confirm(`Delete "${e.description}" (${e.signed})?`)) return;
   await api("/api/entries/delete", { id: e.id });
+  if (li && inkOn && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    li.classList.add("striking");
+    await new Promise((r) => setTimeout(r, 360));
+  }
   toast("Deleted · Undo to restore");
   await loadLedger();
 }
@@ -326,6 +428,7 @@ async function addEntry(body) {
 // ------------------------------------------------------------------ write
 
 function wireWrite() {
+  attachTypingNib($("#w-sentence [name=sentence]"), () => inkOn);
   document.querySelectorAll("[data-fill]").forEach((chip) => chip.addEventListener("click", () => {
     $("#w-sentence [name=sentence]").value = chip.dataset.fill;
     $("#w-sentence").requestSubmit();
@@ -366,7 +469,11 @@ function showDraft(d) {
   const card = el("div", { class: "card slip" }, el("h4", {}, icon("sparkle"), " Draft"), words, form);
   form.addEventListener("submit", guard(async () => {
     const r = await addEntry({ ...formData(form), source: "sentence" });
-    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), entryList([r.entry]));
+    const list = entryList([r.entry]);
+    const row = list.firstElementChild;
+    if (row) row.classList.add("entry-fresh");
+    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), list);
+    if (row) ink(row.querySelector(".desc"), r.entry.description);
     $("#w-sentence").reset();
   }));
   clear($("#w-draft")).append(card);
@@ -393,7 +500,11 @@ function showReceipt(r) {
     form);
   form.addEventListener("submit", guard(async () => {
     const res = await addEntry({ ...formData(form), type: "expense", source: "receipt" });
-    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), entryList([res.entry]));
+    const list = entryList([res.entry]);
+    const row = list.firstElementChild;
+    if (row) row.classList.add("entry-fresh");
+    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), list);
+    if (row) ink(row.querySelector(".desc"), res.entry.description);
     $("#w-receipt").reset();
   }));
   clear($("#w-receipt-out")).append(card);
@@ -541,31 +652,326 @@ function reminder(x) {
 
 // ------------------------------------------------------------------ companion
 
+function parseProposals(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function hydrateChat(data) {
+  chatState.sessionId = data.active ? data.active.id : "";
+  chatState.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  chatState.messages = (Array.isArray(data.messages) ? data.messages : []).map((m) => ({
+    ...m,
+    proposals: parseProposals(m.proposals ?? m.proposalsJson),
+  }));
+  chatState.memos = Array.isArray(data.memos) ? data.memos : [];
+  chatState.memorySummary = data.active && data.active.memorySummary ? data.active.memorySummary : "";
+  if (data.ai) setUsage(data.ai);
+  renderSessionControls();
+  renderChatLog();
+}
+
+function renderSessionControls() {
+  const sel = $("#c-session");
+  if (sel) {
+    clear(sel).append(...chatState.sessions.map((s) =>
+      el("option", { value: s.id, selected: s.id === chatState.sessionId }, s.title || "Chat")));
+  }
+  const memBanner = $("#c-memory");
+  if (memBanner) {
+    memBanner.textContent = chatState.memorySummary ? `Memory: ${chatState.memorySummary}` : "";
+    memBanner.classList.toggle("hidden", !chatState.memorySummary);
+  }
+  const memoList = $("#c-memo-list");
+  if (memoList) {
+    clear(memoList).append(...chatState.memos.map((m) =>
+      el("li", {},
+        el("span", {}, m.memo),
+        iconButton("delete", "Delete memo", guard(async () => {
+          const r = await api("/api/chat/memos", { action: "delete", id: m.id, sessionId: chatState.sessionId });
+          chatState.memos = Array.isArray(r.memos) ? r.memos : [];
+          renderSessionControls();
+        })))));
+  }
+}
+
+function setStreamingUi(on) {
+  const btn = $("#c-send");
+  const form = $("#c-form");
+  if (!btn || !form) return;
+  form.noValidate = on;
+  if (on) {
+    btn.type = "button";
+    btn.classList.add("c-stop");
+    btn.setAttribute("aria-label", "Stop");
+    btn.title = "Stop generation";
+    clear(btn).append(icon("stop"));
+    form.message.disabled = true;
+  } else {
+    btn.type = "submit";
+    btn.classList.remove("c-stop");
+    btn.setAttribute("aria-label", "Send");
+    btn.title = "Send";
+    clear(btn).append(icon("send"));
+    form.message.disabled = false;
+  }
+}
+
+function makeRegenRow() {
+  return el("div", { class: "regen-row" },
+    el("button", { class: "regen-btn", type: "button", on: { click: () => regenerateLast() } },
+      icon("refresh"), "重新生成 · Regenerate"));
+}
+
+function attachRegenToLastBubble() {
+  document.querySelectorAll("#c-log .regen-row").forEach((n) => n.remove());
+  const bubbles = $("#c-log").querySelectorAll(".bubble.ai");
+  const last = bubbles[bubbles.length - 1];
+  if (last) last.append(makeRegenRow());
+}
+
+function buildAiBubble(source, content, status, note) {
+  const isAi = source === "AI";
+  const who = el("span", { class: "who" }, icon(isAi ? "sparkle" : "edit"), isAi ? " AI" : " BOOK");
+  const words = el("span", { class: "ai-text" }, content || "");
+  const bubble = el("div", { class: "bubble ai" }, who, words);
+  if (status === "stopped") words.append(el("span", { class: "stopped-tag" }, "已停止 · Stopped"));
+  if (note) bubble.append(el("span", { class: "note" }, cap(note)));
+  return bubble;
+}
+
+function renderChatLog() {
+  const log = $("#c-log");
+  if (!chatState.messages.length) {
+    const hello = el("span", {});
+    clear(log).append(el("div", { class: "bubble ai" }, el("span", { class: "who" }, icon("edit"), " BOOK"), hello));
+    ink(hello, `Hi ${me.username}. Spent anything today?`);
+    return;
+  }
+  clear(log);
+  for (const m of chatState.messages) {
+    if (m.role === "user") {
+      log.append(el("div", { class: "bubble user" }, m.content));
+    } else {
+      log.append(buildAiBubble(m.source || "BOOK", m.content, m.status, m.note));
+      for (const p of parseProposals(m.proposals)) log.append(proposalCard(p));
+    }
+  }
+  if (chatState.messages[chatState.messages.length - 1]?.role === "assistant") {
+    attachRegenToLastBubble();
+  }
+  if (log.lastElementChild) log.lastElementChild.scrollIntoView({ block: "end" });
+}
+
+function stopChatStream() {
+  const streamId = chatState.streamId;
+  const ctrl = chatState.abort;
+  if (streamId) {
+    chatState.stopPromise = api("/api/companion/stop", { streamId }).catch(() => {});
+  }
+  if (ctrl) ctrl.abort();
+}
+
+async function sendChatStream(message, reuseLastUser) {
+  if (chatState.abort) return;
+  const log = $("#c-log");
+  if (!chatState.messages.length) clear(log);
+  document.querySelectorAll("#c-log .regen-row").forEach((n) => n.remove());
+  if (!reuseLastUser) {
+    chatState.messages.push({ role: "user", content: message, status: "done", proposals: [] });
+    log.append(el("div", { class: "bubble user" }, message));
+  }
+
+  const who = el("span", { class: "who" }, icon("sparkle"), " AI");
+  const textNode = document.createTextNode("");
+  const cursor = el("span", { class: "stream-cursor", "aria-hidden": "true" });
+  const words = el("span", { class: "ai-text" }, textNode, cursor);
+  const bubble = el("div", { class: "bubble ai" }, who, words);
+  log.append(bubble);
+  bubble.scrollIntoView({ behavior: "smooth", block: "end" });
+
+  const ctrl = new AbortController();
+  chatState.abort = ctrl;
+  chatState.streamId = "";
+  setStreamingUi(true);
+
+  let partial = "";
+  let finalized = false;
+  const finishStopped = (ev) => {
+    if (finalized) return;
+    finalized = true;
+    cursor.remove();
+    const text = (ev && ev.text) ? ev.text : (partial.trim() ? partial : "(stopped)");
+    textNode.nodeValue = text;
+    words.append(el("span", { class: "stopped-tag" }, "已停止 · Stopped"));
+    if (ev && ev.ai) setUsage(ev.ai);
+    chatState.messages.push({
+      seq: ev ? ev.seq : 0, role: "assistant", content: text,
+      status: "stopped", source: (ev && ev.source) || "AI", note: "", proposals: [],
+    });
+    attachRegenToLastBubble();
+    bubble.scrollIntoView({ behavior: "smooth", block: "end" });
+  };
+
+  try {
+    const res = await fetch("/api/companion/stream", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: chatState.sessionId || "", message, reuseLastUser: !!reuseLastUser }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      let msg = `Request failed (${res.status})`;
+      try { const d = await res.json(); if (d && d.error) msg = d.error; } catch { /* ignore */ }
+      if (res.status === 401) showCover();
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    const handleEvent = (line) => {
+      if (!line.trim()) return;
+      let ev;
+      try { ev = JSON.parse(line); } catch { return; }
+      if (ev.type === "start") {
+        if (ev.sessionId) chatState.sessionId = ev.sessionId;
+        chatState.streamId = ev.streamId || "";
+      } else if (ev.type === "delta") {
+        partial += ev.text || "";
+        textNode.nodeValue = partial;
+        bubble.scrollIntoView({ block: "end" });
+      } else if (ev.type === "stopped") {
+        finishStopped(ev);
+      } else if (ev.type === "done") {
+        finalized = true;
+        cursor.remove();
+        const finalText = ev.text || partial;
+        textNode.nodeValue = finalText;
+        const isAi = (ev.source || "AI") === "AI";
+        clear(who).append(icon(isAi ? "sparkle" : "edit"), isAi ? " AI" : " BOOK");
+        if (ev.note) bubble.append(el("span", { class: "note" }, cap(ev.note)));
+        if (ev.ai) setUsage(ev.ai);
+        const props = parseProposals(ev.proposals);
+        for (const p of props) log.append(proposalCard(p));
+        chatState.messages.push({
+          seq: ev.seq || 0, role: "assistant", content: finalText,
+          status: "done", source: ev.source || "BOOK", note: ev.note || "", proposals: props,
+        });
+        attachRegenToLastBubble();
+        if (ev.compressed) {
+          chatState.memorySummary = ev.memorySummary || chatState.memorySummary;
+          toast("Older messages compressed into memory ✓");
+          renderSessionControls();
+        } else if (!chatState.sessions.some((s) => s.id === chatState.sessionId)) {
+          api(`/api/chat/sessions?sessionId=${encodeURIComponent(chatState.sessionId)}`)
+            .then((d) => {
+              chatState.sessions = d.sessions || chatState.sessions;
+              chatState.memos = d.memos || chatState.memos;
+              renderSessionControls();
+            }).catch(() => {});
+        }
+        log.lastElementChild.scrollIntoView({ behavior: "smooth", block: "end" });
+      }
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) {
+        buf += decoder.decode(value, { stream: !done });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) handleEvent(line);
+      }
+      if (done) {
+        buf += decoder.decode();
+        if (buf.trim()) handleEvent(buf);
+        break;
+      }
+    }
+    if (!finalized) finishStopped(null);
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      finishStopped(null);
+    } else {
+      cursor.remove();
+      bubble.remove();
+      toast(e.message || "Chat error");
+    }
+  } finally {
+    chatState.abort = null;
+    chatState.streamId = "";
+    setStreamingUi(false);
+  }
+}
+
+async function regenerateLast() {
+  if (chatState.abort) return;
+  if (chatState.stopPromise) {
+    await chatState.stopPromise;
+    chatState.stopPromise = null;
+  }
+  try {
+    const r = await api("/api/companion/regenerate", { sessionId: chatState.sessionId });
+    if (chatState.messages.length && chatState.messages[chatState.messages.length - 1].role === "assistant") {
+      chatState.messages.pop();
+    }
+    const log = $("#c-log");
+    while (log.lastElementChild && !log.lastElementChild.classList.contains("user")) {
+      log.lastElementChild.remove();
+    }
+    await sendChatStream(r.prompt, true);
+  } catch (e) {
+    if (e.status !== 401) toast(e.message);
+  }
+}
+
 function wireChat() {
-  $("#c-form").addEventListener("submit", guard(async (ev) => {
+  $("#c-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (chatState.abort) {
+      stopChatStream();
+      return;
+    }
     const form = ev.currentTarget;
     const message = form.message.value.trim();
     if (!message) return;
     form.reset();
-    const log = $("#c-log");
-    log.append(el("div", { class: "bubble user" }, message));
-    const wait = thinking("…");
-    log.append(wait);
-    wait.scrollIntoView({ behavior: "smooth", block: "end" });
-    let r;
-    try {
-      r = await api("/api/companion", { message });
-    } finally {
-      wait.remove();
+    await sendChatStream(message, false);
+  });
+  $("#c-send").addEventListener("click", () => {
+    if ($("#c-send").classList.contains("c-stop")) stopChatStream();
+  });
+  $("#c-session").addEventListener("change", guard(async (ev) => {
+    hydrateChat(await api("/api/chat/sessions", { sessionId: ev.currentTarget.value }));
+  }));
+  $("#c-new").addEventListener("click", guard(async () => {
+    hydrateChat(await api("/api/chat/sessions", { action: "new", title: "" }));
+    $("#c-form").message.focus();
+  }));
+  $("#c-compress").addEventListener("click", guard(async () => {
+    const r = await api("/api/chat/compress", { sessionId: chatState.sessionId });
+    if (r.compressed) {
+      toast(`Compressed ${r.compressedCount} messages ✓`);
+      hydrateChat(await api(`/api/chat/sessions?sessionId=${encodeURIComponent(chatState.sessionId)}`));
+    } else {
+      toast(r.message || "Nothing to compress yet.");
     }
-    setUsage(r.ai);
-    const words = el("span", {});
-    const bubble = el("div", { class: "bubble ai" }, el("span", { class: "who" }, icon(r.source === "AI" ? "sparkle" : "edit"), r.source === "AI" ? " AI" : " BOOK"), words);
-    log.append(bubble);
-    await ink(words, r.text);
-    if (r.note) bubble.append(el("span", { class: "note" }, cap(r.note)));
-    for (const p of r.proposals) log.append(proposalCard(p));
-    log.lastElementChild.scrollIntoView({ behavior: "smooth", block: "end" });
+  }));
+  $("#c-memo-form").addEventListener("submit", guard(async (ev) => {
+    const form = ev.currentTarget;
+    const memo = form.memo.value.trim();
+    if (!memo) return;
+    const r = await api("/api/chat/memos", { action: "add", sessionId: chatState.sessionId, memo });
+    form.reset();
+    chatState.memos = Array.isArray(r.memos) ? r.memos : [];
+    renderSessionControls();
+    toast("Memo saved ✓");
   }));
 }
 
@@ -593,12 +999,8 @@ function proposalCard(p) {
 async function loadChat() {
   const s = await api("/api/status");
   clear($("#c-status")).append(icon(s.ai.on ? "sparkle" : "chat"), " Ask, or say “lunch RM12”");
-  api("/api/profile").then((p) => setUsage(p.ai)).catch(() => {});
-  if (!$("#c-log").children.length) {
-    const hello = el("span", {});
-    $("#c-log").append(el("div", { class: "bubble ai" }, el("span", { class: "who" }, icon("edit"), " BOOK"), hello));
-    ink(hello, `Hi ${me.username}. Spent anything today?`);
-  }
+  const q = chatState.sessionId ? `?sessionId=${encodeURIComponent(chatState.sessionId)}` : "";
+  hydrateChat(await api(`/api/chat/sessions${q}`));
 }
 
 // ------------------------------------------------------------------ me
@@ -654,10 +1056,25 @@ function wireMe() {
     toast("Password changed ✓");
   }));
   const report = (kind) => guard(async () => {
-    const month = $("#m-month").value;
-    const r = await api(`/api/${kind}`, { month });
-    clear($("#m-report-out")).append(el("pre", { class: "paper" }, r.text),
-      el("p", { class: "saved-to" }, icon("report"), ` data/${r.file}`));
+    const btnR = $("#m-report");
+    const btnW = $("#m-wrap");
+    btnR.disabled = true;
+    btnW.disabled = true;
+    clear($("#m-report-out")).append(thinking(`Generating ${kind === "wrap" ? "Spend Wrap" : "Report"}…`));
+    try {
+      const month = $("#m-month").value;
+      const r = await api(`/api/${kind}`, { month });
+      const dlName = `${me.username}-${kind === "wrap" ? "spendwrap" : "report"}-${r.month}.txt`;
+      const dlHref = `/api/report/download?kind=${encodeURIComponent(kind)}&month=${encodeURIComponent(r.month)}`;
+      clear($("#m-report-out")).append(
+        el("pre", { class: "paper" }, r.text),
+        el("div", { class: "report-actions" },
+          el("p", { class: "saved-to" }, icon("report"), ` data/${r.file}`),
+          el("a", { class: "foil-button small", href: dlHref, download: dlName }, icon("download"), "Download .txt")));
+    } finally {
+      btnR.disabled = false;
+      btnW.disabled = false;
+    }
   });
   $("#m-csv").addEventListener("click", guard(async () => {
     const month = $("#m-month").value || today.slice(0, 7);

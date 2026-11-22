@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="css/book.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glass.css">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -231,10 +231,24 @@
         <!-- Companion -->
         <article class="view hidden" id="view-chat" data-icon="chat" data-title="Companion">
           <p class="muted small row-between"><span id="c-status"></span><span class="usage-pill hidden" id="c-usage" title="AI replies left today"></span></p>
+          <div class="chat-bar">
+            <select id="c-session" aria-label="Chat session"></select>
+            <button class="ghost-button small" id="c-new" type="button" title="New chat"><i data-i="plus"></i>New</button>
+            <button class="ghost-button small" id="c-compress" type="button" title="Compress older messages into memory"><i data-i="sparkle"></i>Compress</button>
+          </div>
+          <p class="memory-banner hidden" id="c-memory"></p>
+          <details class="fold chat-memos" id="c-memos-fold">
+            <summary><i data-i="bookmark"></i>Memos</summary>
+            <ul class="memo-list" id="c-memo-list"></ul>
+            <form class="memo-form" id="c-memo-form" autocomplete="off">
+              <input name="memo" maxlength="160" placeholder="Remember: e.g. Payday on 28th" aria-label="Memo">
+              <button class="ghost-button small" type="submit"><i data-i="plus"></i>Add</button>
+            </form>
+          </details>
           <div class="chat" id="c-log" aria-live="polite"></div>
           <form class="chat-form" id="c-form" autocomplete="off">
             <input name="message" maxlength="300" placeholder="Food this month? / lunch RM12" required aria-label="Message">
-            <button class="foil-button small icon-only" type="submit" aria-label="Send" title="Send"><i data-i="send"></i></button>
+            <button class="foil-button small icon-only" id="c-send" type="submit" aria-label="Send" title="Send"><i data-i="send"></i></button>
           </form>
         </article>
 
