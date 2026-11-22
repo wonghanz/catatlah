@@ -149,13 +149,30 @@ public final class WebServer {
             send(ex, ApiReply.error(413, "The request is too large."));
             return;
         }
+        String path = URLDecoder.decode(rawPath, StandardCharsets.UTF_8);
+        InetAddress remote = ex.getRemoteAddress().getAddress();
+        ApiRequest request;
+        try {
+            request = new ApiRequest(method, path, ex.getRequestURI().getRawQuery(), body,
+                    remote != null && remote.isLoopbackAddress(), remote == null ? "" : remote.getHostAddress());
+        } catch (ApiException e) {
+            send(ex, ApiReply.error(e.getStatus(), e.getMessage()));
+            return;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            send(ex, ApiReply.error(400, e.getMessage() == null ? "That request is not valid." : e.getMessage()));
+            return;
+        }
+        String token = cookie(ex.getRequestHeaders().getFirst("Cookie"));
+        if (path.equals("/api/companion/stream")) {
+            if (!method.equals("POST")) {
+                send(ex, ApiReply.error(405, "Use POST for /api/companion/stream."));
+                return;
+            }
+            api.handleStream(ex, request, token);
+            return;
+        }
         ApiReply reply;
         try {
-            String path = URLDecoder.decode(rawPath, StandardCharsets.UTF_8);
-            InetAddress remote = ex.getRemoteAddress().getAddress();
-            ApiRequest request = new ApiRequest(method, path, ex.getRequestURI().getRawQuery(), body,
-                    remote != null && remote.isLoopbackAddress(), remote == null ? "" : remote.getHostAddress());
-            String token = cookie(ex.getRequestHeaders().getFirst("Cookie"));
             AppLock.lock();
             try {
                 reply = api.handle(request, token);
@@ -211,12 +228,13 @@ public final class WebServer {
         return buffer.toString(StandardCharsets.UTF_8);
     }
 
-    private static void send(HttpExchange ex, ApiReply reply) throws IOException {
+    static void send(HttpExchange ex, ApiReply reply) throws IOException {
         byte[] bytes = reply.getBody().getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type",
                 reply.getContentType() == null ? "application/json; charset=utf-8" : reply.getContentType());
         if (reply.getFileName() != null) {
-            ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + reply.getFileName() + "\"");
+            String safeName = reply.getFileName().replaceAll("[^A-Za-z0-9._-]", "_");
+            ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + safeName + "\"");
         }
         if (reply.getStatus() == 405) {
             ex.getResponseHeaders().set("Allow", "GET, HEAD, POST");

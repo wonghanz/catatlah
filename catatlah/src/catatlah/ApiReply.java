@@ -1,6 +1,6 @@
 package catatlah;
 
-/** What the API sends back: a status, a JSON body and, after log in or log out, a cookie. */
+/** What the API sends back: a status, a body (JSON or plain text), optional cookie and download filename. */
 public final class ApiReply {
 
     private final int status;
@@ -32,6 +32,10 @@ public final class ApiReply {
 
     public static ApiReply error(int status, String message) {
         return new ApiReply(status, new JsonWriter().object().field("error", message).end().toString(), null);
+    }
+
+    public static ApiReply download(String filename, String text) {
+        return file(text, "text/plain; charset=utf-8", filename);
     }
 
     public int getStatus() {

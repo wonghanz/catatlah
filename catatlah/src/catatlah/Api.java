@@ -77,9 +77,25 @@ final class Api {
         }
     }
 
-    private User currentUser(String token) {
+    User currentUser(String token) {
         String name = sessions.find(token);
         return name == null ? null : app.getUsers().find(name);
+    }
+
+    void handleStream(com.sun.net.httpserver.HttpExchange ex, ApiRequest r, String token) throws java.io.IOException {
+        User user;
+        AppLock.lock();
+        try {
+            user = currentUser(token);
+        } finally {
+            AppLock.unlock();
+        }
+        if (user == null) {
+            WebServer.send(ex, ApiReply.error(401, "Please log in."));
+            return;
+        }
+        r.setUser(user);
+        student.handleStream(ex, r, user);
     }
 
     String sessionCookie(String token) {
