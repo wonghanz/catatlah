@@ -1,8 +1,10 @@
 package catatlah;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
@@ -119,6 +121,180 @@ public class AIHelper {
                 conn.disconnect();
             }
         }
+    }
+
+    /** Callback for live streamed tokens. */
+    public interface ChunkListener {
+        void onChunk(String delta) throws IOException;
+    }
+
+    /** Cancellation handle for an in-flight AI stream. */
+    public static final class StreamHandle {
+        public volatile boolean stopped = false;
+        private volatile HttpURLConnection conn;
+
+        void attach(HttpURLConnection c) {
+            this.conn = c;
+            if (stopped && c != null) {
+                c.disconnect();
+            }
+        }
+
+        public void cancel() {
+            stopped = true;
+            HttpURLConnection c = this.conn;
+            if (c != null) {
+                c.disconnect();
+            }
+        }
+    }
+
+    /** Streams the prompt reply via SSE when supported; stops immediately if handle.cancel() is called. */
+    public String askStream(String prompt, StreamHandle handle, ChunkListener onChunk) throws AIServiceException {
+        if (!config.isReady()) {
+            throw new AIServiceException("AI is off: " + config.getProblem());
+        }
+        if (handle != null && handle.stopped) {
+            return "";
+        }
+        String style = config.getStyle();
+        boolean gemini = style.equals("gemini");
+        boolean anthropic = style.equals("anthropic");
+        String url = config.getApiUrl();
+        if (gemini) {
+            url = url.replace(":generateContent", ":streamGenerateContent");
+            url = url + (url.contains("?") ? "&alt=sse" : "?alt=sse");
+        }
+        String body = gemini ? geminiBody(prompt) : anthropic ? anthropicStreamBody(prompt) : openAiStreamBody(prompt);
+        HttpURLConnection conn = null;
+        StringBuilder full = new StringBuilder();
+        try {
+            conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
+            if (handle != null) {
+                handle.attach(conn);
+            }
+            conn.setRequestMethod("POST");
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(config.getTimeoutSeconds() * 1000);
+            conn.setReadTimeout(config.getTimeoutSeconds() * 1000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            conn.setRequestProperty("Accept", "text/event-stream, application/json");
+            conn.setRequestProperty("User-Agent", "CatatlahLedger/1.0");
+            if (gemini) {
+                conn.setRequestProperty("x-goog-api-key", config.getApiKey());
+            } else if (anthropic) {
+                conn.setRequestProperty("x-api-key", config.getApiKey());
+                conn.setRequestProperty("anthropic-version", "2023-06-01");
+            } else {
+                conn.setRequestProperty("Authorization", "Bearer " + config.getApiKey());
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream out = conn.getOutputStream()) {
+                out.write(bytes);
+            }
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                String reply = readAll(conn.getErrorStream());
+                String message = errorMessage(reply);
+                if (message != null) {
+                    message = Sanitizer.clean(message.replace(config.getApiKey(), "****"), 160);
+                }
+                throw new AIServiceException("AI service answered HTTP " + code + (message == null ? "" : ": " + message));
+            }
+            String contentType = conn.getContentType();
+            if (contentType != null && contentType.toLowerCase().contains("application/json")) {
+                String reply = readAll(conn.getInputStream());
+                String text = gemini ? geminiText(reply) : anthropic ? anthropicText(reply) : openAiText(reply);
+                if (text == null || text.isBlank()) {
+                    throw new AIServiceException("AI reply had no text");
+                }
+                full.append(text.trim());
+                if (onChunk != null && (handle == null || !handle.stopped)) {
+                    onChunk.onChunk(full.toString());
+                }
+                return full.toString();
+            }
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (handle != null && handle.stopped) {
+                        break;
+                    }
+                    if (!line.startsWith("data:")) {
+                        continue;
+                    }
+                    String payload = line.substring(5).trim();
+                    if (payload.isEmpty() || payload.equals("[DONE]")) {
+                        continue;
+                    }
+                    String delta = gemini ? geminiText(payload)
+                            : anthropic ? anthropicStreamDelta(payload) : openAiStreamDelta(payload);
+                    if (delta != null && !delta.isEmpty()) {
+                        full.append(delta);
+                        if (onChunk != null) {
+                            onChunk.onChunk(delta);
+                        }
+                    }
+                }
+            }
+            if (handle != null && handle.stopped) {
+                return full.toString();
+            }
+            if (full.length() == 0) {
+                throw new AIServiceException("AI stream had no text");
+            }
+            return full.toString().trim();
+        } catch (SocketTimeoutException e) {
+            if (handle != null && handle.stopped) {
+                return full.toString();
+            }
+            throw new AIServiceException("AI service took longer than " + config.getTimeoutSeconds() + " seconds", e);
+        } catch (IOException | IllegalArgumentException e) {
+            if (handle != null && handle.stopped) {
+                return full.toString();
+            }
+            throw new AIServiceException("Could not reach the AI service (" + e.getClass().getSimpleName() + ")", e);
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    String openAiStreamBody(String prompt) {
+        return "{\"model\":" + JsonText.quote(config.getModel())
+                + ",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":" + JsonText.quote(prompt) + "}]"
+                + ",\"temperature\":0.3,\"max_tokens\":" + config.getMaxTokens() + "}";
+    }
+
+    String anthropicStreamBody(String prompt) {
+        return "{\"model\":" + JsonText.quote(config.getModel()) + ",\"stream\":true,\"max_tokens\":"
+                + config.getMaxTokens() + ",\"temperature\":0.3,\"messages\":[{\"role\":\"user\",\"content\":"
+                + JsonText.quote(prompt) + "}]}";
+    }
+
+    static String anthropicStreamDelta(String json) {
+        int deltaAt = JsonText.indexOfKey(json, "delta", 0);
+        if (deltaAt < 0) {
+            return null;
+        }
+        String kind = JsonText.stringValue(json, "type", deltaAt);
+        if ("text_delta".equals(kind)) {
+            return JsonText.stringValue(json, "text", deltaAt);
+        }
+        return null;
+    }
+
+    static String openAiStreamDelta(String json) {
+        int choices = JsonText.indexOfKey(json, "choices", 0);
+        if (choices < 0) {
+            return null;
+        }
+        int delta = JsonText.indexOfKey(json, "delta", choices);
+        return delta < 0 ? null : JsonText.stringValue(json, "content", delta);
     }
 
     String openAiBody(String prompt) {
