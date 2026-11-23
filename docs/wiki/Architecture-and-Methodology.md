@@ -52,7 +52,7 @@ flowchart TD
 
 ---
 
-## 3. Guarded AI Bridge, Streaming & SQLite Context Window
+## 3. Guarded AI Bridge, Streaming & Context Window
 
 CATATLAH treats the AI as a **language helper inside strict Java guardrails**:
 
@@ -77,8 +77,8 @@ flowchart LR
 
 ### Streaming, Stop / Regenerate & Memory Compression (`ChatStore.java` + `StudentApi.java`)
 - **Live Streaming:** `POST /api/companion/stream` streams NDJSON chunks (`start`, `delta`, `done`, `stopped`) to a browser `fetch` `ReadableStream` with a blinking ink cursor.
-- **Stop & Regenerate:** Clicking **Stop** aborts the HTTP request and disconnects the upstream `HttpURLConnection`, preserving partial output marked `Stopped` in SQLite (`data/catatlah.db`). Clicking **Regenerate** removes the last AI turn and re-runs the user prompt.
-- **Context Window & Compression:** Older turns (`>= 12` uncompressed messages, or on **Compress**) are summarized into `memory_summary`, keeping token size small while preserving goals, budgets, and user memos.
+- **Stop & Regenerate:** Clicking **Stop** aborts the HTTP request and disconnects the upstream `HttpURLConnection`, preserving partial output marked `Stopped` in `data/chat_messages.txt`. Clicking **Regenerate** removes the last AI turn and re-runs the user prompt.
+- **Context Window & Compression:** Older turns (`>= 12` uncompressed messages, or on **Compress**) are summarized into `memory_summary` inside `data/chat_sessions.txt`, keeping token size small while preserving goals, budgets, and user memos (`data/chat_memos.txt`).
 
 ---
 

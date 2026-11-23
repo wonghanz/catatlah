@@ -8,14 +8,14 @@ A ledger book for Malaysian university students (**WIX1002 & FOP Hackathon 2026 
 - **Ask "Can I afford this?"** and get a 6-rank verdict worked out from your real cash, payday, and BNPL instalments.
 - **Split bills** with exact sen rounding and track money friends owe you (capped at 2 reminders/week).
 - **Read Malaysian receipts** (`TOTAL`, `JUMLAH`, `SERVICE CHARGE`, `SST 6%`, 5-sen cash rounding).
-- **Talk to a guarded AI companion** with live token streaming, Stop/Regenerate, SQLite session memory, and automatic offline fallback.
+- **Talk to a guarded AI companion** with live token streaming, Stop/Regenerate, `.txt` session memory, and automatic offline fallback.
 
 ![CATATLAH 7 Book Chapters and Frosted Glass Navigation Capsule](../docs/wiki/assets/book-chapters-strip.svg)
 
 | Layer | Technology |
 |---|---|
 | **Backend** | Pure **Java 17+** (`58` classes). Uses the JDK's built-in `HttpServer` and `HttpURLConnection` — zero external libraries or frameworks. |
-| **Database** | Plain `.txt` files in `data/` ([FILE_FORMATS.md](FILE_FORMATS.md)) with atomic `*.tmp` → `commit.txt` save + SQLite `catatlah.db` for chat sessions/memos. |
+| **Database** | Pure plain `.txt` files in `data/` ([FILE_FORMATS.md](FILE_FORMATS.md)) with atomic `*.tmp` → `commit.txt` save for ledger, audit, and chat sessions/memos. |
 | **Web Book Frontend** | HTML, CSS, and plain JavaScript (`index.html` + `web/`): leather cover (`1.75s` right-to-left page turn), `32px` cream ruled paper, `Lora` serif typography, blue-black fountain-pen handwriting (`web/js/pen.js`), frosted-glass nav capsule (`web/css/glass.css`), and offline inline SVG icons. |
 | **Terminal Frontend** | The exact same Java core in the terminal: `--console` gives a `Scanner` text menu (`ConsoleUI` & `StudentMenu`). |
 
@@ -93,7 +93,7 @@ flowchart LR
     APP --> DEC["Decisions: PurchaseCheck, SplitBill, Receivable, FirstInk, ReceiptReader, CaptureParser"]
     APP --> COMP["Companion -> AIHelper.ask / askStream (HttpURLConnection)"]
     APP --> DS["DataStore -> data/*.txt (+ audit.txt SHA-256 chain, ai_log.txt, reports/)"]
-    WS --> DB["ChatStore -> data/catatlah.db (SQLite sessions, messages, memos)"]
+    WS --> DB["ChatStore -> data/chat_*.txt (sessions, messages, memos)"]
 ```
 
 ## How the Code Meets Every Rubric Rule

@@ -20,7 +20,8 @@ public final class DataExport {
     static final String MANIFEST = "manifest.txt";
     private static final String[] FILES = {
             DataStore.USERS, DataStore.ENTRIES, DataStore.PROFILES, DataStore.INSTALMENTS,
-            DataStore.RECEIVABLES, DataStore.USAGE, DataStore.AUDIT, "audit.head", DataStore.AI_LOG};
+            DataStore.RECEIVABLES, DataStore.USAGE, DataStore.AUDIT, "audit.head", DataStore.AI_LOG,
+            ChatStore.SESSIONS_FILE, ChatStore.MESSAGES_FILE, ChatStore.MEMOS_FILE};
 
     private DataExport() {
     }

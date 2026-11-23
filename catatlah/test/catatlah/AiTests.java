@@ -308,12 +308,14 @@ final class AiTests {
                 }
             });
 
-            suite("SQLite ChatStore & SSE Streaming");
-            test("ChatStore persists sessions, messages, memos, compression and regenerate", () -> {
-                ChatStore store = new ChatStore(dir.resolve("chat-test.db"));
+            suite("Text ChatStore & SSE Streaming");
+            test("ChatStore persists sessions, messages, memos, compression and regenerate across restarts", () -> {
+                Path chatDir = dir.resolve("chat-data");
+                ChatStore store = new ChatStore(chatDir);
                 ChatStore.Session s1 = store.ensureSession("aina", "", "2026-11-20T10:00:00");
                 check(s1 != null && !s1.id.isEmpty(), "default session created");
-                store.appendMessage("aina", s1.id, "user", "hi", "done", "", "", "[]", "2026-11-20T10:00:01");
+                store.appendMessage("aina", s1.id, "user", "hi | hello\nline2", "done", "", "", "[]",
+                        "2026-11-20T10:00:01");
                 store.appendMessage("aina", s1.id, "assistant", "hello there", "stopped", "AI", "", "[]",
                         "2026-11-20T10:00:02");
                 eq(2, store.listMessages(s1.id).length, "two messages saved");
@@ -322,17 +324,25 @@ final class AiTests {
                 eq(1, memos.length, "one memo");
                 eq("Payday is on 28th", memos[0].memo, "memo text");
                 String prompt = store.deleteLastAssistantForRegenerate("aina", s1.id);
-                eq("hi", prompt, "regenerate returns preceding user message");
+                eq("hi | hello\nline2", prompt, "regenerate returns preceding user message");
                 eq(1, store.listMessages(s1.id).length, "assistant message deleted");
                 store.appendMessage("aina", s1.id, "assistant", "hi again", "done", "AI", "", "[]", "2026-11-20T10:00:04");
                 ChatStore.Message[] all = store.listUncompressedMessages(s1.id, 0);
                 eq(2, all.length, "two uncompressed");
                 store.saveCompression("aina", s1.id, "User said hi", all[0].seq, "2026-11-20T10:00:05");
-                ChatStore.Session reloaded = store.findSession("aina", s1.id);
-                eq("User said hi", reloaded.memorySummary, "summary saved");
-                eq(1, store.listUncompressedMessages(s1.id, reloaded.compressedUntilSeq).length, "only tail left");
-                store.deleteMemo("aina", memos[0].id);
-                eq(0, store.listMemos("aina").length, "memo deleted");
+
+                // Simulate full program restart: reload from .txt files only
+                ChatStore restarted = new ChatStore(chatDir);
+                ChatStore.Session reloaded = restarted.findSession("aina", s1.id);
+                check(reloaded != null, "session reloaded from chat_sessions.txt");
+                eq("User said hi", reloaded.memorySummary, "summary reloaded");
+                eq(1, restarted.listUncompressedMessages(s1.id, reloaded.compressedUntilSeq).length, "only tail left");
+                eq("hi | hello\nline2", restarted.listMessages(s1.id)[0].content, "escaped newline/pipe round-trip");
+                eq(1, restarted.listMemos("aina").length, "memo reloaded from chat_memos.txt");
+                ChatStore.Session s2 = restarted.createSession("aina", "Second", "2026-11-20T10:00:06");
+                check(!s2.id.equals(s1.id), "nextSessionNum advances past reloaded id");
+                restarted.deleteMemo("aina", memos[0].id);
+                eq(0, new ChatStore(chatDir).listMemos("aina").length, "deleted memo stays deleted after restart");
             });
             test("AIHelper askStream delivers deltas and supports cancel()", () -> {
                 AIHelper anthro = new AIHelper(AIConfig.load(fake.config(dir, "anthropic", 5)));

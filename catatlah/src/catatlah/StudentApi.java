@@ -854,7 +854,7 @@ final class StudentApi {
                 .field("title", active.title)
                 .field("memorySummary", active.memorySummary)
                 .field("compressedUntilSeq", active.compressedUntilSeq)
-                .field("sqlite", store.isSqliteBacked()).end();
+                .field("txtBacked", store.isTxtBacked()).end();
         j.name("sessions").array();
         for (ChatStore.Session s : all) {
             j.object().field("id", s.id).field("title", s.title).field("updatedAt", s.updatedAt).end();

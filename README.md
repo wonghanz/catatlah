@@ -26,7 +26,7 @@
 | Leather Cover & Optional 2FA | Today Dashboard & Safe/Day | AI Companion on Ruled Paper |
 |:---:|:---:|:---:|
 | ![Leather Book Cover](docs/wiki/assets/cover.png) | ![Today Page](docs/wiki/assets/today.png) | ![AI Companion Chat](docs/wiki/assets/chat.png) |
-| *`1.75s` right-to-left cover swing, PBKDF2 + TOTP 2FA, 1-tap Demo Book* | *Safe daily spend, pinned yellow sticky note, frosted-glass nav capsule* | *Live SSE streaming cursor, Stop/Regenerate, SQLite sessions & memos* |
+| *`1.75s` right-to-left cover swing, PBKDF2 + TOTP 2FA, 1-tap Demo Book* | *Safe daily spend, pinned yellow sticky note, frosted-glass nav capsule* | *Live SSE streaming cursor, Stop/Regenerate, `.txt` sessions & memos* |
 
 ![Ruled paper divider](docs/wiki/assets/ruled-divider.svg)
 
@@ -92,7 +92,7 @@ flowchart TB
     subgraph L5["L5 · Atomic Persistence & Audit Trail"]
         DS["DataStore + TxtCodec (write *.tmp -> commit.txt -> atomic rename)<br/>users · entries · profiles · instalments · receivables · usage (.txt)"]
         LOG["AuditLog (audit.txt SHA-256 Chain + audit.head) & AiLog (ai_log.txt)"]
-        DB["ChatStore (SQLite data/catatlah.db: sessions · messages · memos)"]
+        DB["ChatStore (Plain .txt chat_sessions · chat_messages · chat_memos)"]
     end
 
     SPA -- "JSON / NDJSON + cl_session Cookie" --> WS

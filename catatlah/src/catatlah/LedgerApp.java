@@ -56,7 +56,7 @@ public class LedgerApp {
         }
         this.aiLog = new AiLog(store.file(DataStore.AI_LOG));
         this.companion = new Companion(new AIHelper(config), usage, aiLog);
-        this.chatStore = new ChatStore(store.file("catatlah.db"));
+        this.chatStore = new ChatStore(store.getDir());
     }
 
     public LocalDate today() {

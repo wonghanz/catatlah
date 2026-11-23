@@ -1,18 +1,31 @@
 package catatlah;
 
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
- * SQLite-backed conversation store (data/catatlah.db) using the sqlite3 CLI with hex-encoded UTF-8
- * values so pipes, quotes, newlines and multilingual text round-trip safely with zero JAR dependencies.
- * Falls back to in-memory arrays if sqlite3 is unavailable on PATH.
+ * Plain-array + .txt conversation store (chat_sessions.txt, chat_messages.txt, chat_memos.txt).
+ * Uses {@link TxtCodec} escaping and atomic *.tmp moves so pipes, quotes, newlines and
+ * multilingual text round-trip safely across restarts with zero external database dependencies.
  */
 public final class ChatStore {
+
+    public static final String SESSIONS_FILE = "chat_sessions.txt";
+    public static final String MESSAGES_FILE = "chat_messages.txt";
+    public static final String MEMOS_FILE = "chat_memos.txt";
+
+    private static final String SESSIONS_HEADER =
+            "# CATATLAH chat_sessions v1: id|username|title|memorySummary|compressedUntilSeq|updatedAt";
+    private static final String MESSAGES_HEADER =
+            "# CATATLAH chat_messages v1: seq|sessionId|role|content|status|source|note|proposalsJson|createdAt";
+    private static final String MEMOS_HEADER =
+            "# CATATLAH chat_memos v1: id|username|sessionId|memo|createdAt";
 
     public static final class Session {
         public final String id;
@@ -74,71 +87,46 @@ public final class ChatStore {
         }
     }
 
-    private final Path dbFile;
-    private final boolean sqliteAvailable;
+    private final Path sessionsFile;
+    private final Path messagesFile;
+    private final Path memosFile;
 
-    // In-memory fallback arrays if sqlite3 CLI is missing on an environment
-    private Session[] memSessions = new Session[8];
-    private int memSessionCount = 0;
-    private Message[] memMessages = new Message[16];
-    private int memMessageCount = 0;
-    private Memo[] memMemos = new Memo[8];
-    private int memMemoCount = 0;
-    private long memNextSeq = 1;
-    private long memNextMemoId = 1;
+    private Session[] sessions = new Session[16];
+    private int sessionCount = 0;
+    private Message[] messages = new Message[32];
+    private int messageCount = 0;
+    private Memo[] memos = new Memo[16];
+    private int memoCount = 0;
+
+    private long nextSeq = 1;
+    private long nextMemoId = 1;
     private long nextSessionNum = 1;
 
-    public ChatStore(Path dbFile) {
-        this.dbFile = dbFile;
-        this.sqliteAvailable = initSqlite();
-    }
-
-    public boolean isSqliteBacked() {
-        return sqliteAvailable;
-    }
-
-    private boolean initSqlite() {
-        String sql = "PRAGMA journal_mode=WAL;\n"
-                + "CREATE TABLE IF NOT EXISTS chat_sessions (\n"
-                + "  id TEXT PRIMARY KEY,\n"
-                + "  username TEXT NOT NULL,\n"
-                + "  title TEXT NOT NULL,\n"
-                + "  memory_summary TEXT NOT NULL DEFAULT '',\n"
-                + "  compressed_until_seq INTEGER NOT NULL DEFAULT 0,\n"
-                + "  updated_at TEXT NOT NULL\n"
-                + ");\n"
-                + "CREATE TABLE IF NOT EXISTS chat_messages (\n"
-                + "  seq INTEGER PRIMARY KEY AUTOINCREMENT,\n"
-                + "  session_id TEXT NOT NULL,\n"
-                + "  role TEXT NOT NULL,\n"
-                + "  content TEXT NOT NULL,\n"
-                + "  status TEXT NOT NULL DEFAULT 'done',\n"
-                + "  source TEXT NOT NULL DEFAULT '',\n"
-                + "  note TEXT NOT NULL DEFAULT '',\n"
-                + "  proposals_json TEXT NOT NULL DEFAULT '[]',\n"
-                + "  created_at TEXT NOT NULL\n"
-                + ");\n"
-                + "CREATE TABLE IF NOT EXISTS chat_memos (\n"
-                + "  id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
-                + "  username TEXT NOT NULL,\n"
-                + "  session_id TEXT NOT NULL,\n"
-                + "  memo TEXT NOT NULL,\n"
-                + "  created_at TEXT NOT NULL\n"
-                + ");\n"
-                + "CREATE INDEX IF NOT EXISTS idx_msg_session ON chat_messages(session_id, seq);\n"
-                + "CREATE INDEX IF NOT EXISTS idx_sess_user ON chat_sessions(username, updated_at);\n"
-                + "CREATE INDEX IF NOT EXISTS idx_memo_user ON chat_memos(username, id);\n";
-        try {
-            runSql(sql);
-            String maxId = runSql("SELECT COALESCE(MAX(CAST(SUBSTR(id, 2) AS INTEGER)), 0) "
-                    + "FROM chat_sessions WHERE id GLOB 'C[0-9]*';").trim();
-            if (!maxId.isEmpty()) {
-                nextSessionNum = Math.max(1, Long.parseLong(maxId) + 1);
-            }
-            return true;
-        } catch (IOException | NumberFormatException e) {
-            return false;
+    public ChatStore(Path dataDirOrFile) {
+        Path abs = dataDirOrFile.toAbsolutePath().normalize();
+        String fileName = abs.getFileName() == null ? "" : abs.getFileName().toString();
+        if (Files.isDirectory(abs) || !fileName.contains(".")) {
+            this.sessionsFile = abs.resolve(SESSIONS_FILE);
+            this.messagesFile = abs.resolve(MESSAGES_FILE);
+            this.memosFile = abs.resolve(MEMOS_FILE);
+        } else if (SESSIONS_FILE.equals(fileName)) {
+            Path dir = abs.getParent();
+            this.sessionsFile = dir.resolve(SESSIONS_FILE);
+            this.messagesFile = dir.resolve(MESSAGES_FILE);
+            this.memosFile = dir.resolve(MEMOS_FILE);
+        } else {
+            Path dir = abs.getParent();
+            int dot = fileName.lastIndexOf('.');
+            String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+            this.sessionsFile = dir.resolve(stem + "_sessions.txt");
+            this.messagesFile = dir.resolve(stem + "_messages.txt");
+            this.memosFile = dir.resolve(stem + "_memos.txt");
         }
+        loadAll();
+    }
+
+    public boolean isTxtBacked() {
+        return true;
     }
 
     // ---------------------------------------------------------------- sessions
@@ -161,91 +149,80 @@ public final class ChatStore {
         if (sessionId == null || sessionId.isBlank()) {
             return null;
         }
-        if (!sqliteAvailable) {
-            for (int i = 0; i < memSessionCount; i++) {
-                if (memSessions[i].username.equals(username) && memSessions[i].id.equals(sessionId)) {
-                    return memSessions[i];
-                }
+        for (int i = 0; i < sessionCount; i++) {
+            if (sessions[i].username.equals(username) && sessions[i].id.equals(sessionId)) {
+                return sessions[i];
             }
-            return null;
         }
-        String sql = "SELECT hex(id), hex(username), hex(title), hex(memory_summary), compressed_until_seq, hex(updated_at) "
-                + "FROM chat_sessions WHERE id=" + hexLit(sessionId) + " AND username=" + hexLit(username) + ";";
-        Session[] rows = parseSessions(safeSql(sql));
-        return rows.length > 0 ? rows[0] : null;
+        return null;
     }
 
     public synchronized Session[] listSessions(String username) {
-        if (!sqliteAvailable) {
-            Session[] tmp = new Session[memSessionCount];
-            int count = 0;
-            for (int i = memSessionCount - 1; i >= 0; i--) {
-                if (memSessions[i].username.equals(username)) {
-                    tmp[count++] = memSessions[i];
+        Session[] tmp = new Session[sessionCount];
+        int[] order = new int[sessionCount];
+        int count = 0;
+        for (int i = 0; i < sessionCount; i++) {
+            if (sessions[i].username.equals(username)) {
+                tmp[count] = sessions[i];
+                order[count] = i;
+                count++;
+            }
+        }
+        // Sort newest updatedAt first; tie-break by later insertion index.
+        for (int i = 0; i < count; i++) {
+            for (int j = i + 1; j < count; j++) {
+                int cmp = tmp[j].updatedAt.compareTo(tmp[i].updatedAt);
+                if (cmp > 0 || (cmp == 0 && order[j] > order[i])) {
+                    Session s = tmp[i];
+                    tmp[i] = tmp[j];
+                    tmp[j] = s;
+                    int idx = order[i];
+                    order[i] = order[j];
+                    order[j] = idx;
                 }
             }
-            Session[] out = new Session[count];
-            System.arraycopy(tmp, 0, out, 0, count);
-            return out;
         }
-        String sql = "SELECT hex(id), hex(username), hex(title), hex(memory_summary), compressed_until_seq, hex(updated_at) "
-                + "FROM chat_sessions WHERE username=" + hexLit(username) + " ORDER BY updated_at DESC, rowid DESC LIMIT 30;";
-        return parseSessions(safeSql(sql));
+        int limit = Math.min(count, 30);
+        Session[] out = new Session[limit];
+        System.arraycopy(tmp, 0, out, 0, limit);
+        return out;
     }
 
     public synchronized Session createSession(String username, String title, String now) {
         String id = String.format("C%04d", nextSessionNum++);
         String cleanTitle = title == null || title.isBlank() ? "New chat" : Sanitizer.clean(title, 40);
-        if (!sqliteAvailable) {
-            Session s = new Session(id, username, cleanTitle, "", 0, now);
-            addMemSession(s);
-            return s;
-        }
-        String sql = "INSERT INTO chat_sessions(id, username, title, memory_summary, compressed_until_seq, updated_at) "
-                + "VALUES(" + hexLit(id) + ", " + hexLit(username) + ", " + hexLit(cleanTitle) + ", '', 0, "
-                + hexLit(now) + ");";
-        safeSql(sql);
-        return new Session(id, username, cleanTitle, "", 0, now);
+        Session s = new Session(id, username, cleanTitle, "", 0, now);
+        addSessionRow(s);
+        saveSessions();
+        return s;
     }
 
     public synchronized void saveCompression(String username, String sessionId, String summary,
                                              long compressedUntilSeq, String now) {
         String clean = summary == null ? "" : Sanitizer.cleanKeepLines(summary, 1200);
-        if (!sqliteAvailable) {
-            for (int i = 0; i < memSessionCount; i++) {
-                Session s = memSessions[i];
-                if (s.username.equals(username) && s.id.equals(sessionId)) {
-                    memSessions[i] = new Session(s.id, s.username, s.title, clean, compressedUntilSeq, now);
-                    return;
-                }
+        for (int i = 0; i < sessionCount; i++) {
+            Session s = sessions[i];
+            if (s.username.equals(username) && s.id.equals(sessionId)) {
+                sessions[i] = new Session(s.id, s.username, s.title, clean, compressedUntilSeq, now);
+                saveSessions();
+                return;
             }
-            return;
         }
-        String sql = "UPDATE chat_sessions SET memory_summary=" + hexLit(clean)
-                + ", compressed_until_seq=" + compressedUntilSeq + ", updated_at=" + hexLit(now)
-                + " WHERE id=" + hexLit(sessionId) + " AND username=" + hexLit(username) + ";";
-        safeSql(sql);
     }
 
     // ---------------------------------------------------------------- messages
 
     public synchronized Message[] listMessages(String sessionId) {
-        if (!sqliteAvailable) {
-            Message[] tmp = new Message[memMessageCount];
-            int count = 0;
-            for (int i = 0; i < memMessageCount; i++) {
-                if (memMessages[i].sessionId.equals(sessionId)) {
-                    tmp[count++] = memMessages[i];
-                }
+        Message[] tmp = new Message[messageCount];
+        int count = 0;
+        for (int i = 0; i < messageCount; i++) {
+            if (messages[i].sessionId.equals(sessionId)) {
+                tmp[count++] = messages[i];
             }
-            Message[] out = new Message[count];
-            System.arraycopy(tmp, 0, out, 0, count);
-            return out;
         }
-        String sql = "SELECT seq, hex(session_id), hex(role), hex(content), hex(status), hex(source), hex(note), "
-                + "hex(proposals_json), hex(created_at) FROM chat_messages "
-                + "WHERE session_id=" + hexLit(sessionId) + " ORDER BY seq ASC;";
-        return parseMessages(safeSql(sql));
+        Message[] out = new Message[count];
+        System.arraycopy(tmp, 0, out, 0, count);
+        return out;
     }
 
     public synchronized Message[] listUncompressedMessages(String sessionId, long compressedUntilSeq) {
@@ -269,31 +246,21 @@ public final class ChatStore {
         String src = source == null ? "" : source;
         String nt = note == null ? "" : note;
         String pj = proposalsJson == null || proposalsJson.isEmpty() ? "[]" : proposalsJson;
-        if (!sqliteAvailable) {
-            long seq = memNextSeq++;
-            Message m = new Message(seq, sessionId, role, content, st, src, nt, pj, now);
-            addMemMessage(m);
-            for (int i = 0; i < memSessionCount; i++) {
-                Session s = memSessions[i];
-                if (s.username.equals(username) && s.id.equals(sessionId)) {
-                    String nextTitle = "user".equals(role) && "New chat".equals(s.title)
-                            ? shortTitle(content) : s.title;
-                    memSessions[i] = new Session(s.id, s.username, nextTitle, s.memorySummary, s.compressedUntilSeq, now);
-                }
+        long seq = nextSeq++;
+        Message m = new Message(seq, sessionId, role, content == null ? "" : content, st, src, nt, pj, now);
+        addMessageRow(m);
+        saveMessages();
+        for (int i = 0; i < sessionCount; i++) {
+            Session s = sessions[i];
+            if (s.username.equals(username) && s.id.equals(sessionId)) {
+                String nextTitle = "user".equals(role) && "New chat".equals(s.title)
+                        ? shortTitle(content) : s.title;
+                sessions[i] = new Session(s.id, s.username, nextTitle, s.memorySummary, s.compressedUntilSeq, now);
+                saveSessions();
+                break;
             }
-            return m;
         }
-        String sql = "INSERT INTO chat_messages(session_id, role, content, status, source, note, proposals_json, created_at) "
-                + "VALUES(" + hexLit(sessionId) + ", " + hexLit(role) + ", " + hexLit(content) + ", " + hexLit(st)
-                + ", " + hexLit(src) + ", " + hexLit(nt) + ", " + hexLit(pj) + ", " + hexLit(now) + ");\n"
-                + "SELECT last_insert_rowid();";
-        long seq = Long.parseLong(safeSql(sql).trim());
-        Session s = findSession(username, sessionId);
-        String nextTitle = s != null && "user".equals(role) && "New chat".equals(s.title)
-                ? shortTitle(content) : (s == null ? "New chat" : s.title);
-        safeSql("UPDATE chat_sessions SET title=" + hexLit(nextTitle) + ", updated_at=" + hexLit(now)
-                + " WHERE id=" + hexLit(sessionId) + " AND username=" + hexLit(username) + ";");
-        return new Message(seq, sessionId, role, content, st, src, nt, pj, now);
+        return m;
     }
 
     public synchronized void updateMessage(long seq, String content, String status, String source, String note,
@@ -302,20 +269,15 @@ public final class ChatStore {
         String src = source == null ? "" : source;
         String nt = note == null ? "" : note;
         String pj = proposalsJson == null || proposalsJson.isEmpty() ? "[]" : proposalsJson;
-        if (!sqliteAvailable) {
-            for (int i = 0; i < memMessageCount; i++) {
-                Message m = memMessages[i];
-                if (m.seq == seq) {
-                    memMessages[i] = new Message(m.seq, m.sessionId, m.role, content, st, src, nt, pj, m.createdAt);
-                    return;
-                }
+        for (int i = 0; i < messageCount; i++) {
+            Message m = messages[i];
+            if (m.seq == seq) {
+                messages[i] = new Message(m.seq, m.sessionId, m.role, content == null ? "" : content,
+                        st, src, nt, pj, m.createdAt);
+                saveMessages();
+                return;
             }
-            return;
         }
-        String sql = "UPDATE chat_messages SET content=" + hexLit(content) + ", status=" + hexLit(st)
-                + ", source=" + hexLit(src) + ", note=" + hexLit(nt) + ", proposals_json=" + hexLit(pj)
-                + " WHERE seq=" + seq + ";";
-        safeSql(sql);
     }
 
     /** Deletes the latest assistant message in sessionId (if any) and returns the preceding user prompt, or null. */
@@ -341,40 +303,32 @@ public final class ChatStore {
         if (userPrompt == null) {
             return null;
         }
-        if (!sqliteAvailable) {
-            for (int i = 0; i < memMessageCount; i++) {
-                if (memMessages[i].seq == last.seq) {
-                    for (int j = i; j < memMessageCount - 1; j++) {
-                        memMessages[j] = memMessages[j + 1];
-                    }
-                    memMessages[--memMessageCount] = null;
-                    break;
+        for (int i = 0; i < messageCount; i++) {
+            if (messages[i].seq == last.seq) {
+                for (int j = i; j < messageCount - 1; j++) {
+                    messages[j] = messages[j + 1];
                 }
+                messages[--messageCount] = null;
+                saveMessages();
+                break;
             }
-            return userPrompt;
         }
-        safeSql("DELETE FROM chat_messages WHERE seq=" + last.seq + " AND session_id=" + hexLit(sessionId) + ";");
         return userPrompt;
     }
 
     // ---------------------------------------------------------------- memos
 
     public synchronized Memo[] listMemos(String username) {
-        if (!sqliteAvailable) {
-            Memo[] tmp = new Memo[memMemoCount];
-            int count = 0;
-            for (int i = memMemoCount - 1; i >= 0; i--) {
-                if (memMemos[i].username.equals(username)) {
-                    tmp[count++] = memMemos[i];
-                }
+        Memo[] tmp = new Memo[memoCount];
+        int count = 0;
+        for (int i = memoCount - 1; i >= 0 && count < 25; i--) {
+            if (memos[i].username.equals(username)) {
+                tmp[count++] = memos[i];
             }
-            Memo[] out = new Memo[count];
-            System.arraycopy(tmp, 0, out, 0, count);
-            return out;
         }
-        String sql = "SELECT id, hex(username), hex(session_id), hex(memo), hex(created_at) "
-                + "FROM chat_memos WHERE username=" + hexLit(username) + " ORDER BY id DESC LIMIT 25;";
-        return parseMemos(safeSql(sql));
+        Memo[] out = new Memo[count];
+        System.arraycopy(tmp, 0, out, 0, count);
+        return out;
     }
 
     public synchronized Memo addMemo(String username, String sessionId, String text, String now) {
@@ -388,35 +342,165 @@ public final class ChatStore {
                 return m;
             }
         }
-        if (!sqliteAvailable) {
-            Memo m = new Memo(memNextMemoId++, username, sessionId == null ? "" : sessionId, clean, now);
-            addMemMemo(m);
-            return m;
-        }
-        String sid = sessionId == null ? "" : sessionId;
-        String sql = "INSERT INTO chat_memos(username, session_id, memo, created_at) VALUES("
-                + hexLit(username) + ", " + hexLit(sid) + ", " + hexLit(clean) + ", " + hexLit(now) + ");\n"
-                + "SELECT last_insert_rowid();";
-        long id = Long.parseLong(safeSql(sql).trim());
-        return new Memo(id, username, sid, clean, now);
+        Memo m = new Memo(nextMemoId++, username, sessionId == null ? "" : sessionId, clean, now);
+        addMemoRow(m);
+        saveMemos();
+        return m;
     }
 
     public synchronized boolean deleteMemo(String username, long memoId) {
-        if (!sqliteAvailable) {
-            for (int i = 0; i < memMemoCount; i++) {
-                if (memMemos[i].id == memoId && memMemos[i].username.equals(username)) {
-                    for (int j = i; j < memMemoCount - 1; j++) {
-                        memMemos[j] = memMemos[j + 1];
-                    }
-                    memMemos[--memMemoCount] = null;
-                    return true;
+        for (int i = 0; i < memoCount; i++) {
+            if (memos[i].id == memoId && memos[i].username.equals(username)) {
+                for (int j = i; j < memoCount - 1; j++) {
+                    memos[j] = memos[j + 1];
+                }
+                memos[--memoCount] = null;
+                saveMemos();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- .txt persistence
+
+    private void loadAll() {
+        try {
+            Files.createDirectories(sessionsFile.getParent());
+        } catch (IOException ignored) {
+            // Save will surface any real permission problem when writing.
+        }
+        loadSessions();
+        loadMessages();
+        loadMemos();
+    }
+
+    private void loadSessions() {
+        for (String[] f : readRows(sessionsFile)) {
+            if (f.length < 6) {
+                continue;
+            }
+            String id = f[0];
+            long compressedUntil = parseLong(f[4], 0L);
+            addSessionRow(new Session(id, f[1], f[2], f[3], compressedUntil, f[5]));
+            if (id.startsWith("C")) {
+                long n = parseLong(id.substring(1), 0L);
+                if (n >= nextSessionNum) {
+                    nextSessionNum = n + 1;
                 }
             }
-            return false;
         }
-        String out = safeSql("DELETE FROM chat_memos WHERE id=" + memoId + " AND username=" + hexLit(username)
-                + ";\nSELECT changes();").trim();
-        return "1".equals(out);
+    }
+
+    private void loadMessages() {
+        for (String[] f : readRows(messagesFile)) {
+            if (f.length < 9) {
+                continue;
+            }
+            long seq = parseLong(f[0], -1L);
+            if (seq <= 0) {
+                continue;
+            }
+            addMessageRow(new Message(seq, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]));
+            if (seq >= nextSeq) {
+                nextSeq = seq + 1;
+            }
+        }
+    }
+
+    private void loadMemos() {
+        for (String[] f : readRows(memosFile)) {
+            if (f.length < 5) {
+                continue;
+            }
+            long id = parseLong(f[0], -1L);
+            if (id <= 0) {
+                continue;
+            }
+            addMemoRow(new Memo(id, f[1], f[2], f[3], f[4]));
+            if (id >= nextMemoId) {
+                nextMemoId = id + 1;
+            }
+        }
+    }
+
+    private String[][] readRows(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return new String[0][];
+        }
+        String[][] rows = new String[16][];
+        int count = 0;
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = TxtCodec.stripBom(line);
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue;
+                }
+                if (count == rows.length) {
+                    String[][] bigger = new String[rows.length * 2][];
+                    System.arraycopy(rows, 0, bigger, 0, count);
+                    rows = bigger;
+                }
+                rows[count++] = TxtCodec.split(line);
+            }
+        } catch (IOException ignored) {
+            // Keep whatever rows loaded cleanly before any read error.
+        }
+        String[][] out = new String[count][];
+        System.arraycopy(rows, 0, out, 0, count);
+        return out;
+    }
+
+    private void saveSessions() {
+        String[][] rows = new String[sessionCount][];
+        for (int i = 0; i < sessionCount; i++) {
+            Session s = sessions[i];
+            rows[i] = new String[]{s.id, s.username, s.title, s.memorySummary,
+                    Long.toString(s.compressedUntilSeq), s.updatedAt};
+        }
+        writeRows(sessionsFile, SESSIONS_HEADER, rows);
+    }
+
+    private void saveMessages() {
+        String[][] rows = new String[messageCount][];
+        for (int i = 0; i < messageCount; i++) {
+            Message m = messages[i];
+            rows[i] = new String[]{Long.toString(m.seq), m.sessionId, m.role, m.content,
+                    m.status, m.source, m.note, m.proposalsJson, m.createdAt};
+        }
+        writeRows(messagesFile, MESSAGES_HEADER, rows);
+    }
+
+    private void saveMemos() {
+        String[][] rows = new String[memoCount][];
+        for (int i = 0; i < memoCount; i++) {
+            Memo m = memos[i];
+            rows[i] = new String[]{Long.toString(m.id), m.username, m.sessionId, m.memo, m.createdAt};
+        }
+        writeRows(memosFile, MEMOS_HEADER, rows);
+    }
+
+    private static void writeRows(Path target, String header, String[][] rows) {
+        try {
+            Files.createDirectories(target.getParent());
+            Path tmp = target.resolveSibling(target.getFileName().toString() + ".tmp");
+            try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                w.write(header);
+                w.newLine();
+                for (String[] row : rows) {
+                    w.write(TxtCodec.join(row));
+                    w.newLine();
+                }
+            }
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not save chat history to " + target.getFileName(), e);
+        }
     }
 
     // ---------------------------------------------------------------- helpers
@@ -426,167 +510,38 @@ public final class ChatStore {
         return t.isEmpty() ? "Chat" : t;
     }
 
-    private String safeSql(String sql) {
-        try {
-            return runSql(sql);
-        } catch (IOException e) {
-            throw new IllegalStateException("SQLite error: " + e.getMessage(), e);
-        }
-    }
-
-    private String runSql(String sql) throws IOException {
-        ProcessBuilder pb = new ProcessBuilder("sqlite3", "-batch", "-noheader", "-separator", "|",
-                dbFile.toAbsolutePath().toString());
-        pb.redirectErrorStream(false);
-        Process p = pb.start();
-        try (OutputStream out = p.getOutputStream()) {
-            out.write(("PRAGMA busy_timeout=3000;\n" + sql).getBytes(StandardCharsets.UTF_8));
-        }
-        String stdout = readStream(p.getInputStream());
-        String stderr = readStream(p.getErrorStream());
-        try {
-            int code = p.waitFor();
-            if (code != 0) {
-                throw new IOException(stderr.isBlank() ? "exit " + code : stderr.trim());
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("interrupted", e);
-        }
-        return stdout;
-    }
-
-    private static String readStream(InputStream in) throws IOException {
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        byte[] b = new byte[4096];
-        int n;
-        while ((n = in.read(b)) > 0) {
-            buf.write(b, 0, n);
-        }
-        return buf.toString(StandardCharsets.UTF_8);
-    }
-
-    private static String hexLit(String s) {
-        byte[] bytes = (s == null ? "" : s).getBytes(StandardCharsets.UTF_8);
-        StringBuilder sb = new StringBuilder("CAST(X'");
-        for (byte b : bytes) {
-            int v = b & 0xFF;
-            if (v < 16) {
-                sb.append('0');
-            }
-            sb.append(Integer.toHexString(v));
-        }
-        return sb.append("' AS TEXT)").toString();
-    }
-
-    private static String fromHex(String hex) {
-        if (hex == null || hex.isEmpty()) {
-            return "";
-        }
-        int len = hex.length();
-        byte[] out = new byte[len / 2];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
-        }
-        return new String(out, StandardCharsets.UTF_8);
-    }
-
-    private static Session[] parseSessions(String text) {
-        String[] lines = nonBlankLines(text);
-        Session[] out = new Session[lines.length];
-        int count = 0;
-        for (String line : lines) {
-            String[] p = line.split("\\|", -1);
-            if (p.length >= 6) {
-                out[count++] = new Session(fromHex(p[0]), fromHex(p[1]), fromHex(p[2]), fromHex(p[3]),
-                        parseLong(p[4]), fromHex(p[5]));
-            }
-        }
-        Session[] trimmed = new Session[count];
-        System.arraycopy(out, 0, trimmed, 0, count);
-        return trimmed;
-    }
-
-    private static Message[] parseMessages(String text) {
-        String[] lines = nonBlankLines(text);
-        Message[] out = new Message[lines.length];
-        int count = 0;
-        for (String line : lines) {
-            String[] p = line.split("\\|", -1);
-            if (p.length >= 9) {
-                out[count++] = new Message(parseLong(p[0]), fromHex(p[1]), fromHex(p[2]), fromHex(p[3]),
-                        fromHex(p[4]), fromHex(p[5]), fromHex(p[6]), fromHex(p[7]), fromHex(p[8]));
-            }
-        }
-        Message[] trimmed = new Message[count];
-        System.arraycopy(out, 0, trimmed, 0, count);
-        return trimmed;
-    }
-
-    private static Memo[] parseMemos(String text) {
-        String[] lines = nonBlankLines(text);
-        Memo[] out = new Memo[lines.length];
-        int count = 0;
-        for (String line : lines) {
-            String[] p = line.split("\\|", -1);
-            if (p.length >= 5) {
-                out[count++] = new Memo(parseLong(p[0]), fromHex(p[1]), fromHex(p[2]), fromHex(p[3]), fromHex(p[4]));
-            }
-        }
-        Memo[] trimmed = new Memo[count];
-        System.arraycopy(out, 0, trimmed, 0, count);
-        return trimmed;
-    }
-
-    private static String[] nonBlankLines(String text) {
-        if (text == null || text.isBlank()) {
-            return new String[0];
-        }
-        String[] raw = text.split("\\r?\\n");
-        String[] tmp = new String[raw.length];
-        int count = 0;
-        for (String r : raw) {
-            if (!r.isBlank() && !r.equals("wal")) {
-                tmp[count++] = r;
-            }
-        }
-        String[] out = new String[count];
-        System.arraycopy(tmp, 0, out, 0, count);
-        return out;
-    }
-
-    private static long parseLong(String s) {
+    private static long parseLong(String s, long fallback) {
         try {
             return Long.parseLong(s.trim());
         } catch (NumberFormatException e) {
-            return 0;
+            return fallback;
         }
     }
 
-    private void addMemSession(Session s) {
-        if (memSessionCount == memSessions.length) {
-            Session[] b = new Session[memSessions.length * 2];
-            System.arraycopy(memSessions, 0, b, 0, memSessionCount);
-            memSessions = b;
+    private void addSessionRow(Session s) {
+        if (sessionCount == sessions.length) {
+            Session[] b = new Session[sessions.length * 2];
+            System.arraycopy(sessions, 0, b, 0, sessionCount);
+            sessions = b;
         }
-        memSessions[memSessionCount++] = s;
+        sessions[sessionCount++] = s;
     }
 
-    private void addMemMessage(Message m) {
-        if (memMessageCount == memMessages.length) {
-            Message[] b = new Message[memMessages.length * 2];
-            System.arraycopy(memMessages, 0, b, 0, memMessageCount);
-            memMessages = b;
+    private void addMessageRow(Message m) {
+        if (messageCount == messages.length) {
+            Message[] b = new Message[messages.length * 2];
+            System.arraycopy(messages, 0, b, 0, messageCount);
+            messages = b;
         }
-        memMessages[memMessageCount++] = m;
+        messages[messageCount++] = m;
     }
 
-    private void addMemMemo(Memo m) {
-        if (memMemoCount == memMemos.length) {
-            Memo[] b = new Memo[memMemos.length * 2];
-            System.arraycopy(memMemos, 0, b, 0, memMemoCount);
-            memMemos = b;
+    private void addMemoRow(Memo m) {
+        if (memoCount == memos.length) {
+            Memo[] b = new Memo[memos.length * 2];
+            System.arraycopy(memos, 0, b, 0, memoCount);
+            memos = b;
         }
-        memMemos[memMemoCount++] = m;
+        memos[memoCount++] = m;
     }
 }

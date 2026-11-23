@@ -13,7 +13,7 @@
 3. **Purchase Verdict Ladder (30s)**
    - Open **Afford**, enter `"Laptop RM 3500"`, and show the arithmetic breakdown (`M = A - O - C`), including upcoming BNPL instalments and exact rank (`OVER_BUDGET`).
 4. **Guarded AI Companion, Streaming & Offline Fallback (45s)**
-   - Open **Chat**, ask `"How much did I spend this month? Give 4 tips."` → show live streaming with blinking ink cursor, test **Stop** / **Regenerate**, add a **Memo**, and show session persistence via SQLite.
+   - Open **Chat**, ask `"How much did I spend this month? Give 4 tips."` → show live streaming with blinking ink cursor, test **Stop** / **Regenerate**, add a **Memo**, and show session persistence across restarts in `data/chat_*.txt`.
    - Clear `AI_API_KEY` (or toggle network off) → show `AIServiceException` cleanly triggers `ruleChat()` fallback and logs every reply to `data/ai_log.txt`.
 5. **Trust, Export & `--console` Scanner Menu (40s)**
    - In **Me**, generate and download a `.txt` monthly report (`data/reports/`), export CSV, and verify the SHA-256 `audit.txt` chain in Settings.
@@ -38,5 +38,5 @@ Measured on a seeded **500-entry** book (`120` requests per route on `127.0.0.1`
 ## 3. Verification Summary
 
 - **Compiler Strictness:** Compiled cleanly with `javac --release 17 -Xlint:all -Werror -encoding UTF-8`.
-- **Automated Test Suite (`catatlah.TestRunner src`):** **211 passed, 0 failed** across domain math, split-bill property tests (25,000+ cases), receipt OCR parsing, TOTP RFC 6238 2FA vectors, export/restore manifest checks, `ChatStore` SQLite persistence, SSE streaming + `cancel()`, and source-rule scans.
+- **Automated Test Suite (`catatlah.TestRunner src`):** **211 passed, 0 failed** across domain math, split-bill property tests (25,000+ cases), receipt OCR parsing, TOTP RFC 6238 2FA vectors, export/restore manifest checks, `ChatStore` `.txt` persistence & restart reload, SSE streaming + `cancel()`, and source-rule scans.
 - **Live Browser Verification:** End-to-end verified on `http://127.0.0.1:8080/index.html` with `0` console errors across Login, Cover animation, Today, Me Report + `.txt` download, Streaming Chat + Stop + Regenerate, Memos, and reload persistence.

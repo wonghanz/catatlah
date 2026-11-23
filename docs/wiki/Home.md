@@ -48,7 +48,7 @@ Instead of another cold dark dashboard, CATATLAH looks and behaves like a **real
 | Book Cover & 2FA Lock | Today Dashboard & Safe/Day | AI Companion on Ruled Paper |
 |:---:|:---:|:---:|
 | ![Leather Book Cover](assets/cover.png) | ![Today Page](assets/today.png) | ![AI Companion Chat](assets/chat.png) |
-| *PBKDF2 passwords, optional TOTP 2FA, one-tap Demo Book* | *Safe daily spend, sticky summary, frosted-glass nav capsule* | *Token streaming, Stop/Regenerate, SQLite sessions & memos* |
+| *PBKDF2 passwords, optional TOTP 2FA, one-tap Demo Book* | *Safe daily spend, sticky summary, frosted-glass nav capsule* | *Token streaming, Stop/Regenerate, `.txt` sessions & memos* |
 
 ![Ruled paper divider](assets/ruled-divider.svg)
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ## 4. Technical Architecture Diagram
 
-CATATLAH runs on **JDK 17+ with zero external libraries** (`javax`/`java.*` standard library only, plus `sqlite3` CLI for chat history persistence):
+CATATLAH runs on **JDK 17+ with zero external libraries** (`javax`/`java.*` standard library only, with pure `.txt` atomic file persistence):
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#F6EFE6', 'primaryTextColor': '#2A211D', 'primaryBorderColor': '#B58A4A', 'lineColor': '#5E5148', 'secondaryColor': '#EDE3D5', 'tertiaryColor': '#FAF5EC', 'fontFamily': 'Lora, Palatino Linotype, Georgia, serif' }}}%%
@@ -121,7 +121,7 @@ flowchart TB
     subgraph L5["Layer 5 · Atomic Persistence & Audit Trail"]
         DS["DataStore + TxtCodec (write *.tmp -> commit.txt -> atomic rename)<br/>users · entries · profiles · instalments · receivables · usage (.txt)"]
         LOG["AuditLog (SHA-256 Chain + audit.head) & AiLog (ai_log.txt)"]
-        DB["ChatStore (SQLite data/catatlah.db)<br/>chat_sessions · chat_messages · chat_memos · summaries"]
+        DB["ChatStore (Plain .txt data/chat_*.txt)<br/>chat_sessions · chat_messages · chat_memos · summaries"]
     end
 
     WEB -- "JSON / NDJSON + HttpOnly Strict Cookie" --> WS
@@ -158,6 +158,6 @@ Lecturers and judges can verify every WIX1002 & FOP Hackathon rule directly in t
 
 ## Explore the Wiki
 
-- **[Architecture & Methodology](Architecture-and-Methodology)** — Purchase verdict formulas, receipt math checks, guarded AI pipeline, streaming & SQLite memory, and SHA-256 audit chains.
+- **[Architecture & Methodology](Architecture-and-Methodology)** — Purchase verdict formulas, receipt math checks, guarded AI pipeline, streaming & `.txt` context memory, and SHA-256 audit chains.
 - **[Course Rubric & Evaluator Guide](Course-Rubric-and-Evaluator-Guide)** — Complete 58-class index, SDG impact, NetBeans/CLI/JAR setup, and `config.txt` guide for lecturers.
 - **[Demo Script & Verification](Demo-Script-and-Verification)** — 3-minute live demo walkthrough, benchmark numbers (`--bench`), and automated test evidence.

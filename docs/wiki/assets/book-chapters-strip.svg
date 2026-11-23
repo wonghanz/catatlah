@@ -56,11 +56,11 @@
     <text x="14" y="78" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13" fill="#19263E">RM 694.20 budget left."</text>
   </g>
 
-  <!-- Card 3: Live Streaming & SQLite Memory -->
+  <!-- Card 3: Live Streaming & .txt Context Memory -->
   <g transform="translate(622,108)">
     <rect width="262" height="92" rx="12" fill="#FAF5EC" stroke="#E4D7C4" stroke-width="1.2"/>
     <rect x="0" y="0" width="4" height="92" rx="2" fill="#B58A4A"/>
-    <text x="16" y="25" font-family="'Lora', Georgia, serif" font-size="13" font-weight="700" fill="#2A211D">3 · Live Stream · Stop · SQLite</text>
+    <text x="16" y="25" font-family="'Lora', Georgia, serif" font-size="13" font-weight="700" fill="#2A211D">3 · Live Stream · Stop · Memory</text>
     <text x="16" y="52" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13" fill="#19263E">Streaming tokens... ▌</text>
     <rect x="166" y="36" width="80" height="22" rx="11" fill="#F9E7E6" stroke="#A33B38"/>
     <text x="206" y="51" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="10.5" font-weight="700" fill="#A33B38">已停止 · Stop</text>

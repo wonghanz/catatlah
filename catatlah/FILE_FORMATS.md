@@ -144,10 +144,20 @@ deleted. It exists for a few milliseconds during a normal save.
 
 ## An export folder (`--export`)
 
-A snapshot, not a backup dump: the nine data files above plus `manifest.txt` (`name|sha256|bytes` per file and
+A snapshot, not a backup dump: the twelve data files above (when present, including chat history `.txt` files) plus `manifest.txt` (`name|sha256|bytes` per file and
 a `root|` line). `--verify-export` reports `OK`, `MISSING`, `CHANGED` or `EXTRA`, and `--restore` copies a
 verified snapshot back into an empty data folder. Writing an export into a folder that holds anything else is
 refused, so a stray file can never end up inside a snapshot.
+
+## chat_sessions.txt, chat_messages.txt, chat_memos.txt
+
+AI companion conversation sessions, streamed/saved messages, compressed memory summaries, and user memos — stored as plain `.txt` files with `TxtCodec` escaping (`\p`, `\\`, `\n`) and atomic `*.tmp` replacement.
+
+| File | Fields |
+|---|---|
+| `chat_sessions.txt` | `id|username|title|memorySummary|compressedUntilSeq|updatedAt` |
+| `chat_messages.txt` | `seq|sessionId|role|content|status|source|note|proposalsJson|createdAt` |
+| `chat_memos.txt` | `id|username|sessionId|memo|createdAt` |
 
 ## reports/
 
