@@ -6,8 +6,9 @@ import { startTour } from "./tour.js";
 
 const CATEGORIES = ["Food", "Transport", "Shopping", "Bills", "Study", "Entertainment", "Health", "Other"];
 const STUDENT_TABS = [
-  ["today", "dashboard", "Today"], ["ledger", "list", "Ledger"], ["write", "edit", "Write"], ["decide", "cart", "Afford"],
-  ["owed", "group", "Owed"], ["chat", "chat", "Chat"], ["me", "person", "Me"],
+  ["today", "dashboard", "Today"], ["write", "edit", "Write"], ["ledger", "list", "Ledger"],
+  ["owed", "group", "Owed"], ["decide", "cart", "Afford"], ["me", "person", "Me"],
+  ["chat", "chat", "Chat"],
 ];
 
 const $ = (sel, root = document) => root.querySelector(sel);

@@ -28,12 +28,12 @@
 
   <!-- Other 6 chapters -->
   <g font-family="'Lora', Georgia, serif" font-size="13.5" font-weight="600" fill="#5E5148" text-anchor="middle">
-    <text x="244" y="73">☰ Ledger</text>
-    <text x="358" y="73">✒ Write</text>
-    <text x="472" y="73">⚖ Afford</text>
-    <text x="586" y="73">⚇ Owed</text>
-    <text x="700" y="73">💬 Chat</text>
-    <text x="812" y="73">☺ Me</text>
+    <text x="244" y="73">✒ Write</text>
+    <text x="358" y="73">☰ Ledger</text>
+    <text x="472" y="73">⚇ Owed</text>
+    <text x="586" y="73">⚖ Afford</text>
+    <text x="700" y="73">☺ Me</text>
+    <text x="812" y="73">💬 Chat</text>
   </g>
 
   <!-- Bottom 3 tactile design cards -->

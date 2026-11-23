@@ -35,9 +35,10 @@ public final class Main {
     }
 
     private static Path resolveDefault(String explicit, String defaultName) {
-        String target = (explicit == null || explicit.isBlank()) ? defaultName : explicit.trim();
+        boolean hasExplicit = explicit != null && !explicit.isBlank();
+        String target = hasExplicit ? explicit.trim() : defaultName;
         Path here = Paths.get(target);
-        if (java.nio.file.Files.exists(here)) {
+        if (hasExplicit || here.isAbsolute() || java.nio.file.Files.exists(here)) {
             return here;
         }
         Path nested = Paths.get("catatlah", target);
