@@ -201,7 +201,12 @@ function openBook(user) {
   const pill = el("span", { class: "nav-pill", "aria-hidden": "true" });
   clear($("#nav")).append(pill, ...tabs.map(([id, name, label]) =>
     el("button", { class: "tab", type: "button", "data-view": id, on: { click: () => go(id) } }, icon(name), label)));
-  go(tabs[0][0]);
+  let start = tabs[0][0];
+  try {
+    const saved = localStorage.getItem("catatlah-view");
+    if (saved && tabs.some(([id]) => id === saved)) start = saved;
+  } catch { /* private mode */ }
+  go(start);
   if (reduced) {
     cover.classList.add("hidden");
     requestAnimationFrame(() => moveNavPill(null, true));
@@ -302,6 +307,7 @@ function go(id) {
   const prevBox = nav ? readPillBox(nav.querySelector(".nav-pill"), nav) : null;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
   document.querySelectorAll("#nav .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === id));
+  try { localStorage.setItem("catatlah-view", id); } catch { /* private mode */ }
   moveNavPill(prevBox, false);
   const view = $(`#view-${id}`);
   $("#page-kicker").textContent = new Date(`${today}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
@@ -367,11 +373,21 @@ function wireLedger() {
   $("#l-from").addEventListener("change", reload);
   $("#l-to").addEventListener("change", reload);
   $("#l-form").addEventListener("submit", (e) => { e.preventDefault(); reload(); });
+  $("#l-clear").addEventListener("click", () => {
+    $("#l-q").value = "";
+    $("#l-from").value = "";
+    $("#l-to").value = "";
+    loadLedger().catch((e) => toast(e.message));
+  });
   $("#l-undo").addEventListener("click", guard(async () => {
     const r = await api("/api/undo", {});
     toast(r.message);
     await loadLedger();
   }));
+}
+
+function ledgerFiltered() {
+  return Boolean($("#l-q").value || $("#l-from").value || $("#l-to").value);
 }
 
 async function loadLedger() {
@@ -380,6 +396,7 @@ async function loadLedger() {
   clear($("#l-list")).append(...r.entries.map((e) => entryRow(e, true)));
   $("#l-empty").classList.toggle("hidden", r.entries.length > 0);
   $("#l-totals").textContent = `${r.count} lines · out ${r.out.text} · in ${r.in.text}`;
+  $("#l-clear").classList.toggle("hidden", !ledgerFiltered());
 }
 
 function editEntry(e) {
@@ -727,7 +744,7 @@ function setStreamingUi(on) {
 function makeRegenRow() {
   return el("div", { class: "regen-row" },
     el("button", { class: "regen-btn", type: "button", on: { click: () => regenerateLast() } },
-      icon("refresh"), "重新生成 · Regenerate"));
+      icon("refresh"), "Regenerate · 重新生成"));
 }
 
 function attachRegenToLastBubble() {

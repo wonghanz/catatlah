@@ -104,7 +104,10 @@
           </form>
           <div class="row-between">
             <p class="muted small" id="l-totals"></p>
-            <button class="ghost-button small" id="l-undo" type="button" title="Undo last change"><i data-i="undo"></i>Undo</button>
+            <div class="btn-row">
+              <button class="ghost-button small hidden" id="l-clear" type="button" title="Clear the search and dates"><i data-i="close"></i>Clear filters</button>
+              <button class="ghost-button small" id="l-undo" type="button" title="Undo last change"><i data-i="undo"></i>Undo</button>
+            </div>
           </div>
           <ul class="ruled" id="l-list"></ul>
           <p class="muted hidden" id="l-empty">—</p>
