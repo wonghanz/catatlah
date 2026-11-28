@@ -26,7 +26,7 @@
 | Leather Cover & Optional 2FA | Today Dashboard & Safe/Day | AI Companion on Ruled Paper |
 |:---:|:---:|:---:|
 | ![Leather Book Cover](docs/wiki/assets/cover.png) | ![Today Page](docs/wiki/assets/today.png) | ![AI Companion Chat](docs/wiki/assets/chat.png) |
-| *`1.75s` right-to-left cover swing, PBKDF2 + TOTP 2FA, 1-tap Demo Book* | *Safe daily spend, pinned yellow sticky note, frosted-glass nav capsule* | *Live SSE streaming cursor, Stop/Regenerate, `.txt` sessions & memos* |
+| *`0.65s` right-to-left cover swing, PBKDF2 + TOTP 2FA, 1-tap Demo Book* | *Safe daily spend, pinned yellow sticky note, frosted-glass nav capsule* | *Live SSE streaming cursor, Stop/Regenerate, `.txt` sessions & memos* |
 
 ![Ruled paper divider](docs/wiki/assets/ruled-divider.svg)
 
@@ -125,7 +125,7 @@ flowchart TB
 
 ## 6 · Quick Start (2 Minutes)
 
-Requires **JDK 17 or newer** (no external libraries or build tools required).
+Requires **JDK 17 or newer**. The [portable tester](docs/web-validation/CATATLAH-Web-Tester.zip) includes a prebuilt JAR and Windows, macOS and Linux launch instructions. See the [web update and acceptance record](docs/WEB-UPDATE-2026-11-28.md) and the [English walkthrough](docs/web-validation/CATATLAH-English-Walkthrough.mp4).
 
 ```sh
 cd catatlah
@@ -143,6 +143,6 @@ javac --release 17 -encoding UTF-8 -d out\classes src\catatlah\*.java
 java -cp out\classes catatlah.Main
 ```
 
-- **Instant Demo Account:** On the cover page, click **Test account · test / 12345678** to open a sample book with a full month of student transactions, BNPL instalments, and receivables.
+- **Instant Demo Account:** On the cover page, click **Explore the sample ledger** to open a sample book with a full month of student transactions, BNPL instalments, and receivables.
 - **Terminal (`Scanner`) Mode:** `java -jar out/catatlah.jar --console`
 - **Performance Benchmark:** `java -cp out/classes catatlah.Main --bench` (`/api/home` p50 `0.67 ms`, p95 `1.65 ms` on a 500-row book).

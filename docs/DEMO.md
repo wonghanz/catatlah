@@ -7,7 +7,7 @@ Two terminals are enough: one for the app, one for `curl`.
 cd catatlah && sh build.sh && ./run.sh      # http://127.0.0.1:8080
 ```
 
-The cover page has **Test account · test / 12345678** (a month of sample data and a guided tour). If you
+The cover page has **Explore the sample ledger** (a month of sample data and a guided tour). If you
 want a clean book, use **Sign up** instead. The `curl` lines below assume a fresh account called `aina`.
 
 ---
@@ -17,7 +17,7 @@ want a clean book, use **Sign up** instead. The `curl` lines below assume a fres
 > A ledger for Malaysian students where **Java decides every number**, the AI only puts it into words,
 > and nothing reaches the book without the student's confirm.
 
-Say that, then show the book: Today (safe spend per day), Ledger, Write, Decide, Owed, Companion, Me.
+Say that, then show the book: Today (safe spend per day), Write, Ledger, Owed, Afford, Me, and Chat.
 
 ## 1 · Money that is right (60 s)
 
@@ -123,7 +123,7 @@ same one, byte for byte.
 
 ## 4 · What is behind it (20 s)
 
-- `sh build.sh` — **208 tests**, no libraries, `-Xlint:all -Werror`, JDK only.
+- `sh build.sh` — **215 tests**, no libraries, `-Xlint:all -Werror`, JDK only.
 - `docs/IMPACT_LOG.md` — fifteen sessions, 45 findings, each with a before/after number taken from the
   previous commit.
 - `docs/PERFORMANCE.md` — p50/p95 for the routes a student uses.

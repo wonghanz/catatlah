@@ -16,7 +16,7 @@ A ledger book for Malaysian university students (**WIX1002 & FOP Hackathon 2026 
 |---|---|
 | **Backend** | Pure **Java 17+** (`58` classes). Uses the JDK's built-in `HttpServer` and `HttpURLConnection` — zero external libraries or frameworks. |
 | **Database** | Pure plain `.txt` files in `data/` ([FILE_FORMATS.md](FILE_FORMATS.md)) with atomic `*.tmp` → `commit.txt` save for ledger, audit, and chat sessions/memos. |
-| **Web Book Frontend** | HTML, CSS, and plain JavaScript (`index.html` + `web/`): leather cover (`1.75s` right-to-left page turn), `32px` cream ruled paper, `Lora` serif typography, blue-black fountain-pen handwriting (`web/js/pen.js`), frosted-glass nav capsule (`web/css/glass.css`), and offline inline SVG icons. |
+| **Web Book Frontend** | HTML, CSS, and plain JavaScript (`index.html` + `web/`): leather cover (`0.65s` right-to-left page turn), `32px` cream ruled paper, `Lora` serif typography, blue-black fountain-pen handwriting (`web/js/pen.js`), frosted-glass nav capsule (`web/css/glass.css`), and offline inline SVG icons. |
 | **Terminal Frontend** | The exact same Java core in the terminal: `--console` gives a `Scanner` text menu (`ConsoleUI` & `StudentMenu`). |
 
 **Java decides every number and verdict.** The AI only puts the backend's decisions into words. Any AI reply that invents a number not in your ledger is blocked by `NumberCheck`.
@@ -28,7 +28,7 @@ A ledger book for Malaysian university students (**WIX1002 & FOP Hackathon 2026 
 
 ## Run It
 
-You need **JDK 17 or newer**. Nothing else to install.
+You need **JDK 17 or newer**. The [portable tester](../docs/web-validation/CATATLAH-Web-Tester.zip) includes a prebuilt JAR for local testing. See the [web update and acceptance record](../docs/WEB-UPDATE-2026-11-28.md).
 
 ```sh
 cd catatlah
@@ -47,7 +47,7 @@ java -cp out\classes catatlah.Main
 ```
 
 1. Open `http://127.0.0.1:8080` (or `PORT=9000`). The cover page has **Log in** and **Sign up** (no admin step).
-2. **Quick test:** click **Test account · test / 12345678** on the cover. It opens a book with a month of sample data and an interactive tour.
+2. **Quick test:** click **Explore the sample ledger** on the cover. It opens a book with a month of sample data and an interactive tour.
 3. Or choose **Sign up**, pick a username and password (`8+` characters), and your row is saved in `data/users.txt`.
 4. **Terminal (`Scanner`) version:** `java -jar out/catatlah.jar --console`
 
