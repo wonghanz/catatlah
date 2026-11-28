@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  */
 public class CaptureParser {
 
-    /** Digits with optional thousands separators ("1,234.50") and at most two decimal places. */
-    private static final String NUMBER = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?";
+    /** Digits with optional thousands separators ("1,234.50") and an optional fractional part. */
+    private static final String NUMBER = "(?:(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?|\\.\\d+)";
     private static final Pattern MONEY = Pattern.compile(
             "(?i)(?:\\b(rm|myr)\\s*(" + NUMBER + ")|(" + NUMBER + ")\\s*(rm|ringgit|myr|块|元|令吉)?)");
 

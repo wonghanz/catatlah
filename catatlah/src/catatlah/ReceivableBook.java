@@ -36,6 +36,10 @@ public class ReceivableBook {
         nextNumber = Math.max(nextNumber, InstalmentBook.numberOf(receivable.getId()) + 1);
     }
 
+    void truncate(int previousSize) {
+        while (itemCount > previousSize) items[--itemCount] = null;
+    }
+
     /** This user's records, earliest due date first. */
     public Receivable[] forUser(String username, boolean openOnly) {
         int n = 0;

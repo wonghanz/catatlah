@@ -190,7 +190,7 @@ final class EndToEndTests {
                 contains(o, "Your ledger is saved", "saved");
             });
             test("bad input is asked again, not crashed on", () -> {
-                String o = session(data, noConfig, "1", "aina", "Newpass99", "abc", "99", "2", "12.345", "-3", "RM 4.20",
+                String o = session(data, noConfig, "1", "aina", "Newpass99", "abc", "99", "2", "12.3.45", "-3", "RM 4.20",
                         "Teh", "9", "1", "31/02/2026", "", "8", "0", "0");
                 contains(o, "Please enter a whole number from 0 to 19", "menu");
                 contains(o, "is not a valid amount", "money");

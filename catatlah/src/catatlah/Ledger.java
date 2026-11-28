@@ -1,6 +1,8 @@
 package catatlah;
 
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
 
 /**
  * All ledger lines, kept in a plain array with a separate counter.
@@ -8,6 +10,10 @@ import java.time.LocalDate;
  */
 public class Ledger {
 
+    // Entries share a date across income and expense types. Their issued numbers preserve creation order
+    // even after a deleted entry is restored; imported IDs without a number have a stable text order.
+    private static final Comparator<LedgerRecord> NEWEST_FIRST = Comparator.comparing(LedgerRecord::getDate)
+            .thenComparingLong(record -> entryNumber(record.getId())).thenComparing(LedgerRecord::getId).reversed();
     private LedgerRecord[] records = new LedgerRecord[16];
     private int recordCount = 0;
     private long nextNumber = 1;
@@ -46,16 +52,18 @@ public class Ledger {
         }
         records[recordCount++] = record;
         // keep ids unique after loading from file
-        String id = record.getId();
-        if (id.length() > 1 && id.charAt(0) == 'E') {
-            try {
-                long n = Long.parseLong(id.substring(1));
-                if (n >= nextNumber) {
-                    nextNumber = n + 1;
-                }
-            } catch (NumberFormatException ignored) {
-                // ids from other sources keep their own form
-            }
+        long number = entryNumber(record.getId());
+        if (number >= nextNumber) {
+            nextNumber = number + 1;
+        }
+    }
+
+    private static long entryNumber(String id) {
+        if (id.length() < 2 || (id.charAt(0) != 'E' && id.charAt(0) != 'e')) return -1;
+        try {
+            return Long.parseLong(id, 1, id.length(), 10);
+        } catch (NumberFormatException ignored) {
+            return -1;
         }
     }
 
@@ -119,16 +127,7 @@ public class Ledger {
                 out[k++] = records[i];
             }
         }
-        // insertion sort: newest date first
-        for (int i = 1; i < out.length; i++) {
-            LedgerRecord key = out[i];
-            int j = i - 1;
-            while (j >= 0 && out[j].getDate().isBefore(key.getDate())) {
-                out[j + 1] = out[j];
-                j--;
-            }
-            out[j + 1] = key;
-        }
+        Arrays.sort(out, NEWEST_FIRST);
         return out;
     }
 
@@ -146,7 +145,7 @@ public class Ledger {
             return true;
         }
         String hay = (r.getDescription() + " " + r.extraField()).toLowerCase();
-        return hay.contains(needle);
+        return r.getId().equalsIgnoreCase(needle) || hay.contains(needle);
     }
 
     /** Total spending (money out) between two dates, inclusive. */

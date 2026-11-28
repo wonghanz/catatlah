@@ -26,8 +26,21 @@ final class CoreTests {
             eq(99L, MoneyUtil.parse("rm0.99"), "rm0.99");
             eq(0L, MoneyUtil.parse("0"), "zero is a valid amount");
         });
+        test("rounds fractional sen half up before validation", () -> {
+            eq(123, MoneyUtil.parse("1.2349"), "third digit below five");
+            eq(101, MoneyUtil.parse("1.005"), "exact half sen");
+            eq(1, MoneyUtil.parse(".005"), "fraction without whole part");
+            eq(1000, MoneyUtil.parse("9.995"), "carry to next ringgit");
+            eq(0, MoneyUtil.parse("0.00499"), "rounds to zero");
+            invalid(() -> MoneyUtil.parsePositive("0.00499"), "entry must remain positive");
+            invalid(() -> MoneyUtil.parse("10,000,000.005"), "rounded above limit");
+            eq(1000, new CaptureParser("tea RM9.995", TODAY).getAmountSen(), "sentence keeps all digits");
+            ReceiptReader receipt = new ReceiptReader("KEDAI\nTea 9.995\nTOTAL RM 10");
+            eq(1000, receipt.getItemSen(0), "receipt item rounded");
+            eq(1000, receipt.getTotalSen(), "whole receipt total");
+        });
         test("rejects bad amounts", () -> {
-            invalid(() -> MoneyUtil.parse("1.234"), "three decimals");
+            invalid(() -> MoneyUtil.parse("."), "missing digits");
             invalid(() -> MoneyUtil.parse("-5"), "negative");
             invalid(() -> MoneyUtil.parse("abc"), "letters");
             invalid(() -> MoneyUtil.parse(""), "empty");
@@ -117,6 +130,21 @@ final class CoreTests {
             eq(4, l.size(), "size after delete");
             check(l.findById("E00002") == null, "gone");
             check(l.findById("E00005") != null, "later records kept");
+        });
+        test("same-day entries keep creation order across types, edits and restored deletions", () -> {
+            Ledger ledger = new Ledger();
+            ledger.add(new IncomeRecord("imported", "aina", 500, TODAY, "Old file", "Mum", "manual"));
+            ledger.add(new ExpenseRecord("E9", "aina", 200, TODAY, "Book", "Study", "manual"));
+            ledger.add(new IncomeRecord("E00010", "aina", 100, TODAY, "Refund", "Shop", "manual"));
+            ledger.add(new ExpenseRecord("E00011", "aina", 100, TODAY.minusDays(1), "Bus", "Travel", "manual"));
+            ledger.replace(new ExpenseRecord("E9", "aina", 300, TODAY, "Book edited", "Study", "manual"));
+            // The undo path appends the deleted entry back to storage.
+            ledger.add(ledger.delete("aina", "E9"));
+            LedgerRecord[] rows = ledger.search("aina", "", null, null);
+            eq("E00010", rows[0].getId(), "new income is ahead of the earlier expense");
+            eq("E9", rows[1].getId(), "editing and restoring do not promote an old entry");
+            eq("imported", rows[2].getId(), "legacy IDs without an issued number remain readable");
+            eq("E00011", rows[3].getId(), "date takes precedence over the ID");
         });
         test("duplicate detection", () -> {
             Ledger l = sample();

@@ -1,8 +1,4 @@
-/* CATATLAH paper-first refinement layer. Loaded after book.css and app.css:
-   keeps the cream ruled-paper book, leather cover, and semantic ink colours intact,
-   adding only paper-safe polish, the ink-glass active nav capsule, and the guided tour overlay. */
-
-/* ---------- cover & button polish ---------- */
+/* cover & button polish */
 .auth-tabs { gap: 10px; margin-bottom: 14px; }
 .auth-tab { min-height: 42px; transition: background .2s, color .2s, border-color .2s; }
 .auth-tab:hover { background: rgba(220, 168, 66, .12); }
@@ -11,6 +7,23 @@
 .auth-form .foil-button { margin-top: 6px; }
 .demo-button { margin-top: 14px; }
 .auth-error { margin-top: 10px; }
+.cover-mark { margin: auto 0 18px; }
+.cover-mark .emblem { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 14px;
+  border: 1px solid #a5875e; border-radius: 50%; box-shadow: 0 0 0 4px #463325, 0 0 0 5px #786148; }
+.cover-sub { max-width: 27ch; margin: 8px auto; line-height: 1.4; }
+.demo-button { border-style: solid; min-height: 44px; }
+.auth-error:empty { min-height: 0; margin: 0; }
+
+@media (min-width: 760px) {
+  .book, .cover { width: min(740px, 94vw); }
+  .leather { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 20px 32px; padding: 48px; }
+  .cover-mark { margin: 0; }
+  .cover-mark .emblem { margin-bottom: 24px; }
+  .cover-note { grid-column: 2; justify-self: center; margin: 0; }
+}
+@media (max-width: 480px) {
+  .desk { padding-inline: 5px; }
+}
 
 .foil-button {
   box-shadow: 0 4px 14px rgba(181, 138, 74, .32), inset 0 1px 0 rgba(255, 255, 255, .45);
@@ -24,9 +37,8 @@
 .ghost-button, .icon-button, .chip { transition: background .2s, border-color .2s, color .2s; }
 .ghost-button:hover, .chip:hover { background: var(--paper-2); border-color: rgba(181, 138, 74, .65); }
 .icon-button:hover { background: var(--paper-2); border-color: var(--gold); color: var(--ink); }
-.btn-row, .card .btns { gap: 10px; }
 
-/* ---------- navigation: icon-only chapters + sliding ink-glass capsule ---------- */
+/* Chapter navigation */
 .nav {
   position: relative; display: flex; gap: 8px; overflow: visible; flex-wrap: nowrap;
   padding: 4px 22px 10px 26px; border-bottom: 1px solid var(--rule);
@@ -34,22 +46,26 @@
 .nav .tab {
   position: relative; z-index: 1; background: transparent; border: 1px solid transparent; color: var(--ink-2);
   gap: 0; padding: 8px 12px; min-width: 44px; min-height: 44px; justify-content: center;
-  transition: color .45s ease, background .35s ease, padding .55s cubic-bezier(.22, .8, .28, 1);
+  transition: color .2s ease, background-color .16s ease;
 }
-.nav .tab:not(.active) { font-size: 0; }
-.nav .tab:not(.active) .mi { width: 20px; height: 20px; margin: 0; }
+@media (min-width: 561px) {
+  .nav { gap: 2px; }
+  .nav .tab { flex: 1; flex-direction: column; padding: 5px 2px; gap: 2px; font-size: 13px; }
+  .nav .tab.active .mi { margin: 0; }
+}
+.nav .tab .mi { width: 20px; height: 20px; margin: 0; color: inherit; transition: color .2s ease; }
 .nav .tab:hover { background: rgba(181, 138, 74, .11); color: var(--ink); }
 .nav .tab.active {
   background: transparent; border-color: transparent; color: #FBF4E6;
   box-shadow: none; text-shadow: 0 1px 8px rgba(0, 0, 0, .28);
 }
-.nav .tab.active .mi { margin-right: 6px; color: #FAD984; }
+.nav .tab.active .mi { margin-right: 0; color: #FAD984; }
 .nav .tab.active:hover { background: transparent; }
 
 .nav-pill {
   position: absolute; top: 0; left: 0; width: 0; height: 0; border-radius: 999px;
   pointer-events: none; z-index: 0; opacity: 0; transform-origin: center center;
-  will-change: left, top, width, height, transform;
+  will-change: transform;
   background: linear-gradient(155deg, rgba(64, 46, 36, .92), rgba(34, 23, 17, .84) 55%, rgba(45, 31, 23, .90));
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   backdrop-filter: blur(14px) saturate(150%);
@@ -59,6 +75,9 @@
     inset 0 -1px 0 rgba(181, 138, 74, .28),
     0 6px 16px rgba(42, 33, 29, .26),
     0 0 12px rgba(181, 138, 74, .14);
+}
+.nav-pill.moving {
+  transition: transform var(--slide-duration) cubic-bezier(.25, .1, .25, 1);
 }
 .nav-pill::after {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
@@ -77,11 +96,15 @@
 @media (max-width: 560px) {
   .nav { gap: 4px; justify-content: space-between; padding-left: 16px; padding-right: 16px; }
   .nav .tab { padding: 8px; min-width: 40px; }
-  .nav .tab.active { font-size: 0; }
+  .nav .tab { font-size: 0; }
   .nav .tab.active .mi { margin: 0; width: 20px; height: 20px; }
 }
+@media (max-width: 374px) {
+  .nav { gap: 0; padding-inline: 1px; }
+  .nav .tab { flex: 1; min-width: 0; }
+}
 
-/* ---------- tour button + paper tour card ---------- */
+/* tour button + paper tour card */
 .tour-button { color: var(--ink); border-color: rgba(181, 138, 74, .55); }
 .mi.flip { transform: scaleX(-1); }
 .tour { position: fixed; inset: 0; z-index: 50; animation: tour-in .25s var(--settle); }

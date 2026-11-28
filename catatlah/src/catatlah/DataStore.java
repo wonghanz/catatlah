@@ -31,6 +31,7 @@ public final class DataStore {
     public static final String INSTALMENTS = "instalments.txt";
     public static final String RECEIVABLES = "receivables.txt";
     public static final String USAGE = "usage.txt";
+    static final String SPLITS = "split_receipts.txt";
     public static final String AUDIT = "audit.txt";
     public static final String AI_LOG = "ai_log.txt";
     /** Names the save that was in progress, so a crash between two renames is finished on the next start. */
@@ -43,14 +44,16 @@ public final class DataStore {
                     + "|goalDeadline|emergencySen|age|tourDone",
             INSTALMENTS, "# CATATLAH instalments v1: id|username|provider|amountSen|due|paid",
             RECEIVABLES, "# CATATLAH receivables v1: id|username|debtor|amountSen|item|due|status|reminderDates",
-            USAGE, "# CATATLAH usage v1: username|date|count"};
+            USAGE, "# CATATLAH usage v1: username|date|count",
+            SPLITS, "# CATATLAH split receipts v1: username|draftId|request|reply"};
 
-    private static final String[] TABLES = {USERS, ENTRIES, PROFILES, INSTALMENTS, RECEIVABLES, USAGE};
+    private static final String[] TABLES = {USERS, ENTRIES, PROFILES, INSTALMENTS, RECEIVABLES, USAGE, SPLITS};
 
     /** Data folders this JVM already holds: a test may re-open the same folder, a second process may not. */
     private static String[] LOCKED = new String[8];
     private static int lockedCount = 0;
 
+    private String[][] splitReceipts;
     private final Path dir;
     private FileChannel lockChannel;
     private String[] warnings = new String[4];
@@ -66,6 +69,10 @@ public final class DataStore {
         Files.createDirectories(reportsDir());
         acquireLock();
         recoverCommit();
+        splitReceipts = readRows(SPLITS);
+        for (String[] row : splitReceipts) {
+            if (row.length != 4) throw new IOException("Incomplete split receipt in " + SPLITS);
+        }
     }
 
     /**
@@ -267,16 +274,35 @@ public final class DataStore {
         return out;
     }
 
+    String savedSplit(String username, String draftId, String request) throws ApiException {
+        for (String[] row : splitReceipts) {
+            if (row[0].equals(username) && row[1].equals(draftId)) {
+                if (!row[2].equals(request)) throw new ApiException(409, "This draft was saved with different details.");
+                return row[3];
+            }
+        }
+        return null;
+    }
+
+    void rememberSplit(String[] receipt) {
+        splitReceipts = java.util.Arrays.copyOf(splitReceipts, splitReceipts.length + 1);
+        splitReceipts[splitReceipts.length - 1] = receipt;
+    }
+
+    void discardLastSplit() {
+        splitReceipts = java.util.Arrays.copyOf(splitReceipts, splitReceipts.length - 1);
+    }
+
     // ---------------------------------------------------------------- save
 
     /**
-     * Writes all six tables, then swaps them in together under a small journal. The old code renamed
+     * Writes the tables, then swaps them in together under a small journal. The old code renamed
      * the files one by one, so a crash after the second rename left entries.txt new and profiles.txt
      * old; now a crash at any point is completed on the next start from the journal and the .tmp files.
      */
     public void saveAll(UserRegistry users, Ledger ledger, ProfileBook profiles, InstalmentBook instalments,
                         ReceivableBook receivables, UsageLimiter usage) throws IOException {
-        String[][][] tables = new String[6][][];
+        String[][][] tables = new String[TABLES.length][][];
         tables[0] = new String[users.size()][];
         for (int i = 0; i < users.size(); i++) {
             tables[0][i] = users.get(i).toFields();
@@ -301,6 +327,7 @@ public final class DataStore {
         for (int i = 0; i < usage.size(); i++) {
             tables[5][i] = usage.fields(i);
         }
+        tables[6] = splitReceipts;
         for (int i = 0; i < TABLES.length; i++) {
             writeTmp(TABLES[i], tables[i]);
         }

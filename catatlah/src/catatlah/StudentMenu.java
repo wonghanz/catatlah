@@ -125,7 +125,7 @@ public class StudentMenu {
 
     private void sentenceEntry() {
         ui.section("Write an entry");
-        ui.say("Examples: 'lunch RM12 nasi lemak', 'grab 15.50 yesterday', 'allowance 800 income'");
+        ui.say("Examples: 'lunch RM12.00 nasi lemak', 'grab 15.50 yesterday', 'allowance 800.00 income'");
         String sentence = ui.askRequired("Entry: ", 200);
         CaptureParser p = new CaptureParser(sentence, app.today());
         long amount = p.getAmountSen();

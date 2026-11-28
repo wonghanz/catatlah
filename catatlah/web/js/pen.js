@@ -1,31 +1,5 @@
-// Flowing fountain-pen handwriting for the web book.
-// Port of the iOS InkWritingSchedule: per-character cadence, longer pauses at punctuation,
-// a gold nib that follows the writing head and lifts at the end. Tap to finish instantly.
-
+// The writing head follows each laid-out line in the paper’s local coordinates.
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Seconds from the start at which each character is finished. Long text is capped at maxDuration. */
-export function schedule(text, charDelay = 0.024, maxDuration = 5.5) {
-  const times = [];
-  let clock = 0;
-  [...text].forEach((ch, i) => {
-    let d = charDelay;
-    if (ch === " ") d *= 1.6;
-    else if (".!?。！？…".includes(ch)) d *= 7;
-    else if (",;:，；：、".includes(ch)) d *= 4;
-    else if (ch === "\n") d *= 6;
-    else if (ch.codePointAt(0) >= 0x2e80) d *= 1.9;
-    const noise = Math.sin(i * 12.9898) * 43758.5453;
-    d *= 0.82 + 0.36 * (noise - Math.floor(noise));
-    clock += d;
-    times.push(clock);
-  });
-  if (clock > maxDuration && clock > 0) {
-    const k = maxDuration / clock;
-    return times.map((t) => t * k);
-  }
-  return times;
-}
 
 const NIB_SVG = `<svg viewBox="0 0 18 46" width="18" height="46" aria-hidden="true">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -38,76 +12,97 @@ const NIB_SVG = `<svg viewBox="0 0 18 46" width="18" height="46" aria-hidden="tr
   <line x1="9" y1="36" x2="9" y2="44.6" stroke="#2A211D" stroke-width=".7"/>
 </svg>`;
 
-/**
- * Writes `text` into `el` with the pen. Resolves when finished (or when the reader taps to skip).
- * The text content is set once for screen readers; only the visual reveal is animated.
- */
+const activeWriting = new WeakMap();
+
+/** Reveal ink at a constant distance per frame time. A line return lifts the pen before repositioning it. */
 export function writeInk(el, text, { animate = true } = {}) {
-  el.textContent = "";
+  activeWriting.get(el)?.();
+  el.textContent = text;
   el.classList.add("ink-host");
-  el.setAttribute("aria-label", text);
-  if (!animate || reduceMotion() || !text) {
-    el.textContent = text;
-    el.removeAttribute("aria-label");
-    return Promise.resolve();
-  }
-  const chars = [...text];
-  const spans = chars.map((ch) => {
-    const node = ch === "\n" ? document.createElement("br") : document.createElement("span");
-    if (ch !== "\n") {
-      node.className = "ink-char";
-      node.setAttribute("aria-hidden", "true");
-      node.textContent = ch;
-    }
-    el.appendChild(node);
+  if (!animate || reduceMotion() || !text || !el.getClientRects().length) return Promise.resolve();
+
+  const chars = [...text].map(ch => {
+    const node = document.createElement(ch === "\n" ? "br" : "span");
+    node.className = "ink-char";
+    node.setAttribute("aria-hidden", "true");
+    if (ch !== "\n") node.textContent = ch;
     return node;
   });
   const nib = document.createElement("span");
   nib.className = "nib";
+  nib.setAttribute("aria-hidden", "true");
   nib.innerHTML = NIB_SVG;
-  el.appendChild(nib);
+  el.setAttribute("aria-label", text);
+  el.replaceChildren(...chars, nib);
 
-  const times = schedule(text);
-  const total = times.length ? times[times.length - 1] : 0;
-  let shown = 0;
-  let done = false;
+  const lines = [];
+  const threshold = parseFloat(getComputedStyle(el).lineHeight) * 0.55;
+  for (const char of chars) {
+    if (!char.offsetWidth || char.tagName === "BR") continue;
+    const x = char.offsetLeft;
+    const y = char.offsetTop + char.offsetHeight * 0.8;
+    let line = lines[lines.length - 1];
+    if (!line || Math.abs(line.y - y) > threshold) {
+      line = { x, y, end: x, letters: [], shown: 0 };
+      lines.push(line);
+    }
+    line.end = Math.max(line.end, x + char.offsetWidth);
+    line.letters.push({ node: char, middle: x + char.offsetWidth / 2 });
+  }
 
-  return new Promise((resolve) => {
-    const finish = () => {
-      if (done) return;
-      done = true;
-      spans.forEach((s) => s.classList && s.classList.add("on"));
-      nib.classList.add("lift");
+  const speed = 0.095; // CSS pixels per millisecond; long passages keep the same reading pace.
+  const lift = 240;
+  const width = el.offsetWidth;
+  let frame;
+  let index = 0;
+  let lineStart = performance.now();
+  function place(x, y, opacity) {
+    nib.style.opacity = String(opacity);
+    nib.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(28deg)`;
+  }
+  return new Promise(resolve => {
+    function finish() {
+      cancelAnimationFrame(frame);
       el.removeEventListener("click", finish);
-      setTimeout(() => {
-        nib.remove();
-        el.textContent = text; // settle into plain text: identical ink, nothing left behind
-        el.removeAttribute("aria-label");
-        resolve();
-      }, 450);
-    };
+      activeWriting.delete(el);
+      el.textContent = text;
+      el.removeAttribute("aria-label");
+      resolve();
+    }
+    function tick(now) {
+      if (!nib.isConnected || el.offsetWidth !== width || reduceMotion()) return finish();
+      const line = lines[index];
+      const duration = (line.end - line.x) / speed;
+      const elapsed = Math.max(0, now - lineStart);
+      const x = Math.min(line.end, line.x + speed * elapsed);
+      while (line.shown < line.letters.length && line.letters[line.shown].middle <= x) {
+        line.letters[line.shown++].node.classList.add("on");
+      }
+      if (elapsed <= duration) {
+        place(x, line.y, 1);
+      } else {
+        const phase = Math.min(1, (elapsed - duration) / lift);
+        const next = lines[index + 1];
+        if (!next || phase < 0.5) {
+          const up = Math.min(1, phase * 2);
+          place(line.end, line.y - 3 * up, 1 - up);
+        } else {
+          const down = phase * 2 - 1;
+          place(next.x, next.y - 3 * (1 - down), down);
+        }
+        if (phase === 1) {
+          if (!next) return finish();
+          index++;
+          lineStart = now;
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    activeWriting.set(el, finish);
     el.addEventListener("click", finish);
-    const start = performance.now();
-    const hostBox = () => el.getBoundingClientRect();
-    const tick = (now) => {
-      if (done) return;
-      const t = (now - start) / 1000;
-      while (shown < times.length && times[shown] <= t) {
-        const s = spans[shown];
-        if (s.classList) s.classList.add("on");
-        shown++;
-      }
-      const head = spans[Math.max(0, shown - 1)];
-      if (head && head.getBoundingClientRect) {
-        const r = head.getBoundingClientRect();
-        const h = hostBox();
-        nib.style.left = `${r.right - h.left - 2}px`;
-        nib.style.top = `${r.bottom - h.top - 46}px`;
-      }
-      if (t >= total) finish();
-      else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    if (!lines.length) return finish();
+    place(lines[0].x, lines[0].y, 1);
+    frame = requestAnimationFrame(tick);
   });
 }
 

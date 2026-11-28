@@ -186,3 +186,8 @@ Copy `config.example.txt` to `config.txt` (a blank `config.txt` is already inclu
 | `WEB_DIR` | the HTML front end (default `web`) |
 | `COOKIE_SECURE` | `true` when served over HTTPS |
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | local test account made on start (with sample data) if not in `users.txt` yet; empty = off |
+
+## split_receipts.txt
+
+Each row stores `username|draftId|request|reply` using the table escaping rules.
+The web app gives each split preview a UUID. The save journal commits its original reply together with the expense, cash change and receivables. Repeating that save returns the stored reply. A new preview gets a new UUID. Older books start with an empty table.

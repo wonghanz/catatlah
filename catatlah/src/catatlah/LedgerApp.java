@@ -341,6 +341,33 @@ public class LedgerApp {
         audit(user.getUsername(), "ADD", record.getId() + " " + record.typeCode() + " " + record.getAmountSen());
     }
 
+    /** Commits a split, its cash movement, new debts and retry receipt in the same file journal. */
+    void saveSplit(User user, LedgerRecord entry, Receivable[] debts, String[] receipt) {
+        String name = user.getUsername();
+        long cashBefore = cashOf(name);
+        int previousSize = receivables.size();
+        if (entry != null) {
+            ledger.add(entry);
+            moveCash(user, entry, 1);
+        }
+        for (Receivable debt : debts) receivables.add(debt);
+        if (receipt != null) store.rememberSplit(receipt);
+        try {
+            savedOrThrow();
+        } catch (SaveFailedException e) {
+            if (receipt != null) store.discardLastSplit();
+            receivables.truncate(previousSize);
+            if (entry != null) ledger.delete(name, entry.getId());
+            restoreCash(user, cashBefore);
+            throw e;
+        }
+        if (entry != null) {
+            pushUndo(name, "ADD", null, entry.copy(), cashBefore);
+            audit(name, "ADD", entry.getId() + " " + entry.typeCode() + " " + entry.getAmountSen());
+        }
+        for (Receivable debt : debts) audit(name, "ADD_OWED", debt.getId() + " " + debt.getAmountSen());
+    }
+
     /** Replaces an entry with an edited copy (same id). */
     public void editEntry(User user, LedgerRecord edited) {
         requireOwner(user, edited);
@@ -573,23 +600,29 @@ public class LedgerApp {
      * Long.MIN_VALUE when the user has not given enough numbers.
      */
     public long dailyRoom(User user) {
-        String name = user.getUsername();
-        LocalDate today = today();
-        Profile p = profiles.forUser(name);
-        LocalDate nextPayday = p.nextPayday(today);
-        LocalDate lastPayday = p.lastPayday(today);
-        long available;
-        if (p.hasCashOnHand()) {
-            available = p.getCashOnHandSen();
-        } else {
-            long income = ledger.received(name, lastPayday, today);
-            if (income <= 0) {
-                return Long.MIN_VALUE;
-            }
-            available = income - ledger.spent(name, lastPayday, today);
+        return dailyAllowance(user, today()).perDay();
+    }
+
+    record DailyAllowance(boolean known, long available, long due, LocalDate until, long days) {
+        long perDay() {
+            return known ? Math.floorDiv(available - due, days) : Long.MIN_VALUE;
         }
-        long days = Math.max(1, ChronoUnit.DAYS.between(today, nextPayday));
-        return Math.floorDiv(available - instalments.unpaidDueBy(name, nextPayday), days);
+    }
+
+    DailyAllowance dailyAllowance(User user, LocalDate today) {
+        String name = user.getUsername();
+        Profile p = profiles.forUser(name);
+        LocalDate until = p.nextPayday(today);
+        boolean known = p.hasCashOnHand();
+        long available = p.getCashOnHandSen();
+        if (!known) {
+            LocalDate start = p.lastPayday(today);
+            long income = ledger.received(name, start, today);
+            known = income > 0;
+            available = income - ledger.spent(name, start, today);
+        }
+        return new DailyAllowance(known, available, instalments.unpaidDueBy(name, until), until,
+                Math.max(1, ChronoUnit.DAYS.between(today, until)));
     }
 
     /** What the goal needs per day to be met on time (0 when there is no goal or it is reached). */

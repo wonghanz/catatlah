@@ -18,7 +18,7 @@ public abstract class LedgerRecord {
     protected LedgerRecord(String id, String username, long amountSen, LocalDate date, String description,
                            String source) {
         if (amountSen <= 0 || amountSen > MoneyUtil.MAX_SEN) {
-            throw new IllegalArgumentException("Amount must be between RM0.01 and RM10,000,000");
+            throw new IllegalArgumentException("Amount must be between RM0.01 and RM10,000,000.00");
         }
         this.id = id;
         this.username = username;
@@ -60,7 +60,7 @@ public abstract class LedgerRecord {
 
     public void setAmountSen(long amountSen) {
         if (amountSen <= 0 || amountSen > MoneyUtil.MAX_SEN) {
-            throw new IllegalArgumentException("Amount must be between RM0.01 and RM10,000,000");
+            throw new IllegalArgumentException("Amount must be between RM0.01 and RM10,000,000.00");
         }
         this.amountSen = amountSen;
     }

@@ -1,36 +1,34 @@
-// First-login tour: walks through every chapter of the book, spotlights the real controls,
-// and types a sample into some of them so the person sees how each page is used.
-// Text is set with textContent only. Skip, Back, Next, Esc and the arrow keys all work.
+// First-login tour through the book’s live controls.
 import { icon } from "./icons.js";
 
 const STEPS = [
-  { view: "today", icon: "sparkle", title: "Welcome", text: "A 1-minute walk through the 6 core pages plus your AI Companion hub. Skip any time." },
+  { view: "today", icon: "sparkle", title: "Welcome", text: "Walk through each chapter. Skip any time." },
   { view: "today", target: [".stat-row"], icon: "wallet", title: "1 · Today — Safe to spend",
-    text: "Safe / day = what you can spend each day until payday. Today and Month sit beside it." },
+    text: "Open Safe / day to see the estimate and how it was calculated." },
   { view: "today", target: [".sticky"], icon: "edit", title: "Your month in a line", text: "The book sums up your month for you." },
   { view: "today", target: ["#t-cats"], icon: "pie", title: "Where it went", text: "Spending by category, biggest first." },
-  { view: "today", target: ["#nav"], icon: "dashboard", title: "6 + 1 Chapters", text: "Six core pages (Today, Write, Ledger, Owed, Afford, Me) plus Chat as your AI orchestrator." },
+  { view: "today", target: ["#nav"], icon: "dashboard", title: "6 + 1 Chapters", text: "Six core chapters plus Chat." },
   { view: "write", target: ["#w-sentence"], icon: "edit", title: "2 · Write in one sentence",
     text: "English, Malay or 中文. The book turns it into a draft for you to check.",
-    demo: [["#w-sentence [name=sentence]", "lunch RM12 nasi lemak"]] },
+    demo: [["#w-sentence [name=sentence]", "lunch RM12.00 nasi lemak"]] },
   { view: "write", target: [".chips"], icon: "sparkle", title: "Quick examples", text: "Or tap one of these." },
   { view: "write", target: ["#view-write details:last-of-type summary"], icon: "receipt", title: "Receipts",
     text: "Paste receipt text from Google Lens. Totals and SST are checked." },
-  { view: "ledger", target: ["#l-form"], icon: "search", title: "3 · Ledger — Find any line", text: "Search by word, or pick dates." },
+  { view: "ledger", target: ["#l-form"], icon: "search", title: "3 · Find a ledger entry", text: "Search by word, or pick dates." },
   { view: "ledger", target: ["#l-list li", "#view-ledger .row-between"], icon: "list", title: "Edit or Undo",
     text: "Edit or delete a line. Undo puts it back." },
-  { view: "owed", target: ["#o-list li", "#view-owed .section"], icon: "group", title: "4 · Owed — Money owed to you",
+  { view: "owed", target: ["#o-list li", "#view-owed .section"], icon: "group", title: "4 · Money owed to you",
     text: "Remind, mark paid, or write off. Reminders are capped at 2 a week." },
   { view: "owed", target: ["#b-list", "#view-owed details:last-of-type summary"], icon: "card", title: "Instalments",
     text: "Buy-now-pay-later plans and what is due before payday." },
-  { view: "decide", target: ["#d-afford"], icon: "cart", title: "5 · Afford — Can I buy this?",
+  { view: "decide", target: ["#d-afford"], icon: "cart", title: "5 · Can I afford it?",
     text: "Your own numbers decide: SAFE, CAUTION or OVER BUDGET, with the working shown.",
-    demo: [["#d-afford [name=item]", "Headphones"], ["#d-afford [name=cost]", "120"]] },
+    demo: [["#d-afford [name=item]", "Headphones"], ["#d-afford [name=cost]", "120.00"]] },
   { view: "decide", target: ["#d-split"], icon: "split", title: "Split a bill", text: "Fair shares, who pays whom, and who owes you." },
-  { view: "me", target: ["#m-form"], icon: "person", title: "6 · Me — Your numbers & safety", text: "Cash, payday, budget, First Ink RM 1,000 buffer, and goal." },
-  { view: "me", target: ["#m-report"], icon: "report", title: "Reports & Audit", text: "Monthly report and Spend Wrap, saved as .txt files with SHA-256 chain verification." },
-  { view: "chat", target: ["#c-form"], icon: "chat", title: "+1 · Chat — Agentic AI Hub",
-    text: "One conversational hub that coordinates Write, Ledger, Owed, and Afford across the whole book — always waiting for your OK.",
+  { view: "me", target: ["#m-form"], icon: "person", title: "6 · Your numbers", text: "Cash, payday, budget, goal and First Ink." },
+  { view: "me", target: ["#m-report"], icon: "report", title: "Reports & Audit", text: "Choose a month to preview reports or download a CSV." },
+  { view: "chat", target: ["#c-form"], icon: "chat", title: "+1 · Ask your companion",
+    text: "Ask about your ledger. Proposed entries need your confirmation.",
     demo: [["#c-form [name=message]", "How much on food this month?"]] },
   { view: "today", target: ["#tour-btn"], icon: "school", title: "That's it!", text: "Replay this tour any time from here." },
 ];
@@ -45,7 +43,6 @@ function make(tag, cls, ...kids) {
   return n;
 }
 
-/** Shows the first visible element that matches one of the selectors, or null. */
 function findTarget(selectors) {
   for (const s of selectors || []) {
     const el = document.querySelector(s);
@@ -60,19 +57,23 @@ let running = null;
  * Starts the tour. go(view) switches chapter; onEnd(completed) is called once, when the
  * person finishes or skips. Returns a promise that settles when the tour closes.
  */
-export function startTour({ go, onEnd, name }) {
+export function startTour({ go, currentView, onEnd, name }) {
   if (running) return running;
   running = new Promise((resolve) => {
+    const opener = document.activeElement;
+    const returnView = currentView || "today";
+    let closing = false;
     let index = 0;
     let target = null;
     let typed = [];   // inputs the demo typed into, with their old values
     let token = 0;    // cancels a step's typing when the person moves on
-    let view = null;  // chapter on screen, so a step on the same page does not reload it
+    let view = currentView;  // Keep the current page and its writing in place on the first step.
     let follow = 0;   // animation frame that keeps the spotlight on its target while the page moves
 
     const back = make("button", "ghost-button small", icon("arrow"), "Back");
     back.querySelector(".mi").classList.add("flip");
     const next = make("button", "foil-button small", "Next", icon("arrow"));
+    next.autofocus = true;
     const skip = make("button", "tour-skip", "Skip");
     for (const b of [back, next, skip]) b.type = "button";
     const bar = make("div", "tour-bar", make("i", ""));
@@ -80,15 +81,18 @@ export function startTour({ go, onEnd, name }) {
     const title = make("h3", "tour-title");
     title.id = "tour-title";
     const text = make("p", "tour-text");
+    text.id = "tour-instructions";
     const badge = make("span", "tour-icon");
+    const summary = make("div", "", title, text);
+    summary.setAttribute("aria-live", "polite");
+    summary.setAttribute("aria-atomic", "true");
     const card = make("div", "tour-card",
-      make("div", "tour-top", badge, count, skip), title, text, bar, make("div", "tour-btns", back, next));
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-labelledby", "tour-title");
+      make("div", "tour-top", badge, count, skip), summary, bar, make("div", "tour-btns", back, next));
     const hole = make("div", "tour-hole");
     const blocker = make("div", "tour-blocker");
-    const root = make("div", "tour", blocker, hole, card);
+    const root = make("dialog", "tour", blocker, hole, card);
+    root.setAttribute("aria-labelledby", "tour-title");
+    root.setAttribute("aria-describedby", "tour-instructions");
     document.body.append(root);
 
     function restoreDemo() {
@@ -101,6 +105,7 @@ export function startTour({ go, onEnd, name }) {
 
     async function typeDemo(pairs, my) {
       for (const [sel, value] of pairs || []) {
+        if (my !== token) return;
         const input = document.querySelector(sel);
         if (!input) continue;
         typed.push([input, input.value]);
@@ -177,6 +182,7 @@ export function startTour({ go, onEnd, name }) {
     }
 
     async function show(i) {
+      if (closing) return;
       const my = ++token;
       restoreDemo();
       index = i;
@@ -202,30 +208,42 @@ export function startTour({ go, onEnd, name }) {
       title.textContent = i === 0 && name ? `Welcome, ${name}` : step.title;
       text.textContent = step.text;
       bar.firstChild.style.width = `${((i + 1) / STEPS.length) * 100}%`;
+      if (i === 0 && document.activeElement === back) next.focus({ preventScroll: true });
       back.disabled = i === 0;
       next.replaceChildren(i === STEPS.length - 1 ? "Done" : "Next", icon(i === STEPS.length - 1 ? "check" : "arrow"));
-      next.focus({ preventScroll: true });
     }
 
     function end(completed) {
+      if (closing) return;
+      closing = true;
       token++;
       cancelAnimationFrame(follow);
       restoreDemo();
       window.removeEventListener("resize", place);
-      document.removeEventListener("keydown", keys, true);
       document.getElementById("page")?.removeEventListener("scroll", place);
       window.removeEventListener("scroll", place);
       root.classList.add("closing");
-      setTimeout(() => root.remove(), reduced() ? 0 : 220);
-      if (view !== "today") go("today");
-      running = null;
-      onEnd?.(completed);
-      resolve(completed);
+      setTimeout(() => {
+        if (view !== returnView) go(returnView);
+        root.close();
+        root.remove();
+        const returnTo = opener instanceof HTMLElement && opener !== document.body && opener.getClientRects().length
+          ? opener : document.getElementById("tour-btn");
+        returnTo?.focus({ preventScroll: true });
+        running = null;
+        onEnd?.(completed);
+        resolve(completed);
+      }, reduced() ? 0 : 220);
     }
 
     function keys(e) {
-      if (e.key === "Escape") { e.preventDefault(); end(false); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
+      if (closing) { e.preventDefault(); return; }
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Tab" && e.shiftKey && document.activeElement === skip) {
+        e.preventDefault(); next.focus();
+      } else if (e.key === "Tab" && !e.shiftKey && document.activeElement === next) {
+        e.preventDefault(); skip.focus();
+      } else if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
       else if (e.key === "ArrowLeft" && index > 0) { e.preventDefault(); show(index - 1); }
     }
 
@@ -233,10 +251,12 @@ export function startTour({ go, onEnd, name }) {
     back.addEventListener("click", () => index > 0 && show(index - 1));
     skip.addEventListener("click", () => end(false));
     window.addEventListener("resize", place);
-    document.addEventListener("keydown", keys, true);
+    root.addEventListener("keydown", keys);
+    root.addEventListener("cancel", (event) => { event.preventDefault(); end(false); });
     document.getElementById("page")?.addEventListener("scroll", place, { passive: true });
     window.addEventListener("scroll", place, { passive: true });
     show(0);
+    root.showModal();
   });
   return running;
 }

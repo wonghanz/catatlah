@@ -15,7 +15,12 @@ import java.util.regex.Pattern;
  */
 public class ReceiptReader {
 
-    private static final Pattern AMOUNT = Pattern.compile("(-?\\d{1,3}(?:,\\d{3})+\\.\\d{2}|-?\\d+\\.\\d{2})\\s*$");
+    // A decimal price, or a whole amount explicitly marked with a currency or total label.
+    // Bare integers elsewhere may be receipt numbers, quantities or parts of a date.
+    private static final String WHOLE = "(?:\\d{1,3}(?:,\\d{3})+|\\d+)";
+    private static final Pattern AMOUNT = Pattern.compile(
+            "(?i)(?:(?:\\b(?:rm|myr|total|jumlah)\\s*:?\\s*)(-?" + WHOLE + ")|"
+                    + "(?<![\\d.,])(-?(?:" + WHOLE + ")?\\.\\d+))\\s*$");
     private static final Pattern GRAND = Pattern.compile(
             "(?i)\\b(grand\\s*total|net\\s*total|jumlah\\s*besar|amount\\s*due|total\\s*due|total\\s*payable)\\b");
     private static final Pattern TOTAL = Pattern.compile("(?i)\\b(total|jumlah)\\b");
@@ -92,7 +97,7 @@ public class ReceiptReader {
                 roundingSen += amount;
             } else if (hasAmount && totalSen < 0 && !SKIP.matcher(line).find()) {
                 Matcher am = AMOUNT.matcher(line);
-                String name = am.find() ? line.substring(0, am.start()).trim() : "";
+                String name = am.find() ? line.substring(0, am.start(am.group(1) == null ? 2 : 1)).trim() : "";
                 if (name.toLowerCase().endsWith("rm")) {
                     name = name.substring(0, name.length() - 2).trim();
                 }
@@ -112,7 +117,7 @@ public class ReceiptReader {
         if (!am.find()) {
             return Long.MIN_VALUE;
         }
-        String number = am.group(1);
+        String number = am.group(1) != null ? am.group(1) : am.group(2);
         boolean negative = number.startsWith("-");
         try {
             return MoneyUtil.parse(negative ? number.substring(1) : number) * (negative ? -1 : 1);

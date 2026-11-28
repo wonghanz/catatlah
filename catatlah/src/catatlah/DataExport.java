@@ -20,7 +20,7 @@ public final class DataExport {
     static final String MANIFEST = "manifest.txt";
     private static final String[] FILES = {
             DataStore.USERS, DataStore.ENTRIES, DataStore.PROFILES, DataStore.INSTALMENTS,
-            DataStore.RECEIVABLES, DataStore.USAGE, DataStore.AUDIT, "audit.head", DataStore.AI_LOG,
+            DataStore.RECEIVABLES, DataStore.USAGE, DataStore.SPLITS, DataStore.AUDIT, "audit.head", DataStore.AI_LOG,
             ChatStore.SESSIONS_FILE, ChatStore.MESSAGES_FILE, ChatStore.MEMOS_FILE};
 
     private DataExport() {
@@ -243,6 +243,9 @@ public final class DataExport {
         String[] names = manifestNames(exportDir);
         for (String name : names) {
             Files.copy(exportDir.resolve(name), dataDir.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (!Files.exists(exportDir.resolve(DataStore.SPLITS))) {
+            Files.deleteIfExists(dataDir.resolve(DataStore.SPLITS));
         }
         out.println("Restored " + names.length + " files into " + dataDir.toAbsolutePath());
         out.println("  Start the app again to read the book.");

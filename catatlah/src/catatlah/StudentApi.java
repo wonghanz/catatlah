@@ -200,12 +200,16 @@ final class StudentApi {
                 .money("spentToday", ledger.spent(name, today, today))
                 .money("monthSpent", ledger.spent(name, monthStart, today))
                 .money("monthReceived", ledger.received(name, monthStart, today));
-        long room = app.dailyRoom(u);
-        j.field("roomKnown", room != Long.MIN_VALUE).money("dailyRoom", room == Long.MIN_VALUE ? 0 : room);
+        LedgerApp.DailyAllowance room = app.dailyAllowance(u, today);
+        j.field("roomKnown", room.known()).money("dailyRoom", room.known() ? room.perDay() : 0);
+        j.money("availableForCycle", room.known() ? room.available() : 0)
+                .money("dueByPayday", room.due()).field("allowanceUntil", room.until().toString());
         j.field("cashKnown", p.hasCashOnHand()).money("cash", Math.max(0, p.getCashOnHandSen()));
         j.field("paydaySet", p.getPaydayDay() != 0)
-                .field("daysToPayday", ChronoUnit.DAYS.between(today, p.nextPayday(today)));
-        j.money("budget", p.getMonthlyBudgetSen());
+                .field("daysToPayday", room.days());
+        long remaining = p.getMonthlyBudgetSen() - ledger.spent(name, monthStart, today);
+        j.money("budget", p.getMonthlyBudgetSen()).field("overBudget", remaining < 0)
+                .money("budgetDifference", Math.abs(remaining));
         CategoryTotals cats = CategoryTotals.of(ledger, name, monthStart, today);
         j.name("categories").array();
         for (int i = 0; i < cats.size(); i++) {
@@ -444,28 +448,41 @@ final class StudentApi {
                     throw new ApiException(400, "Add 'me' to the names to record your share.");
                 }
                 String what = r.required("what", 40, "What the bill was for");
+                String category = Companion.matchCategory(r.raw("category").isEmpty()
+                        ? CaptureParser.guessCategory(what) : r.raw("category"));
+                boolean recordOwed = payer == me && r.flag("recordOwed");
+                String draftId = r.raw("draftId");
+                String request = TxtCodec.join(new String[]{j.toString(), what, category, Boolean.toString(recordOwed)});
+                if (!draftId.isEmpty()) {
+                    if (!draftId.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
+                        throw new ApiException(400, "Invalid split draft.");
+                    }
+                    String previous = app.getStore().savedSplit(u.getUsername(), draftId, request);
+                    if (previous != null) return new ApiReply(200, previous, null);
+                }
+
+                LedgerRecord entry = null;
                 j.name("entry");
                 if (shares[me] > 0) {
-                    LedgerRecord e = app.newExpense(u, shares[me], app.today(), what + " (split)",
-                            Companion.matchCategory(r.raw("category").isEmpty()
-                                    ? CaptureParser.guessCategory(what) : r.raw("category")), "split");
-                    app.addEntry(u, e);
-                    entryJson(j, e);
+                    entry = app.newExpense(u, shares[me], app.today(), what + " (split)", category, "split");
+                    entryJson(j, entry);
                 } else {
-                    // A 0% share is a real choice: record the split and the money owed, but no expense.
                     j.value((String) null);
                 }
                 j.name("owed").array();
-                if (payer == me && r.flag("recordOwed")) {
-                    for (SplitBill.Transfer t : transfers) {
-                        if (t.getTo().equals("me")) {
-                            Receivable rec = app.addReceivable(u, t.getFrom(), t.getAmountSen(), what,
-                                    app.today().plusDays(7));
-                            j.value(rec.getId());
-                        }
-                    }
+                Receivable[] debts = new Receivable[recordOwed ? transfers.length : 0];
+                for (int i = 0; i < debts.length; i++) {
+                    SplitBill.Transfer t = transfers[i];
+                    debts[i] = new Receivable(app.getReceivables().newId(), u.getUsername(), t.getFrom(),
+                            t.getAmountSen(), what, app.today().plusDays(7));
+                    j.value(debts[i].getId());
                 }
                 j.end();
+                String reply = j.toString() + "}";
+                String[] receipt = draftId.isEmpty() ? null : new String[]{u.getUsername(), draftId, request, reply};
+                app.saveSplit(u, entry, debts, receipt);
+            } else {
+                j.field("draftId", java.util.UUID.randomUUID().toString());
             }
             return saved(j);
         } catch (InvalidInputException e) {
@@ -486,7 +503,8 @@ final class StudentApi {
                     .field("canRemind", app.getReceivables().canRemind(u.getUsername(), rec.getDebtor(), today))
                     .end();
         }
-        j.end().money("openTotal", app.getReceivables().openTotal(u.getUsername()));
+        j.end().money("openTotal", app.getReceivables().openTotal(u.getUsername()))
+                .field("cashKnown", app.getProfiles().forUser(u.getUsername()).hasCashOnHand());
         return ApiReply.ok(j.end());
     }
 
@@ -528,9 +546,13 @@ final class StudentApi {
             }
             app.receivableReminded(u, rec);
         } else if (action.equals("paid")) {
-            app.receivablePaid(u, rec);
             Profile p = app.getProfiles().forUser(u.getUsername());
-            if (r.flag("addToCash") && p.hasCashOnHand()) {
+            boolean addToCash = r.flag("addToCash");
+            if (addToCash && !p.hasCashOnHand()) {
+                throw new ApiException(409, "Set your cash balance in Me first, or choose Mark paid only.");
+            }
+            app.receivablePaid(u, rec);
+            if (addToCash) {
                 p.setCashOnHandSen(p.getCashOnHandSen() + rec.getAmountSen());
                 app.profileChanged(u, "cash +owed");
             }

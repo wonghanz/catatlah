@@ -13,8 +13,7 @@ public final class MoneyUtil {
     }
 
     /**
-     * Parses "18", "18.5", "18.50", "RM 1,234.50". Rejects more than two decimal places,
-     * letters, empty text and negative values.
+     * Reads a nonnegative RM amount and rounds half up to the nearest sen.
      */
     public static long parse(String text) throws InvalidInputException {
         if (text == null) {
@@ -31,19 +30,18 @@ public final class MoneyUtil {
         int dot = s.indexOf('.');
         String whole = dot < 0 ? s : s.substring(0, dot);
         String fraction = dot < 0 ? "" : s.substring(dot + 1);
-        if (whole.isEmpty() || !allDigits(whole) || !allDigits(fraction) || fraction.length() > 2
-                || s.indexOf('.', dot + 1) >= 0 && dot >= 0) {
+        if ((whole.isEmpty() && fraction.isEmpty()) || !allDigits(whole) || !allDigits(fraction)) {
             throw new InvalidInputException("\"" + text.trim() + "\" is not a valid amount. Example: 18.50");
         }
         if (whole.length() > 10) {
             throw new InvalidInputException("That amount is too large.");
         }
-        while (fraction.length() < 2) {
-            fraction = fraction + "0";
-        }
-        long sen = Long.parseLong(whole) * 100 + Long.parseLong(fraction);
+        long sen = whole.isEmpty() ? 0 : Long.parseLong(whole) * 100;
+        if (!fraction.isEmpty()) sen += (fraction.charAt(0) - '0') * 10;
+        if (fraction.length() >= 2) sen += fraction.charAt(1) - '0';
+        if (fraction.length() >= 3 && fraction.charAt(2) >= '5') sen++;
         if (sen > MAX_SEN) {
-            throw new InvalidInputException("Amounts above RM10,000,000 are not accepted.");
+            throw new InvalidInputException("Amounts above RM10,000,000.00 are not accepted.");
         }
         return sen;
     }

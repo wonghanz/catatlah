@@ -13,6 +13,7 @@ const STUDENT_TABS = [
 
 const $ = (sel, root = document) => root.querySelector(sel);
 let me = null;
+let sessionRevision = 0;
 let today = new Date().toISOString().slice(0, 10);
 let inkOn = true;
 try { inkOn = localStorage.getItem("catatlah-ink") !== "off"; } catch { /* private mode */ }
@@ -21,9 +22,9 @@ let chatState = {
   abort: null, streamId: "", stopPromise: null,
 };
 
-// ------------------------------------------------------------------ helpers
+// Helpers
 
-/** Builds an element. Strings become text nodes; attributes are set as properties or attributes. */
+// Insert user data as text nodes.
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -45,6 +46,7 @@ class ApiError extends Error {
 }
 
 async function api(path, body) {
+  const revision = sessionRevision;
   const opts = { credentials: "same-origin", headers: {} };
   if (body !== undefined) {
     opts.method = "POST";
@@ -60,7 +62,7 @@ async function api(path, body) {
   let data = {};
   try { data = await res.json(); } catch { /* empty body */ }
   if (res.status === 401 && !path.startsWith("/api/login") && !path.startsWith("/api/status")) {
-    showCover();
+    if (revision === sessionRevision) showCover();
     throw new ApiError(401, data.error || "Please log in.");
   }
   if (!res.ok) throw new ApiError(res.status, data.error || `Request failed (${res.status})`);
@@ -75,7 +77,19 @@ function toast(message) {
   toast.timer = setTimeout(() => t.classList.add("hidden"), 3200);
 }
 
+// Monetary inputs match MoneyUtil: calculate whole sen directly from decimal digits.
+function formatMoneyField(input) {
+  const raw = input.value.trim().replace(/^rm\s*/i, "").replaceAll(",", "");
+  const parts = /^(\d{0,10})(?:\.(\d*))?$/.exec(raw);
+  if (!parts || !(parts[1] || parts[2])) return;
+  const fraction = parts[2] || "";
+  const cents = Number(fraction.slice(0, 2).padEnd(2, "0"));
+  const sen = Number(parts[1]) * 100 + cents + (fraction.charAt(2) >= "5" ? 1 : 0);
+  input.value = Math.floor(sen / 100) + "." + String(sen % 100).padStart(2, "0");
+}
+
 function formData(form) {
+  form.querySelectorAll('input[inputmode="decimal"]').forEach(formatMoneyField);
   const out = {};
   for (const [k, v] of new FormData(form).entries()) out[k] = String(v).trim();
   return out;
@@ -101,7 +115,7 @@ const clear = (node) => { node.replaceChildren(); return node; };
 
 function entryRow(e, withActions) {
   const out = e.type === "EXPENSE";
-  const li = el("li", {},
+  const li = el("li", { "data-entry-id": e.id, tabindex: "-1" },
     el("span", { class: "desc" }, e.description),
     el("span", { class: `amt ${out ? "out" : "in"}` }, e.signed),
     el("span", { class: "meta" }, `${e.date} · ${e.extra || (out ? "Other" : "Income")} · ${e.id}`
@@ -118,13 +132,17 @@ function categorySelect(name, value) {
   return el("select", { name }, CATEGORIES.map((c) => el("option", { value: c, selected: c === value }, c)));
 }
 
-// ------------------------------------------------------------------ cover and auth
+// Cover and auth
 
 async function boot() {
   iconize();
   document.querySelectorAll(".cat-select").forEach((s) => s.replaceWith(categorySelect("category", "Food")));
+  document.addEventListener("focusout", event => {
+    if (event.target.matches('input[inputmode="decimal"]')) formatMoneyField(event.target);
+  });
   wireCover();
   wireBook();
+  const revision = sessionRevision;
   let status;
   try {
     status = await api("/api/status");
@@ -136,41 +154,54 @@ async function boot() {
   clear($("#cover-ai"));
   if (status.ai.on) $("#cover-ai").append(icon("sparkle"), " AI companion");
   if (status.demo) {
-    $("#demo-label").textContent = status.demo.exists
-      ? `Test account · ${status.demo.username} / ${status.demo.password}`
-      : "Open the sample book · one month of data";
     $("#demo-button").classList.remove("hidden");
     $("#demo-button").addEventListener("click", guard(async () => {
       const created = await api("/api/demo", {});
-      me = created.user;
       await openBook(created.user);
       toast("Sample book ready ✓");
     }));
   }
-  if (status.user) openBook(status.user); else showCover();
+  // Login may have completed while the initial status response was in flight.
+  if (sessionRevision === revision && status.user) openBook(status.user, false);
+}
+
+function clearTwoFactorSetup() {
+  $("#m-2fa-code-list").textContent = "";
+  $("#m-2fa-secret").textContent = "";
+  $("#m-2fa-setup").classList.add("hidden");
+  $("#m-2fa-codes").classList.add("hidden");
+  for (const id of ["m-2fa-code", "m-2fa-off-code", "m-2fa-password"]) $("#" + id).value = "";
 }
 
 function showCover() {
+  if (!me) return;
+  sessionRevision++;
   me = null;
-  clearTimeout(openTimer);
-  if (chatState.abort) { chatState.abort.abort(); chatState.abort = null; }
-  chatState = {
-    sessionId: "", sessions: [], messages: [], memos: [], memorySummary: "",
-    abort: null, streamId: "", stopPromise: null,
-  };
-  const book = $("#book");
-  book.classList.add("hidden");
-  book.classList.remove("revealing");
-  $("#cover").classList.remove("hidden", "opening");
+  $("#book").classList.add("hidden");
+  chatState.abort?.abort();
+  // Closing the book discards every unsaved draft, receipt and pending UI callback.
+  window.location.replace(window.location.pathname + window.location.search);
 }
 
 function wireCover() {
-  document.querySelectorAll(".auth-tab").forEach((tab) => tab.addEventListener("click", () => {
-    document.querySelectorAll(".auth-tab").forEach((t) => t.classList.toggle("active", t === tab));
+  const tabs = [...document.querySelectorAll(".auth-tab")];
+  tabs.forEach((tab) => tab.addEventListener("click", () => {
+    for (const t of tabs) {
+      t.classList.toggle("active", t === tab);
+      t.setAttribute("aria-selected", String(t === tab));
+      t.tabIndex = t === tab ? 0 : -1;
+    }
     $("#login-form").classList.toggle("hidden", tab.dataset.auth !== "login");
     $("#register-form").classList.toggle("hidden", tab.dataset.auth !== "register");
     $("#auth-error").textContent = "";
   }));
+  $(".auth-tabs").addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const tab = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[1] : tabs.find(t => t !== event.target);
+    tab.click();
+    tab.focus();
+  });
   const submit = (path) => async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -187,127 +218,72 @@ function wireCover() {
   $("#register-form").addEventListener("submit", submit("/api/register"));
 }
 
-let pillAnim = null;
-let openTimer = null;
-
-function openBook(user) {
+async function openBook(user, animateCover = true) {
+  sessionRevision++;
   me = user;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const cover = $("#cover");
-  const book = $("#book");
-  clearTimeout(openTimer);
-  book.classList.remove("hidden", "revealing");
+  $("#book").classList.remove("hidden");
   const tabs = STUDENT_TABS;
   const pill = el("span", { class: "nav-pill", "aria-hidden": "true" });
   clear($("#nav")).append(pill, ...tabs.map(([id, name, label]) =>
     el("button", { class: "tab", type: "button", "data-view": id, on: { click: () => go(id) } }, icon(name), label)));
   go(tabs[0][0]);
-  if (reduced) {
-    cover.classList.add("hidden");
-    requestAnimationFrame(() => moveNavPill(null, true));
-  } else {
-    requestAnimationFrame(() => {
-      moveNavPill(null, true);
-      book.classList.add("revealing");
-      cover.classList.add("opening");
-    });
-    openTimer = setTimeout(() => {
-      cover.classList.add("hidden");
-      book.classList.remove("revealing");
-    }, 1780);
+  const tourStatus = api("/api/tour").catch(() => null);
+  if (animateCover && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cover.classList.add("opening");
+    await Promise.allSettled($(".leather", cover).getAnimations().map(animation => animation.finished));
   }
-  api("/api/tour").then((t) => { if (!t.done && me === user) setTimeout(() => tour(), reduced ? 200 : 1850); }).catch(() => {});
+  if (me !== user) return;
+  cover.classList.add("hidden");
+  cover.classList.remove("opening");
+  const status = await tourStatus;
+  if (me === user && status && !status.done && $("#view-today:not(.hidden)")) tour();
 }
 
 /** Runs the guided tour; finishing or skipping is remembered in profiles.txt. */
 function tour() {
   if (!me) return;
-  startTour({ go, name: me.username, onEnd: () => api("/api/tour", { done: true }).catch(() => {}) });
+  startTour({ go, currentView: $("#nav .active")?.dataset.view, name: me.username, onEnd: () => api("/api/tour", { done: true }).catch(() => {}) });
 }
 
-// ------------------------------------------------------------------ navigation
+// Navigation
 
 const loaders = {
   today: loadToday, ledger: loadLedger, write: () => {}, decide: () => {}, owed: loadOwed,
   chat: loadChat, me: loadMe,
 };
 
-function readPillBox(pill, nav) {
-  if (!pill || pill.style.opacity !== "1") return null;
-  const pRect = pill.getBoundingClientRect();
-  const nRect = nav.getBoundingClientRect();
-  if (pRect.width <= 0 || nRect.width <= 0) return null;
-  return {
-    left: pRect.left - nRect.left + nav.scrollLeft,
-    top: pRect.top - nRect.top + nav.scrollTop,
-    width: pRect.width,
-    height: pRect.height,
-  };
-}
-
-function moveNavPill(prevBox, instant) {
+function moveNavPill(animate) {
   const nav = $("#nav");
-  const pill = nav && nav.querySelector(".nav-pill");
-  const target = nav && nav.querySelector(".tab.active");
-  if (!nav || !pill || !target || target.offsetWidth === 0) return;
-  if (pillAnim) {
-    pillAnim.cancel();
-    pillAnim = null;
-  }
-  const to = {
-    left: target.offsetLeft,
-    top: target.offsetTop,
-    width: target.offsetWidth,
-    height: target.offsetHeight,
-  };
-  pill.style.left = `${to.left}px`;
-  pill.style.top = `${to.top}px`;
-  pill.style.width = `${to.width}px`;
-  pill.style.height = `${to.height}px`;
+  const pill = nav.querySelector(".nav-pill");
+  const target = nav.querySelector(".tab.active");
+  if (!pill || !target || !target.offsetWidth) return;
+
+  // CSS retargets a transition from its current on-screen position, including mid-flight clicks.
+  const distance = Math.abs(target.getBoundingClientRect().left - pill.getBoundingClientRect().left);
+  const duration = Math.min(350, 215 + distance * 0.35);
+  pill.classList.toggle("moving", animate && pill.style.opacity === "1");
+  pill.style.setProperty("--slide-duration", duration + "ms");
+  pill.style.width = target.offsetWidth + "px";
+  pill.style.height = target.offsetHeight + "px";
+  pill.style.transform = `translate3d(${target.offsetLeft}px, ${target.offsetTop}px, 0)`;
   pill.style.opacity = "1";
-  if (instant || !prevBox || matchMedia("(prefers-reduced-motion: reduce)").matches || typeof pill.animate !== "function") {
-    return;
-  }
-  const fromRight = prevBox.left + prevBox.width;
-  const toRight = to.left + to.width;
-  const dx = (to.left + to.width / 2) - (prevBox.left + prevBox.width / 2);
-  if (Math.abs(dx) < 2) return;
-  const dir = dx >= 0 ? 1 : -1;
-  const dist = Math.abs(to.left - prevBox.left);
-  const stretch = Math.min(24, Math.max(8, dist * 0.13));
-  const overshoot = Math.min(7, Math.max(3, dist * 0.038));
-  const rebound = Math.min(2.5, Math.max(1, dist * 0.013));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const midLeft = dir > 0
-    ? lerp(prevBox.left, to.left, 0.22)
-    : lerp(prevBox.left, to.left, 0.80) - stretch;
-  const midRight = dir > 0
-    ? lerp(fromRight, toRight, 0.80) + stretch
-    : lerp(fromRight, toRight, 0.22);
-  const midWidth = Math.max(to.width + stretch * 0.55, midRight - midLeft);
-  const segEase = "cubic-bezier(.32, .72, .24, 1)";
-  pillAnim = pill.animate([
-    { offset: 0, left: `${prevBox.left}px`, top: `${prevBox.top}px`, width: `${prevBox.width}px`, height: `${prevBox.height}px`, transform: "scaleY(1)", easing: "cubic-bezier(.42, 0, .58, 1)" },
-    { offset: 0.36, left: `${midLeft}px`, top: `${lerp(prevBox.top, to.top, 0.45)}px`, width: `${midWidth}px`, height: `${lerp(prevBox.height, to.height, 0.45)}px`, transform: "scaleY(0.935)", easing: segEase },
-    { offset: 0.68, left: `${to.left + dir * overshoot}px`, top: `${to.top}px`, width: `${Math.max(24, to.width * 0.96)}px`, height: `${to.height}px`, transform: "scaleY(1.025)", easing: segEase },
-    { offset: 0.84, left: `${to.left - dir * rebound}px`, top: `${to.top}px`, width: `${to.width * 1.015}px`, height: `${to.height}px`, transform: "scaleY(0.992)", easing: segEase },
-    { offset: 1, left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, transform: "scaleY(1)" },
-  ], { duration: 820, easing: "linear" });
-  const anim = pillAnim;
-  anim.onfinish = () => { if (pillAnim === anim) pillAnim = null; };
 }
 
 function go(id) {
-  const nav = $("#nav");
-  const prevBox = nav ? readPillBox(nav.querySelector(".nav-pill"), nav) : null;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
-  document.querySelectorAll("#nav .tab").forEach((t) => t.classList.toggle("active", t.dataset.view === id));
-  moveNavPill(prevBox, false);
+  for (const t of document.querySelectorAll("#nav .tab")) {
+    const active = t.dataset.view === id;
+    t.classList.toggle("active", active);
+    if (active) t.setAttribute("aria-current", "page");
+    else t.removeAttribute("aria-current");
+  }
+  moveNavPill(true);
   const view = $(`#view-${id}`);
   $("#page-kicker").textContent = new Date(`${today}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
   clear($("#page-title")).append(icon(view.dataset.icon), view.dataset.title);
   $("#page").scrollTop = 0;
-  Promise.resolve(loaders[id]()).catch((e) => { if (e.status !== 401) toast(e.message); });
+  return Promise.resolve(loaders[id]()).catch((e) => { if (e.status !== 401) toast(e.message); });
 }
 
 function setUsage(ai) {
@@ -323,8 +299,22 @@ function wireBook() {
     await api("/api/logout", {});
     showCover();
   }));
-  window.addEventListener("resize", () => moveNavPill(null, true));
+  window.addEventListener("resize", () => moveNavPill(false));
   document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+  document.querySelectorAll("[data-home-target]").forEach(button => button.addEventListener("click", async () => {
+    const target = $(button.dataset.homeTarget);
+    const view = target.closest(".view");
+    await go(view.id.slice(5));
+    if (!view.classList.contains("hidden") && me) {
+      if (!target.matches("input")) target.tabIndex = -1;
+      target.focus();
+    }
+  }));
+  $("#t-room-toggle").addEventListener("click", (event) => {
+    const open = event.currentTarget.getAttribute("aria-expanded") !== "true";
+    event.currentTarget.setAttribute("aria-expanded", String(open));
+    $("#t-calculation").classList.toggle("hidden", !open);
+  });
   wireLedger();
   wireWrite();
   wireDecide();
@@ -333,19 +323,59 @@ function wireBook() {
   wireMe();
 }
 
-// ------------------------------------------------------------------ today
+// Today
 
 async function loadToday() {
+  const revision = sessionRevision;
   const h = await api("/api/home");
+  if (revision !== sessionRevision || $("#view-today").classList.contains("hidden")) return;
   setUsage(h.ai);
   $("#t-room").textContent = h.roomKnown ? h.dailyRoom.text : "—";
+  $("#t-period").textContent = !h.roomKnown ? "Add cash or income to calculate"
+    : h.paydaySet ? `${h.daysToPayday} ${h.daysToPayday === 1 ? "day" : "days"} to payday` : "30-day estimate";
   $("#t-today").textContent = h.spentToday.text;
   $("#t-month").textContent = h.monthSpent.text;
-  ink($("#t-note"), h.summary);
+  const top = h.categories[0];
+  const hasBudget = h.budget.sen > 0;
+  const headline = hasBudget
+    ? h.budgetDifference.text + (h.overBudget ? " over budget this month" : " left this month")
+    : (top ? "Monthly budget not set" : "No spending recorded this month");
+  ink($("#t-note"), headline);
+  $("#t-top-category").textContent = top ? `Top category · ${top.name} · ${top.amount.text}` : "";
+  $("#t-top-category").classList.toggle("hidden", !top);
+  $("#t-budget").classList.toggle("hidden", !hasBudget);
+  $("#t-set-budget").classList.toggle("hidden", hasBudget);
+  if (hasBudget) {
+    const meter = $("#t-meter");
+    meter.max = h.budget.sen;
+    meter.value = Math.min(h.monthSpent.sen, h.budget.sen);
+    const caption = `${h.monthSpent.text} spent of ${h.budget.text}`;
+    meter.setAttribute("aria-valuetext", caption);
+    meter.classList.toggle("over", h.overBudget);
+    $("#t-budget-caption").textContent = caption;
+  }
+  const calculation = clear($("#t-calculation"));
+  calculation.append(el("strong", {}, h.paydaySet ? "Until payday · " + h.allowanceUntil
+    : "30-day estimate · through " + h.allowanceUntil));
+  if (h.roomKnown) {
+    const row = (label, amount) => el("p", { class: "room-row" }, el("span", {}, label), el("strong", {}, amount.text));
+    const money = amount => el("span", { class: "nowrap" }, amount.text);
+    calculation.append(
+      row(h.cashKnown ? "Cash on hand" : "Income less spending this pay cycle", h.availableForCycle),
+      row("Unpaid instalments due by then", h.dueByPayday),
+      el("p", { class: "room-equation" }, "(", money(h.availableForCycle), " − ", money(h.dueByPayday),
+        `) ÷ ${h.daysToPayday} days ≈ `, money(h.dailyRoom), " / day"));
+  } else {
+    calculation.append(el("p", {}, "Set cash on hand in Me or record income this pay cycle to calculate your daily amount."));
+  }
   $("#t-tip").classList.toggle("hidden", h.cashKnown && h.paydaySet);
+  $("#t-tip button").dataset.homeTarget = h.cashKnown ? "#m-form [name=payday]" : "#m-form [name=cash]";
+  $("#t-tip span").textContent = h.cashKnown ? "Set your payday" : h.paydaySet ? "Set cash on hand" : "Set cash + payday";
   $("#t-next").textContent = h.nextInstalment
-    ? `${h.nextInstalment.provider} ${h.nextInstalment.amount.text}, due ${h.nextInstalment.due}${h.nextInstalment.late ? " (late)" : ""}`
-    : "—";
+    ? `${h.nextInstalment.provider} · ${h.nextInstalment.amount.text}`
+    : "None scheduled";
+  $("#t-due").textContent = h.nextInstalment
+    ? `${h.nextInstalment.late ? "Overdue since" : "Due"} ${h.nextInstalment.due}` : "";
   $("#t-owed").textContent = h.owedToMe.text;
   clear($("#t-cats")).append(...h.categories.map((c) => {
     const fill = el("i", {});
@@ -353,20 +383,34 @@ async function loadToday() {
     return el("li", {}, el("span", {}, c.name), el("span", { class: "bar" }, fill),
       el("span", { class: "small" }, `${c.amount.text} · ${c.percent}%`));
   }));
-  if (!h.categories.length) $("#t-cats").append(el("li", { class: "muted small" }, "—"));
+  if (!h.categories.length) $("#t-cats").append(el("li", { class: "category-empty" }, "Your first expense this month will appear here."));
   clear($("#t-recent")).append(...h.recent.map((e) => entryRow(e, false)));
   $("#t-empty").classList.toggle("hidden", h.recent.length > 0);
 }
 
-// ------------------------------------------------------------------ ledger
+// Ledger
+
+let ledgerRequest = 0;
+let ledgerTimer;
+let ledgerResults = null;
 
 function wireLedger() {
-  let timer;
-  const reload = () => { clearTimeout(timer); timer = setTimeout(() => loadLedger().catch((e) => toast(e.message)), 220); };
-  $("#l-q").addEventListener("input", reload);
-  $("#l-from").addEventListener("change", reload);
-  $("#l-to").addEventListener("change", reload);
-  $("#l-form").addEventListener("submit", (e) => { e.preventDefault(); reload(); });
+  $("#l-q").addEventListener("input", () => {
+    ledgerRequest++;
+    ledgerResults = null;
+    clearTimeout(ledgerTimer);
+    ledgerTimer = setTimeout(loadLedger, 200);
+  });
+  $("#l-from").addEventListener("change", loadLedger);
+  $("#l-to").addEventListener("change", loadLedger);
+  $("#l-type").addEventListener("change", renderLedger);
+  $("#l-sort").addEventListener("change", renderLedger);
+  $("#l-form").addEventListener("submit", (e) => { e.preventDefault(); loadLedger(); });
+  $("#l-reset").addEventListener("click", () => {
+    $("#l-form").reset();
+    $("#l-q").focus();
+    loadLedger();
+  });
   $("#l-undo").addEventListener("click", guard(async () => {
     const r = await api("/api/undo", {});
     toast(r.message);
@@ -375,11 +419,47 @@ function wireLedger() {
 }
 
 async function loadLedger() {
-  const q = new URLSearchParams({ q: $("#l-q").value, from: $("#l-from").value, to: $("#l-to").value });
-  const r = await api(`/api/entries?${q}`);
-  clear($("#l-list")).append(...r.entries.map((e) => entryRow(e, true)));
-  $("#l-empty").classList.toggle("hidden", r.entries.length > 0);
-  $("#l-totals").textContent = `${r.count} lines · out ${r.out.text} · in ${r.in.text}`;
+  clearTimeout(ledgerTimer);
+  const request = ++ledgerRequest;
+  const from = $("#l-from").value, to = $("#l-to").value;
+  ledgerResults = null;
+  try {
+    if (from && to && from > to) throw new Error("Choose an end date on or after the start date.");
+    const result = await api("/api/entries?" + new URLSearchParams({ q: $("#l-q").value, from, to }));
+    if (request !== ledgerRequest) return;
+    ledgerResults = result;
+    renderLedger();
+  } catch (error) {
+    if (request !== ledgerRequest || error.status === 401) return;
+    clear($("#l-list"));
+    $("#l-totals").textContent = error.message;
+    const empty = clear($("#l-empty"));
+    empty.classList.toggle("hidden", error.status === undefined);
+    if (error.status !== undefined) empty.append(el("button", { type: "button", class: "inline-link", on: { click: loadLedger } }, "Try again"));
+    $("#l-reset").classList.remove("hidden");
+  }
+}
+
+function renderLedger() {
+  if (!ledgerResults) return;
+  const type = $("#l-type").value;
+  const filtered = Boolean(type || $("#l-q").value || $("#l-from").value || $("#l-to").value);
+  const byAmount = $("#l-sort").value === "amount";
+  const rows = ledgerResults.entries.filter(e => !type || e.type === type);
+  if (byAmount) rows.sort((a, b) => b.amount.sen - a.amount.sen);
+  clear($("#l-list")).append(...rows.map(e => entryRow(e, true)));
+  const totals = [`${rows.length} ${rows.length === 1 ? "entry" : "entries"}`];
+  if (type !== "INCOME") totals.push("Out " + ledgerResults.out.text);
+  if (type !== "EXPENSE") totals.push("In " + ledgerResults.in.text);
+  $("#l-totals").textContent = totals.join(" · ");
+  $("#l-reset").classList.toggle("hidden", !filtered && !byAmount);
+  const empty = clear($("#l-empty"));
+  empty.classList.toggle("hidden", rows.length > 0);
+  if (!rows.length) {
+    empty.append(el("strong", {}, filtered ? "No matching entries" : "Your ledger is empty"));
+    if (filtered) empty.append("Try another search or reset the filters.");
+    else empty.append(el("button", { type: "button", class: "inline-link", on: { click: () => go("write") } }, "Write your first entry"));
+  }
 }
 
 function editEntry(e) {
@@ -393,16 +473,18 @@ function editEntry(e) {
       el("input", { name: "description", value: e.description, maxlength: "60", required: true })),
     isExpense ? el("label", { class: "field" }, el("span", { class: "field-label" }, "Category"), categorySelect("category", e.extra)) : null,
     el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save"));
-  const card = el("div", { class: "card" }, el("h4", {}, icon("edit"), ` ${e.id}`), form,
-    el("div", { class: "btns" }, iconButton("close", "Cancel", () => card.remove())));
+  const focusRow = () => $(`#l-list [data-entry-id="${CSS.escape(e.id)}"] [title="Edit"]`)?.focus();
+  const card = el("div", { class: "card" }, el("h4", {}, icon("edit"), ` Edit ${e.id}`), form,
+    el("div", { class: "btns" }, iconButton("close", "Cancel", () => { card.remove(); focusRow(); })));
   form.addEventListener("submit", guard(async () => {
     await api("/api/entries/update", { id: e.id, ...formData(form) });
     card.remove();
     toast("Saved ✓");
     await loadLedger();
+    focusRow();
   }));
   clear($("#l-edit")).append(card);
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  form.elements.amount.focus();
 }
 
 async function deleteEntry(e, li) {
@@ -426,7 +508,7 @@ async function addEntry(body) {
   }
 }
 
-// ------------------------------------------------------------------ write
+// Write
 
 function wireWrite() {
   attachTypingNib($("#w-sentence [name=sentence]"), () => inkOn);
@@ -439,13 +521,16 @@ function wireWrite() {
     showDraft(d);
   }));
   const manual = $("#w-manual");
-  manual.type.addEventListener("change", () => {
+  function syncEntryFields() {
     manual.querySelector("[data-for=expense]").classList.toggle("hidden", manual.type.value !== "expense");
     manual.querySelector("[data-for=income]").classList.toggle("hidden", manual.type.value !== "income");
-  });
+  }
+  syncEntryFields();
+  manual.type.addEventListener("change", syncEntryFields);
   manual.addEventListener("submit", guard(async () => {
     const r = await addEntry(formData(manual));
     manual.reset();
+    syncEntryFields();
     toast(`✓ ${r.entry.description} ${r.entry.signed}`);
   }));
   $("#w-receipt").addEventListener("submit", guard(async (ev) => {
@@ -511,7 +596,7 @@ function showReceipt(r) {
   clear($("#w-receipt-out")).append(card);
 }
 
-// ------------------------------------------------------------------ decide
+// Decide
 
 function wireDecide() {
   $("#d-afford").addEventListener("submit", guard(async (ev) => {
@@ -535,15 +620,41 @@ function wireDecide() {
     }
   }));
   const split = $("#d-split");
+  const out = $("#d-split-out");
+  let selectedPayer = "me";
+  let splitRevision = 0;
+  function billNames() {
+    return split.names.value.split(",").map(name => name.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").trim()).filter(Boolean);
+  }
+  function syncPayers() {
+    const names = billNames();
+    const choices = names.map((name, i) => new Option(name, String(i + 1)));
+    const index = names.findIndex(name => name.toLowerCase() === selectedPayer);
+    split.payer.replaceChildren(new Option("Choose a payer", ""), ...choices);
+    split.payer.value = index < 0 ? "" : String(index + 1);
+  }
+  syncPayers();
+  split.names.addEventListener("input", syncPayers);
+  split.payer.addEventListener("change", () => {
+    selectedPayer = split.payer.selectedOptions[0].text.toLowerCase();
+  });
+  split.addEventListener("input", () => {
+    splitRevision++;
+    if (out.querySelector(".card")) out.replaceChildren(el("p", { class: "muted small", role: "status" }, "Bill details changed. Preview the split again."));
+  });
   split.mode.addEventListener("change", () => $("#d-percents").classList.toggle("hidden", split.mode.value !== "percent"));
   split.addEventListener("submit", guard(async () => {
+    const revision = ++splitRevision;
+    clear(out);
     const body = formData(split);
+    body.names = billNames().join(", ");
     const r = await api("/api/split", body);
-    const out = clear($("#d-split-out"));
+    if (revision !== splitRevision) return;
+    const draftId = r.draftId;
     const meIncluded = r.shares.some((s) => s.name === "me");
     const payerIsMe = r.shares[Number(body.payer) - 1]?.name === "me";
     const card = el("div", { class: "card" },
-      el("h4", {}, icon("split"), " Shares"),
+      el("h4", {}, icon("split"), " Shares · ", r.shares[Number(body.payer) - 1].name, " paid"),
       el("ul", { class: "ruled" }, r.shares.map((s) => el("li", {}, el("span", { class: "desc" }, s.name), el("span", { class: "amt" }, s.amount.text)))),
       el("h4", {}, icon("arrow"), ` Settle · ${r.transfers.length}`),
       el("ul", { class: "steps-log" }, r.transfers.map((t) => el("li", {}, t.text))));
@@ -551,11 +662,21 @@ function wireDecide() {
       card.append(el("div", { class: "btns" }, el("button", {
         class: "foil-button small", type: "button",
         on: {
-          click: guard(async () => {
-            const saved = await api("/api/split", { ...body, save: true, recordOwed: payerIsMe, what: body.what || "Shared bill" });
-            card.append(el("p", { class: "hand" }, saved.entry
-              ? `✓ ${saved.entry.id}` + (saved.owed.length ? ` · ${saved.owed.length} → Owed` : "")
-              : "Your share is RM 0.00 — the split is saved, nothing added to your spending."));
+          click: guard(async (event) => {
+            const button = event.currentTarget;
+            const saved = await api("/api/split", { ...body, draftId, save: true, recordOwed: payerIsMe, what: body.what || "Shared bill" });
+            const receipt = el("div", { class: "split-receipt" }, el("strong", { role: "status" }, "✓ Split saved"));
+            if (saved.entry) {
+              receipt.append(splitReceiptLine("ledger", saved.entry.id, "My expense", saved.entry.amount.text));
+            } else {
+              receipt.append(el("p", {}, "My expense · RM 0.00"));
+            }
+            saved.owed.forEach((id, index) => {
+              const transfer = saved.transfers[index];
+              receipt.append(splitReceiptLine("owed", id, "Owed by " + transfer.from, transfer.amount.text));
+            });
+            button.replaceWith(receipt);
+            if (!receipt.isConnected) toast("Split saved ✓");
           }),
         },
       }, icon("check"), payerIsMe ? "My share + who owes me" : "My share")));
@@ -564,7 +685,46 @@ function wireDecide() {
   }));
 }
 
-// ------------------------------------------------------------------ owed and instalments
+function splitReceiptLine(view, id, label, amount) {
+  const jump = async () => {
+    if (view === "ledger") {
+      $("#l-form").reset();
+      $("#l-q").value = id;
+    }
+    await go(view);
+    const row = view === "ledger" ? $(`#l-list [data-entry-id="${id}"]`) : $(`#o-list [data-owed-id="${id}"]`);
+    if (row) row.focus();
+  };
+  return el("button", { type: "button", class: "receipt-line", on: { click: jump } },
+    el("span", {}, label), el("strong", {}, amount), el("span", { "aria-hidden": "true" }, "→"));
+}
+
+// Owed and instalments
+
+function paymentChoice(trigger, title, amount, detail, linkedLabel) {
+  const cancel = el("button", { type: "submit", value: "cancel", class: "ghost-button", autofocus: true }, "Cancel");
+  const dialog = el("dialog", { class: "payment-dialog", "aria-labelledby": "payment-title", "aria-describedby": "payment-detail payment-amount" },
+    el("form", { method: "dialog" },
+      el("h3", { id: "payment-title" }, title),
+      el("p", { class: "payment-amount", id: "payment-amount" }, amount),
+      el("p", { class: "payment-detail", id: "payment-detail" }, detail),
+      el("div", { class: "payment-actions" },
+        linkedLabel && el("button", { type: "submit", value: "linked", class: "foil-button" }, linkedLabel),
+        el("button", { type: "submit", value: "only", class: linkedLabel ? "ghost-button" : "foil-button" }, "Mark paid only"),
+        cancel)));
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      // guard re-enables the trigger after the promise settles.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body && !trigger.disabled && trigger.isConnected) trigger.focus();
+      });
+      resolve(dialog.returnValue);
+    }, { once: true });
+    dialog.showModal();
+  });
+}
 
 function wireOwed() {
   $("#o-add").addEventListener("submit", guard(async (ev) => {
@@ -587,7 +747,7 @@ async function loadOwed() {
   const [o, b] = await Promise.all([api("/api/owed"), api("/api/instalments")]);
   const open = o.items.filter((x) => x.status === "OPEN");
   clear($("#o-list")).append(...o.items.map((x) => {
-    const li = el("li", {},
+    const li = el("li", { "data-owed-id": x.id, tabindex: "-1" },
       el("span", { class: "desc" }, x.debtor, el("span", { class: `tag ${x.status === "OPEN" ? x.verdict : x.status}` },
         x.status === "OPEN" ? x.verdict.replace(/_/g, " ") : x.status.replace("_", " "))),
       el("span", { class: "amt in" }, x.amount.text),
@@ -596,10 +756,16 @@ async function loadOwed() {
     if (x.status === "OPEN") {
       li.append(el("span", { class: "row-actions" },
         iconButton("bell", "Remind", () => reminder(x), { disabled: !x.canRemind }),
-        iconButton("check_circle", "Paid", guard(async () => {
-          await api("/api/owed/paid", { id: x.id, addToCash: confirm("Add to cash on hand?") });
+        iconButton("check_circle", "Paid", guard(async (event) => {
+          const detail = [x.debtor, x.item, "Due " + x.due].filter(Boolean).join(" · ");
+          const choice = await paymentChoice(event.currentTarget, "Record repayment", x.amount.text,
+            o.cashKnown ? detail : detail + ". To add this repayment to cash, first set your balance in Me.",
+            o.cashKnown ? "Mark paid + add to cash" : null);
+          if (choice !== "linked" && choice !== "only") return;
+          await api("/api/owed/paid", { id: x.id, addToCash: choice === "linked" });
           toast(`${x.debtor} paid ✓`);
           await loadOwed();
+          if (document.activeElement === document.body) $(`#o-list [data-owed-id="${x.id}"]`)?.focus({ preventScroll: true });
         })),
         iconButton("block", "Write off", guard(async () => {
           if (!confirm(`Write off ${x.amount.text} from ${x.debtor}?`)) return;
@@ -615,10 +781,17 @@ async function loadOwed() {
     el("span", { class: "desc" }, x.provider, x.late ? el("span", { class: "tag late" }, "late") : null),
     el("span", { class: "amt out" }, x.amount.text),
     el("span", { class: "meta" }, `${x.due} · ${x.id}`),
-    el("span", { class: "row-actions" }, iconButton("check_circle", "Paid", guard(async () => {
-      await api("/api/instalments/paid", { id: x.id, recordExpense: confirm("Also write it as an expense?") });
+    el("span", { class: "row-actions" }, iconButton("check_circle", "Paid", guard(async (event) => {
+      const choice = await paymentChoice(event.currentTarget, "Pay instalment", x.amount.text,
+        `${x.provider} · Due ${x.due}`, "Mark paid + record expense");
+      if (choice !== "linked" && choice !== "only") return;
+      await api("/api/instalments/paid", { id: x.id, recordExpense: choice === "linked" });
       toast("Paid ✓");
       await loadOwed();
+      if (document.activeElement === document.body) {
+        $("#b-summary").tabIndex = -1;
+        ($("#b-list button") || $("#b-summary")).focus({ preventScroll: true });
+      }
     }))))));
   if (!b.items.some((x) => !x.paid)) $("#b-list").append(el("li", { class: "muted small" }, icon("check_circle"), " None"));
 }
@@ -651,7 +824,7 @@ function reminder(x) {
   draft().catch((e) => toast(e.message));
 }
 
-// ------------------------------------------------------------------ companion
+// Companion
 
 function parseProposals(raw) {
   if (Array.isArray(raw)) return raw;
@@ -999,19 +1172,19 @@ function proposalCard(p) {
 
 async function loadChat() {
   const s = await api("/api/status");
-  clear($("#c-status")).append(icon(s.ai.on ? "sparkle" : "chat"), " Ask, or say “lunch RM12”");
+  clear($("#c-status")).append(icon(s.ai.on ? "sparkle" : "chat"), " Ask, or say “lunch RM12.00”");
   const q = chatState.sessionId ? `?sessionId=${encodeURIComponent(chatState.sessionId)}` : "";
   hydrateChat(await api(`/api/chat/sessions${q}`));
 }
 
-// ------------------------------------------------------------------ me
+// Me
 
 function wireMe() {
   $("#m-form").addEventListener("submit", guard(async (ev) => {
     const p = await api("/api/profile", formData(ev.currentTarget));
     fillProfile(p);
     toast("Saved ✓");
-    loadFirstInk();
+    await loadFirstInk();
   }));
   $("#m-ink-toggle").checked = inkOn;
   $("#m-ink-toggle").addEventListener("change", (ev) => {
@@ -1019,9 +1192,8 @@ function wireMe() {
     try { localStorage.setItem("catatlah-ink", inkOn ? "on" : "off"); } catch { /* private mode */ }
   });
   $("#m-audit-check").addEventListener("click", guard(async () => {
-    await loadAudit();
-  await loadActivity();
-    toast("History checked ✓");
+    const [ok] = await Promise.all([loadAudit(), loadActivity()]);
+    if (ok) toast("History checked ✓");
   }));
   $("#m-2fa-start").addEventListener("click", guard(async () => {
     const r = await api("/api/2fa/setup", {});
@@ -1047,6 +1219,7 @@ function wireMe() {
     await api("/api/2fa/disable", { password: $("#m-2fa-password").value, code: $("#m-2fa-off-code").value });
     $("#m-2fa-off-box").classList.add("hidden");
     $("#m-2fa-start").classList.remove("hidden");
+    clearTwoFactorSetup();
     $("#m-2fa-state").textContent = "Off — a password is enough.";
     toast("Two-factor is off");
   }));
@@ -1115,27 +1288,36 @@ async function loadFirstInk() {
 }
 
 async function loadAudit() {
-  const node = $("#m-audit");
-  if (!node) return;
-  const a = await api("/api/audit");
-  node.textContent = `History: ${a.message}`;
-  node.classList.toggle("bad", !a.ok);
+  const output = $("#m-audit");
+  output.textContent = "Checking history…";
+  try {
+    const result = await api("/api/audit");
+    output.textContent = result.message;
+    output.classList.toggle("bad", !result.ok);
+    return result.ok;
+  } catch (error) {
+    output.textContent = "History unavailable. " + error.message;
+    output.classList.add("bad");
+    throw error;
+  }
 }
 
 async function loadActivity() {
-  const node = $("#m-activity");
-  if (!node) return;
-  const r = await api("/api/audit/recent");
-  const items = Array.isArray(r.items) ? r.items : [];
-  node.textContent = items.length ? `Latest: ${items.map((x) => x.text).join(" · ")}` : "Latest: none yet.";
+  const output = $("#m-activity");
+  output.textContent = "Loading recent activity…";
+  try {
+    const { items } = await api("/api/audit/recent");
+    clear(output).append(...items.map(({ time, text }) => el("li", {}, time + " · " + text)));
+    if (!items.length) output.append(el("li", {}, "No recent activity."));
+  } catch (error) {
+    output.textContent = "Recent activity unavailable. " + error.message;
+    throw error;
+  }
 }
 
 async function loadMe() {
-  fillProfile(await api("/api/profile"));
-  await loadAudit();
-  await loadActivity();
   if (!$("#m-month").value) $("#m-month").value = today.slice(0, 7);
-  await loadFirstInk();
+  await Promise.all([api("/api/profile").then(fillProfile), loadFirstInk(), loadAudit(), loadActivity()]);
 }
 
 boot();

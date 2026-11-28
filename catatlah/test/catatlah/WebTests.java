@@ -258,7 +258,7 @@ final class WebTests {
 
             suite("Web: the ledger");
             test("add, refuse a duplicate, confirm it, list and search", () -> {
-                Resp r = aina.post("/api/entries", json("type", "expense", "amount", "12.50", "description",
+                Resp r = aina.post("/api/entries", json("type", "expense", "amount", "12.495", "description",
                         "Nasi | lemak <b>", "category", "food"));
                 eq(200, r.status, r.body);
                 contains(r.body, "\"description\":\"Nasi | lemak <b>\"", "text kept as text");
@@ -269,7 +269,7 @@ final class WebTests {
                         "Nasi | lemak <b>", "category", "food", "confirmDuplicate", "true")).status, "confirmed");
                 eq(200, aina.post("/api/entries", json("type", "income", "amount", "300", "description", "Allowance",
                         "from", "Mum")).status, "income");
-                eq(400, aina.post("/api/entries", json("type", "expense", "amount", "1.234", "description", "x")).status,
+                eq(400, aina.post("/api/entries", json("type", "expense", "amount", "1.2.3", "description", "x")).status,
                         "bad amount");
                 eq(400, aina.post("/api/entries", json("type", "gift", "amount", "1", "description", "x")).status, "bad type");
                 eq(400, aina.post("/api/entries", json("type", "expense", "amount", "1", "description", "x",
@@ -313,6 +313,9 @@ final class WebTests {
                 Resp home = aina.get("/api/home");
                 contains(home.body, "\"daysToPayday\":5", "days");
                 contains(home.body, "\"roomKnown\":true", "room");
+                contains(home.body, "\"availableForCycle\":{\"sen\":50000", "actual cash balance");
+                contains(home.body, "\"allowanceUntil\":\"2026-11-25\"", "calculation horizon");
+                contains(home.body, "\"dailyRoom\":{\"sen\":10000", "five days at RM 100");
                 Resp v = aina.post("/api/afford", json("item", "Laptop", "cost", "3000"));
                 contains(v.body, "\"verdict\":\"OVER_BUDGET\"", "verdict");
                 contains(v.body, "\"workings\":\"available 500.00", "workings");
@@ -329,6 +332,35 @@ final class WebTests {
                 eq(400, aina.post("/api/split", json("total", "90", "names", "me, Ali", "payer", "1", "mode", "percent",
                         "percents", "50, 40")).status, "not 100");
             });
+            test("a saved split can be retried without new expenses or debts", () -> {
+                Browser client = new Browser(port);
+                eq(200, client.post("/api/register", json("username", "split_test", "password", "Ledger1234")).status, "signup");
+                String draft = java.util.UUID.randomUUID().toString();
+                String body = json("total", "30", "names", "me, Ali, Bala", "payer", "1", "what", "Lunch",
+                        "save", "true", "recordOwed", "true", "draftId", draft);
+                Resp first = client.post("/api/split", body);
+                eq(200, first.status, first.body);
+                eq(first.body, client.post("/api/split", body).body, "replay returns original receipt");
+                eq(409, client.post("/api/split", body.replace("Lunch", "Books")).status, "changed draft");
+                eq(1, app.countEntries("split_test"), "one expense");
+                eq(2, app.getReceivables().countForUser("split_test"), "two debts");
+                Path snapshot = root.resolve("reopened-book");
+                eq(0, DataExport.export(root.resolve("data"), snapshot, "test", System.out), "snapshot");
+                LedgerApp reopened = new LedgerApp(snapshot, AIConfig.disabled("test"), TODAY);
+                WebServer second = new WebServer(reopened, web, "127.0.0.1", 0, false);
+                second.start();
+                try {
+                    Browser retry = new Browser(second.getPort());
+                    retry.post("/api/login", json("username", "split_test", "password", "Ledger1234"));
+                    eq(first.body, retry.post("/api/split", body).body, "receipt survives restart");
+                    eq(1, reopened.countEntries("split_test"), "restart replay does not post another expense");
+                } finally {
+                    second.stop();
+                }
+                String another = body.replace(draft, java.util.UUID.randomUUID().toString());
+                eq(200, client.post("/api/split", another).status, "new draft with identical amounts");
+                eq(2, app.countEntries("split_test"), "two distinct bills");
+            });
             test("reminders are capped at two a week", () -> {
                 contains(aina.post("/api/owed/remind", json("id", "R0001", "lang", "ms")).body, "Hai Ali", "Malay text");
                 eq(200, aina.post("/api/owed/sent", json("id", "R0001")).status, "sent 1");
@@ -339,10 +371,20 @@ final class WebTests {
                 eq(404, aina.post("/api/owed/paid", json("id", "R0002")).status, "already closed");
                 contains(aina.get("/api/owed").body, "\"remindersThisWeek\":2", "listed");
             });
+            test("a repayment cannot update an unknown cash balance", () -> {
+                Browser client = new Browser(port);
+                eq(200, client.post("/api/register", json("username", "repay_test", "password", "Ledger1234")).status, "new book");
+                String id = JsonText.stringValue(client.post("/api/owed", json("debtor", "Ali", "amount", "7.50")).body, "id", 0);
+                contains(client.get("/api/owed").body, "\"cashKnown\":false", "cash option unavailable");
+                eq(409, client.post("/api/owed/paid", json("id", id, "addToCash", "true")).status, "reject before settlement");
+                contains(client.get("/api/owed").body, "\"status\":\"OPEN\"", "still open");
+                eq(200, client.post("/api/owed/paid", json("id", id, "addToCash", "false")).status, "settle on its own");
+            });
             test("instalment plans and payment", () -> {
                 Resp b = aina.post("/api/instalments", json("provider", "Atome", "amount", "50", "months", "3",
                         "firstDue", "2026-11-24"));
                 contains(b.body, "[\"B0001\",\"B0002\",\"B0003\"]", "three");
+                contains(aina.get("/api/home").body, "\"dueByPayday\":{\"sen\":5000", "only first instalment reserved");
                 contains(aina.get("/api/instalments").body, "\"dueBeforePayday\":{\"sen\":5000", "before payday");
                 contains(aina.post("/api/instalments/paid", json("id", "B0001", "recordExpense", "true")).body,
                         "Atome instalment", "paid and written");

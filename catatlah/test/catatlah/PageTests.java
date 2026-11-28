@@ -18,9 +18,10 @@ import java.nio.file.Path;
 final class PageTests {
 
     private static final String[] ASSETS = {
-            "index.html", "css/app.css", "css/book.css", "css/glass.css", "js/app.js", "js/icons.js",
+            "index.html", "css/app.css", "css/book.css", "css/glass.css", "css/access.css", "css/today.css",
+            "css/ledger.css", "js/app.js", "js/icons.js",
             "js/pen.js", "js/tour.js", "favicon.svg"};
-    /** 150 KB is the budget for the whole book; it currently sits around 108 KB. */
+    /** 150 KB is the budget for the whole book, including chapter-specific styles. */
     private static final long BUDGET_BYTES = 150 * 1024;
 
     private PageTests() {

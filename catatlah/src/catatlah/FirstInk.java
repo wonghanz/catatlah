@@ -30,7 +30,7 @@ public class FirstInk {
         boolean minor = age < 18;
         if (emergencySavedSen < target) {
             step = BUILD_BUFFER;
-            message = "First, build a buffer of one month's spending (at least RM1,000). You need "
+            message = "First, build a buffer of one month's spending (at least RM1,000.00). You need "
                     + MoneyUtil.format(target - emergencySavedSen) + " more.";
         } else if (lateInstalments) {
             step = CLEAR_DEBT_FIRST;

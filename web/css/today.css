@@ -1,0 +1,40 @@
+/* Today uses a single spending decision as the visual anchor of the page. */
+#view-today .stat-row {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 0 14px; margin: 8px 0 20px;
+}
+#view-today .stat { min-width: 0; height: auto; border-radius: 0; padding: 6px 2px; box-shadow: none; background: var(--paper); }
+#view-today .stat:last-child { border-top: 1px solid var(--rule); }
+#view-today .stat-value { line-height: 1.12; overflow-wrap: anywhere; }
+#view-today .room-toggle {
+  grid-area: 1 / 1 / 3 / 2; padding: 14px; border-radius: 10px;
+  background: #403027; color: #fff8e8; box-shadow: inset 0 0 0 1px #796047;
+}
+#view-today .room-toggle .stat-label, #view-today .room-arrow { color: #f1d69d; }
+#view-today .room-toggle .stat-value { margin: 7px 0; font-size: clamp(22px, 3vw, 29px); color: inherit; }
+.room-period { display: block; color: #f0e2d2; font-size: 13px; line-height: 1.3; }
+#view-today .room-calculation { margin-top: -8px; }
+#view-today .sticky { margin-bottom: 16px; }
+#view-today #t-tip { margin-bottom: 14px; }
+#t-budget { margin-top: 8px; line-height: 1.25; }
+#t-meter { display: block; width: 100%; height: 5px; accent-color: #536141; }
+#t-meter.over { accent-color: var(--berry); }
+#t-budget-caption { color: var(--ink-2); font-size: 12px; }
+#view-today .facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: stretch; }
+.fact-link { display: flex; flex-direction: column; min-width: 0; text-align: left; border: 0; border-bottom: 1px solid var(--gold); background: var(--paper); padding: 7px 2px; cursor: pointer; }
+.fact-link small { color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+.fact-link span { display: flex; align-items: center; justify-content: space-between; color: var(--ink-2); font-size: 13px; }
+.fact-link .mi { margin: 0; width: 12px; }
+.fact-link strong { display: block; margin-top: 3px; line-height: 1.25; overflow-wrap: anywhere; }
+.fact-link:hover { background: var(--paper-2); }
+.fact-link:focus-visible, .room-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#t-cats .category-empty { display: block; height: auto; color: var(--ink-2); line-height: 1.45; }
+#t-recent li { grid-template-columns: minmax(0,1fr) auto; grid-auto-rows: auto; }
+#t-recent .desc, #t-recent .meta { overflow-wrap: anywhere; }
+#view-today .section { margin-top: 20px; }
+@media (max-width: 400px) {
+  #view-today .stat-row { gap: 0 9px; }
+  #view-today .room-toggle { padding: 10px; }
+  #t-cats li { grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; height: auto; line-height: 1.4; padding: 4px 0; }
+  #t-cats .bar { grid-row: 2; grid-column: 1 / -1; height: 4px; }
+}

@@ -424,7 +424,7 @@ public class Companion {
                 || lower.contains("多少")) {
             return new Reply(summary, "FALLBACK", why, new Proposal[0]);
         }
-        return new Reply("I can record entries from sentences like 'lunch RM12 nasi lemak' or 'allowance 800 "
+        return new Reply("I can record entries from sentences like 'lunch RM12.00 nasi lemak' or 'allowance 800.00 "
                 + "income', and show your figures if you ask 'how much did I spend?'. " + summary,
                 "FALLBACK", why, new Proposal[0]);
     }
@@ -446,7 +446,8 @@ public class Companion {
             return null;
         }
         // the amount must be one the user typed, never one the AI made up
-        if (!NumberCheck.isSafe(MoneyUtil.plain(amount), userMessage)) {
+        if (!NumberCheck.isSafe(MoneyUtil.plain(amount), userMessage)
+                && new CaptureParser(userMessage, today).getAmountSen() != amount) {
             return null;
         }
         try {
