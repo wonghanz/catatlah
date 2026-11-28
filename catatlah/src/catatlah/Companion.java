@@ -175,14 +175,14 @@ public class Companion {
 
     // ---------------------------------------------------------------- chat & context window
 
-    /** Detects an explicit memo ("remember ...", "记住 ...", "备忘 ...") in a user message, or null. */
+    /** Detects an explicit memo (such as "remember ...") in a user message, or null. */
     public static String extractMemo(String message) {
         if (message == null) {
             return null;
         }
         String clean = Sanitizer.clean(message, 200);
         String lower = clean.toLowerCase();
-        String[] prefixes = {"remember:", "remember ", "note:", "note that ", "memo:", "备忘:", "备忘：", "记住:", "记住：", "记住"};
+        String[] prefixes = {"remember:", "remember ", "note:", "note that ", "memo:", "\u5907\u5fd8:", "\u5907\u5fd8\uff1a", "\u8bb0\u4f4f:", "\u8bb0\u4f4f\uff1a", "\u8bb0\u4f4f"};
         for (String p : prefixes) {
             if (lower.startsWith(p)) {
                 String body = clean.substring(p.length()).trim();
@@ -373,12 +373,12 @@ public class Companion {
 
     /** Words that show the person wants something written down, in English, Malay and Chinese. */
     private static final String[] RECORD_WORDS = {"record", "add", "log", "spent", "paid", "bought", "catat",
-            "tambah", "beli", "bayar", "记", "花了", "买了"};
+            "tambah", "beli", "bayar", "\u8bb0", "\u82b1\u4e86", "\u4e70\u4e86"};
 
     /** The entry the person typed ("record lunch RM 9.90"), or null when it is a question or has no amount. */
     static Proposal typedEntry(String said, LocalDate today) {
         String lower = said.toLowerCase();
-        if (lower.contains("?") || lower.contains("？")) {
+        if (lower.contains("?") || lower.contains("\uff1f")) {
             return null;
         }
         boolean asked = false;
@@ -419,9 +419,9 @@ public class Companion {
                             refineCategory(user, said, p.getCategory(), today), p.getDate());
             return new Reply("I read that as an entry:", "FALLBACK", why, new Proposal[]{proposal});
         }
-        if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja") || lower.contains("花")
+        if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja") || lower.contains("\u82b1")
                 || lower.contains("how much") || lower.contains("berapa") || lower.contains("summary")
-                || lower.contains("多少")) {
+                || lower.contains("\u591a\u5c11")) {
             return new Reply(summary, "FALLBACK", why, new Proposal[0]);
         }
         return new Reply("I can record entries from sentences like 'lunch RM12.00 nasi lemak' or 'allowance 800.00 "

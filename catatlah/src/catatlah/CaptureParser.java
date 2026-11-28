@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Turns one sentence into a draft entry without any AI:
- * "lunch RM18 chicken rice", "grab 12.50 semalam", "午餐 18块", "allowance 800 income".
+ * "lunch RM18 chicken rice", "grab 12.50 semalam", "allowance 800 income".
  * When something is unclear it asks a question instead of guessing.
  */
 public class CaptureParser {
@@ -15,26 +15,26 @@ public class CaptureParser {
     /** Digits with optional thousands separators ("1,234.50") and an optional fractional part. */
     private static final String NUMBER = "(?:(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?|\\.\\d+)";
     private static final Pattern MONEY = Pattern.compile(
-            "(?i)(?:\\b(rm|myr)\\s*(" + NUMBER + ")|(" + NUMBER + ")\\s*(rm|ringgit|myr|块|元|令吉)?)");
+            "(?i)(?:\\b(rm|myr)\\s*(" + NUMBER + ")|(" + NUMBER + ")\\s*(rm|ringgit|myr|\u5757|\u5143|\u4ee4\u5409)?)");
 
     private static final String[] CATEGORY_NAMES = {"Food", "Transport", "Shopping", "Bills", "Study",
             "Entertainment", "Health"};
     private static final String[][] CATEGORY_WORDS = {
             {"lunch", "dinner", "breakfast", "brunch", "makan", "nasi", "mee", "roti", "kopi", "coffee", "teh", "tea",
-                    "mamak", "hawker", "food", "meal", "snack", "boba", "午餐", "晚餐", "早餐", "咖啡", "饭"},
+                    "mamak", "hawker", "food", "meal", "snack", "boba", "\u5348\u9910", "\u665a\u9910", "\u65e9\u9910", "\u5496\u5561", "\u996d"},
             {"grab", "taxi", "lrt", "mrt", "bus", "petrol", "minyak", "toll", "tol", "parking", "tng", "train", "ktm",
-                    "车费"},
-            {"shopee", "lazada", "shopping", "clothes", "baju", "shoes", "kasut", "购物", "衣服"},
+                    "\u8f66\u8d39"},
+            {"shopee", "lazada", "shopping", "clothes", "baju", "shoes", "kasut", "\u8d2d\u7269", "\u8863\u670d"},
             {"unifi", "tnb", "electric", "water", "bil", "bill", "phone", "postpaid", "prepaid", "internet", "rent",
-                    "sewa", "房租", "电费"},
-            {"book", "buku", "tuition", "course", "printing", "fees", "yuran", "学费"},
-            {"movie", "wayang", "netflix", "spotify", "game", "concert", "电影"},
+                    "sewa", "\u623f\u79df", "\u7535\u8d39"},
+            {"book", "buku", "tuition", "course", "printing", "fees", "yuran", "\u5b66\u8d39"},
+            {"movie", "wayang", "netflix", "spotify", "game", "concert", "\u7535\u5f71"},
             {"clinic", "klinik", "pharmacy", "farmasi", "medicine", "ubat", "doctor"}};
     private static final String[] INCOME_WORDS = {"salary", "gaji", "income", "allowance", "elaun", "received",
-            "refund", "工资", "收入", "零用钱"};
+            "refund", "\u5de5\u8d44", "\u6536\u5165", "\u96f6\u7528\u94b1"};
     private static final String[] FILLER = {"spent", "spend", "paid", "pay", "bought", "buy", "for", "on", "at", "the",
-            "a", "an", "beli", "bayar", "untuk", "di", "today", "yesterday", "semalam", "kelmarin", "今天", "昨天",
-            "花了", "买了", "rm", "myr", "ringgit", "income", "add", "log", "record", "catat", "last", "monday",
+            "a", "an", "beli", "bayar", "untuk", "di", "today", "yesterday", "semalam", "kelmarin", "\u4eca\u5929", "\u6628\u5929",
+            "\u82b1\u4e86", "\u4e70\u4e86", "rm", "myr", "ringgit", "income", "add", "log", "record", "catat", "last", "monday",
             "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"};
 
     private long amountSen = -1;
@@ -68,7 +68,7 @@ public class CaptureParser {
         int markedCandidates = 0;
         boolean sure = false;
         int bestScore = 0;
-        // a number marked with RM / 块 wins; then one with sen (7.50); then the last plain number
+        // a number marked with a currency unit wins; then one with sen (7.50); then the last plain number
         while (m.find()) {
             String number = m.group(2) != null ? m.group(2) : m.group(3);
             if (number == null) {
@@ -105,7 +105,7 @@ public class CaptureParser {
         }
 
         date = today;
-        if (lower.contains("yesterday") || lower.contains("semalam") || lower.contains("昨天")) {
+        if (lower.contains("yesterday") || lower.contains("semalam") || lower.contains("\u6628\u5929")) {
             date = today.minusDays(1);
         } else if (lower.contains("kelmarin")) {
             date = today.minusDays(2);

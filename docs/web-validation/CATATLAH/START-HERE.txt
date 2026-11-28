@@ -1,0 +1,16 @@
+CATATLAH Local Deployment Archive
+================================
+This archive preserves the source and tests from the original local deployment.
+For the current branch build and quick launchers, use CATATLAH-Web-Tester.zip.
+
+1. Extract the entire ZIP and open the inner CATATLAH/catatlah directory.
+2. Install Java 17 or later. Eclipse Temurin builds are available at
+   https://adoptium.net/temurin/releases/?version=17 .
+3. Start from that directory with java -jar out/catatlah.jar.
+   On macOS or Linux you can also run sh run.sh.
+4. Open http://127.0.0.1:8765/ in a browser. The terminal should remain open.
+   Press Ctrl+C in the terminal to stop the service.
+5. Use Explore the sample ledger for sample data, or sign up for a blank ledger.
+   The local data/ directory is created at startup.
+6. If the port is busy, change PORT in config.txt to 8766 and restart.
+   On Unix-like systems, sh build.sh recompiles the archive and runs its tests.

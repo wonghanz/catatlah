@@ -406,7 +406,7 @@ final class StudentApi {
             if (t.isEmpty()) {
                 continue;
             }
-            if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya") || t.equals("我")) {
+            if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya") || t.equals("\u6211")) {
                 t = "me";
                 me = k;
             }

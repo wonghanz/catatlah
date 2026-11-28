@@ -4,7 +4,7 @@
 
 A ledger book for Malaysian university students (**WIX1002 & FOP Hackathon 2026 · Track: Fintech & Personal Finance**):
 
-- **Write what you spent in one sentence** (`"lunch RM 1,234.50 nasi lemak"`, `"grab 15 semalam"`, `"午餐 18块"`).
+- **Write what you spent in one sentence** (`"lunch RM 1,234.50 nasi lemak"`, `"grab 15 semalam"`, `"coffee RM 4.50"`).
 - **Ask "Can I afford this?"** and get a 6-rank verdict worked out from your real cash, payday, and BNPL instalments.
 - **Split bills** with exact sen rounding and track money friends owe you (capped at 2 reminders/week).
 - **Read Malaysian receipts** (`TOTAL`, `JUMLAH`, `SERVICE CHARGE`, `SST 6%`, 5-sen cash rounding).

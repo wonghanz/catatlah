@@ -32,9 +32,9 @@ The archive's launch and browser checks ran on macOS. Windows and Linux launch i
 
 - [English walkthrough with the final soundtrack](web-validation/CATATLAH-English-Walkthrough.mp4)
 - [Portable web tester](web-validation/CATATLAH-Web-Tester.zip)
-- [Local deployment and initial functional acceptance](web-validation/本地部署与功能验收.html)
-- [Seven-round optimization log, PDF](web-validation/CATATLAH%20本次对话完整优化日志.pdf) and [HTML](web-validation/CATATLAH%20本次对话完整优化日志.html)
-- [Interface review and My month layout log, with before-and-after images](web-validation/CATATLAH%20优化日志%20-%20整站评审与%20My%20month%20重排.pdf)
+- [Local deployment and initial functional acceptance](web-validation/local-deployment-and-acceptance.html)
+- [Seven-round optimization log, PDF](web-validation/seven-round-optimization-log.pdf) and [HTML](web-validation/seven-round-optimization-log.html)
+- [Interface review and My month layout log, with before-and-after layout diagrams](web-validation/interface-review-and-my-month-layout.pdf)
 - [Historical local deployment archive with source and test files](web-validation/CATATLAH-local.zip)
 
 The walkthrough background is *Pachelbel's Canon (Canon in D)* by Clavier-Music. The first 82.3 seconds are used at reduced level. [Recording source](https://pixabay.com/music/modern-classical-pachelbelx27s-canon-canon-in-d-307319/)

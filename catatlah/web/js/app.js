@@ -799,7 +799,7 @@ async function loadOwed() {
 function reminder(x) {
   const box = clear($("#o-reminder"));
   const langSel = el("select", {}, el("option", { value: "en" }, "English"), el("option", { value: "ms" }, "Bahasa Melayu"),
-    el("option", { value: "zh" }, "中文"));
+    el("option", { value: "zh" }, "Chinese"));
   const text = el("p", { class: "copy-text" });
   const note = el("p", { class: "muted small" });
   const card = el("div", { class: "card" }, el("h4", {}, icon("bell"), ` ${x.debtor}`),
@@ -900,7 +900,7 @@ function setStreamingUi(on) {
 function makeRegenRow() {
   return el("div", { class: "regen-row" },
     el("button", { class: "regen-btn", type: "button", on: { click: () => regenerateLast() } },
-      icon("refresh"), "重新生成 · Regenerate"));
+      icon("refresh"), "Regenerate"));
 }
 
 function attachRegenToLastBubble() {
@@ -915,7 +915,7 @@ function buildAiBubble(source, content, status, note) {
   const who = el("span", { class: "who" }, icon(isAi ? "sparkle" : "edit"), isAi ? " AI" : " BOOK");
   const words = el("span", { class: "ai-text" }, content || "");
   const bubble = el("div", { class: "bubble ai" }, who, words);
-  if (status === "stopped") words.append(el("span", { class: "stopped-tag" }, "已停止 · Stopped"));
+  if (status === "stopped") words.append(el("span", { class: "stopped-tag" }, "Stopped"));
   if (note) bubble.append(el("span", { class: "note" }, cap(note)));
   return bubble;
 }
@@ -983,7 +983,7 @@ async function sendChatStream(message, reuseLastUser) {
     cursor.remove();
     const text = (ev && ev.text) ? ev.text : (partial.trim() ? partial : "(stopped)");
     textNode.nodeValue = text;
-    words.append(el("span", { class: "stopped-tag" }, "已停止 · Stopped"));
+    words.append(el("span", { class: "stopped-tag" }, "Stopped"));
     if (ev && ev.ai) setUsage(ev.ai);
     chatState.messages.push({
       seq: ev ? ev.seq : 0, role: "assistant", content: text,

@@ -9,7 +9,7 @@ const STEPS = [
   { view: "today", target: ["#t-cats"], icon: "pie", title: "Where it went", text: "Spending by category, biggest first." },
   { view: "today", target: ["#nav"], icon: "dashboard", title: "6 + 1 Chapters", text: "Six core chapters plus Chat." },
   { view: "write", target: ["#w-sentence"], icon: "edit", title: "2 · Write in one sentence",
-    text: "English, Malay or 中文. The book turns it into a draft for you to check.",
+    text: "English, Malay or Chinese. The book turns it into a draft for you to check.",
     demo: [["#w-sentence [name=sentence]", "lunch RM12.00 nasi lemak"]] },
   { view: "write", target: [".chips"], icon: "sparkle", title: "Quick examples", text: "Or tap one of these." },
   { view: "write", target: ["#view-write details:last-of-type summary"], icon: "receipt", title: "Receipts",
