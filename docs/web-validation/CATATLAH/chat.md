@@ -1,4 +1,6 @@
-# Page 5 — Chat / Companion (`view-chat`)
+# Page +1 — Chat / AI Companion (`view-chat`)
+
+The "+1" of the 6+1: a full chat room on top of the six core pages.
 
 ## What the student sees
 
@@ -36,3 +38,14 @@
 1. `Food this month?` answered with a number that matches the ledger.
 2. `lunch RM12` inside chat producing a ledger entry.
 3. A reply with the usage pill showing the remaining daily quota.
+
+## Live test (2026-11-28, test account)
+
+- Asked `Food this month?` → the companion answered in the **program's own
+  words** ("AI is off" tag shown) with the correct figure **RM 212.74**,
+  most on Shopping (RM 59.00), budget left RM 687.26 — the numbers match
+  the ledger exactly after the new entries from the Write and Split tests.
+- Session bar, New, Compress, Memos fold and Regenerate all render and
+  respond; the BOOK greeting appears for a fresh session.
+- AI-off fallback confirmed working end to end: no API key, no network
+  call, the room still records sentences and reports figures.
