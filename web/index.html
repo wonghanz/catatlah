@@ -130,8 +130,8 @@
         <article class="view hidden" id="view-write" data-icon="edit" data-title="Write">
           <form id="w-sentence" class="capture" autocomplete="off">
             <label class="icon-field"><i data-i="edit"></i>
-              <input name="sentence" type="text" placeholder="lunch RM12.00 nasi lemak" required maxlength="200" aria-label="One sentence"></label>
-            <button class="foil-button" type="submit"><i data-i="sparkle"></i>Draft</button>
+              <input name="sentence" type="text" placeholder="Nasi lemak RM8.50" required maxlength="200" aria-label="Entry in one sentence"></label>
+            <button class="foil-button" type="submit"><i data-i="edit"></i>Preview entry</button>
           </form>
           <div class="chips">
             <button type="button" class="chip" data-fill="nasi lemak RM8.50">nasi lemak RM8.50</button>
@@ -142,29 +142,28 @@
           <div id="w-draft"></div>
 
           <details class="fold">
-            <summary><i data-i="tune"></i>Form</summary>
+            <summary><i data-i="tune"></i>Enter manually</summary>
             <form id="w-manual" class="grid2" autocomplete="off">
               <label class="field"><span class="field-label">Type</span>
                 <select name="type" aria-label="Entry type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
-              <label class="field"><span class="field-label">RM</span>
+              <label class="field"><span class="field-label">Amount (RM)</span>
                 <input name="amount" inputmode="decimal" required placeholder="12.50" aria-label="Amount in RM"></label>
-              <label class="field wide"><span class="field-label">What</span>
+              <label class="field wide"><span class="field-label">Description</span>
                 <input name="description" required maxlength="60" aria-label="Description"></label>
               <label class="field" data-for="expense"><span class="field-label">Category</span>
                 <select name="category" class="cat-select" aria-label="Category"></select></label>
               <label class="field hidden" data-for="income"><span class="field-label">From</span>
                 <input name="from" maxlength="40" placeholder="Mum, PTPTN…" aria-label="From whom"></label>
               <label class="field"><span class="field-label">Date</span><input name="date" type="date" aria-label="Date"></label>
-              <button class="foil-button" type="submit"><i data-i="check"></i>Write</button>
+              <button class="foil-button" type="submit"><i data-i="check"></i>Save entry</button>
             </form>
           </details>
 
           <details class="fold">
-            <summary><i data-i="receipt"></i>Receipt</summary>
+            <summary><i data-i="receipt"></i>Paste receipt text</summary>
             <form id="w-receipt">
-              <p class="muted small">Paste text from Google Lens / Live Text.</p>
-              <textarea name="text" rows="8" maxlength="8000" aria-label="Receipt text" placeholder="KEDAI MAMAK ALI&#10;Date: 15/11/2026&#10;Nasi Lemak 7.50&#10;Teh Tarik 2.80&#10;TOTAL 10.30"></textarea>
-              <button class="ghost-button" type="submit"><i data-i="receipt"></i>Read</button>
+              <textarea name="text" rows="8" maxlength="8000" aria-label="Receipt text" required placeholder="KEDAI MAMAK ALI&#10;Date: 15/11/2026&#10;Nasi Lemak 7.50&#10;Teh Tarik 2.80&#10;TOTAL 10.30"></textarea>
+              <button class="ghost-button" type="submit"><i data-i="receipt"></i>Preview receipt</button>
             </form>
             <div id="w-receipt-out"></div>
           </details>

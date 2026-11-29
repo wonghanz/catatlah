@@ -113,13 +113,14 @@ const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 const ink = (node, text) => writeInk(node, text, { animate: inkOn });
 const clear = (node) => { node.replaceChildren(); return node; };
 
-function entryRow(e, withActions) {
+function entryRow(e, withActions, showDetails = true) {
   const out = e.type === "EXPENSE";
+  const category = e.extra || (out ? "Other" : "Income");
+  const details = showDetails ? ` · ${e.id}` + (e.source !== "manual" ? ` · ${e.source}` : "") : "";
   const li = el("li", { "data-entry-id": e.id, tabindex: "-1" },
     el("span", { class: "desc" }, e.description),
     el("span", { class: `amt ${out ? "out" : "in"}` }, e.signed),
-    el("span", { class: "meta" }, `${e.date} · ${e.extra || (out ? "Other" : "Income")} · ${e.id}`
-      + (e.source !== "manual" ? ` · ${e.source}` : "")));
+    el("span", { class: "meta" }, `${e.date} · ${category}${details}`));
   if (withActions) {
     li.append(el("span", { class: "row-actions" },
       iconButton("edit", "Edit", () => editEntry(e)),
@@ -550,23 +551,24 @@ function showDraft(d) {
       el("input", { name: "description", maxlength: "60", required: true, value: d.description })),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Category"), categorySelect("category", d.category)),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Date"), el("input", { name: "date", type: "date", value: d.date })),
-    el("button", { class: "foil-button", type: "submit" }, icon("check"), "Write"));
-  const words = el("p", { class: "hand" });
-  const card = el("div", { class: "card slip" }, el("h4", {}, icon("sparkle"), " Draft"), words, form);
+    el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
+  const words = d.question ? el("p", { class: "hand" }) : null;
+  const card = el("div", { class: "card slip" }, el("h4", {}, icon("edit"), " Review entry"), words, form);
   form.addEventListener("submit", guard(async () => {
     const r = await addEntry({ ...formData(form), source: "sentence" });
-    const list = entryList([r.entry]);
-    const row = list.firstElementChild;
-    if (row) row.classList.add("entry-fresh");
-    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), list);
-    if (row) ink(row.querySelector(".desc"), r.entry.description);
+    showSavedEntry(card, r.entry);
     $("#w-sentence").reset();
   }));
   clear($("#w-draft")).append(card);
-  ink(words, d.question || "Check, then write.");
+  if (words) ink(words, d.question);
 }
 
-const entryList = (entries) => el("ul", { class: "ruled" }, entries.map((e) => entryRow(e, false)));
+function showSavedEntry(card, entry) {
+  const row = entryRow(entry, false, false);
+  row.classList.add("entry-fresh");
+  card.replaceChildren(el("h4", {}, icon("check_circle"), " Entry saved"), el("ul", { class: "ruled" }, row));
+  ink(row.querySelector(".desc"), entry.description);
+}
 
 function showReceipt(r) {
   const cls = r.verdict === "OCR_CONFIRMED" ? "SAFE" : r.verdict === "DUPLICATE_SUSPECT" ? "OVER_BUDGET" : "CAUTION";
@@ -577,26 +579,32 @@ function showReceipt(r) {
       el("input", { name: "amount", required: true, inputmode: "decimal", value: r.total.sen > 0 ? r.total.text.replace("RM ", "").replace(/,/g, "") : "" })),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Date"), el("input", { name: "date", type: "date", value: r.date || today })),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Category"), categorySelect("category", r.category)),
-    el("button", { class: "foil-button", type: "submit" }, icon("check"), "Write"));
+    el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
   const card = el("div", { class: `card v-${cls}` },
-    el("div", { class: "verdict" }, el("span", { class: "badge" }, r.verdict.replace("_", " ")), icon("receipt")),
+    el("div", { class: "verdict" }, el("span", { class: "badge" },
+      cls === "SAFE" ? "Receipt checked" : cls === "OVER_BUDGET" ? "Possible duplicate" : "Check receipt details"), icon("receipt")),
     el("ul", { class: "reasons" }, r.reasons.map((x) => el("li", {}, x))),
     r.items.length ? el("p", { class: "numbers" }, r.items.map((i) => `${i.name} ${i.amount.text}`).join(" · ")
       + (r.tax.sen ? ` · tax ${r.tax.text}` : "")) : null,
     form);
   form.addEventListener("submit", guard(async () => {
     const res = await addEntry({ ...formData(form), type: "expense", source: "receipt" });
-    const list = entryList([res.entry]);
-    const row = list.firstElementChild;
-    if (row) row.classList.add("entry-fresh");
-    card.replaceChildren(el("h4", {}, icon("check_circle"), " Written"), list);
-    if (row) ink(row.querySelector(".desc"), res.entry.description);
+    showSavedEntry(card, res.entry);
     $("#w-receipt").reset();
   }));
   clear($("#w-receipt-out")).append(card);
 }
 
 // Decide
+
+const purchaseLabels = {
+  SAFE: "Fits your budget",
+  CAUTION: "Use caution",
+  OVER_BUDGET: "Over budget",
+  INSUFFICIENT_DATA: "More details needed",
+  DEFER_TO_PAYDAY: "Wait until payday",
+  DELAYS_GOAL: "Delays your goal",
+};
 
 function wireDecide() {
   $("#d-afford").addEventListener("submit", guard(async (ev) => {
@@ -607,12 +615,11 @@ function wireDecide() {
       setUsage(v.ai);
       const words = el("p", { class: "hand verdict-words" });
       out.replaceChildren(el("div", { class: `card v-${v.verdict}` },
-        el("div", { class: "verdict" }, el("span", { class: "badge" }, v.verdict.replace(/_/g, " ")), v.item, " · ", v.cost.text),
+        el("div", { class: "verdict" }, el("span", { class: "badge" }, purchaseLabels[v.verdict]), el("span", {}, v.item, " · ", v.cost.text)),
         words,
         v.reasons.length ? el("ul", { class: "reasons" }, v.reasons.map((x) => el("li", {}, x))) : null,
         el("p", { class: "numbers" }, v.workings),
-        el("p", { class: "muted small" }, icon("check_circle"), " Your numbers decide"
-          + (v.source === "AI" ? " · AI words, checked" : ""))));
+        v.source === "AI" ? el("p", { class: "muted small" }, "Explanation by Companion") : null));
       ink(words, v.text);
     } catch (e) {
       out.replaceChildren();
@@ -679,7 +686,7 @@ function wireDecide() {
             if (!receipt.isConnected) toast("Split saved ✓");
           }),
         },
-      }, icon("check"), payerIsMe ? "My share + who owes me" : "My share")));
+      }, icon("check"), payerIsMe ? "Save split" : "Save my share")));
     }
     out.append(card);
   }));
@@ -1229,29 +1236,36 @@ function wireMe() {
     form.reset();
     toast("Password changed ✓");
   }));
+  const monthField = $("#m-month");
+  const preview = $("#m-report-out");
+  const selectedMonth = () => monthField.value || today.slice(0, 7);
+  let previewRevision = 0;
+  monthField.addEventListener("input", () => {
+    previewRevision++;
+    clear(preview);
+  });
   const report = (kind) => guard(async () => {
-    const btnR = $("#m-report");
-    const btnW = $("#m-wrap");
-    btnR.disabled = true;
-    btnW.disabled = true;
-    clear($("#m-report-out")).append(thinking(`Generating ${kind === "wrap" ? "Spend Wrap" : "Report"}…`));
+    const revision = ++previewRevision;
+    const label = kind === "wrap" ? "Spend Wrap" : "Monthly report";
+    clear(preview).append(thinking("Preparing preview…"));
     try {
-      const month = $("#m-month").value;
-      const r = await api(`/api/${kind}`, { month });
+      const r = await api(`/api/${kind}`, { month: selectedMonth() });
+      if (revision !== previewRevision || !me) return;
       const dlName = `${me.username}-${kind === "wrap" ? "spendwrap" : "report"}-${r.month}.txt`;
       const dlHref = `/api/report/download?kind=${encodeURIComponent(kind)}&month=${encodeURIComponent(r.month)}`;
-      clear($("#m-report-out")).append(
+      clear(preview).append(
         el("pre", { class: "paper" }, r.text),
         el("div", { class: "report-actions" },
-          el("p", { class: "saved-to" }, icon("report"), ` data/${r.file}`),
+          el("p", { class: "saved-to" }, icon("report"), `${label} · ${r.month}`),
           el("a", { class: "foil-button small", href: dlHref, download: dlName }, icon("download"), "Download .txt")));
-    } finally {
-      btnR.disabled = false;
-      btnW.disabled = false;
+    } catch (error) {
+      if (revision !== previewRevision) return;
+      clear(preview);
+      throw error;
     }
   });
   $("#m-csv").addEventListener("click", guard(async () => {
-    const month = $("#m-month").value || today.slice(0, 7);
+    const month = selectedMonth();
     const res = await fetch(`/api/export?month=${encodeURIComponent(month)}`, { credentials: "same-origin" });
     if (!res.ok) {
       throw new Error("Could not export that month.");

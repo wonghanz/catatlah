@@ -1,6 +1,8 @@
 ![CATATLAH: My Ledger Book Cover](docs/wiki/assets/book-cover-hero.svg)
 
-> **CATATLAH** (*catat* = write it down) is a personal finance ledger book built for Malaysian university students (**WIX1002 Group Assignment & FOP Hackathon 2026 · Track: Fintech & Personal Finance**). Write what you spent in one sentence (`EN / BM / ZH`), paste a Malaysian receipt, ask *"Can I afford this?"*, or split a bill — **Java decides every number, the AI only writes the words, and nothing enters your book without your confirmation.**
+**CATATLAH** is a spending journal for Malaysian university students. Record what you spent, check how much you have left until payday, or keep track of what friends owe you after a shared meal. You can enter expenses in English, Malay, or Chinese. Sentence and receipt entries show a preview so you can correct the details before saving.
+
+Built for WIX1002 and the 2026 FOP Hackathon fintech track. The name comes from the Malay word *catat*, meaning “write it down.”
 
 | Team **CatatLAH** | Role & UM SiswaMail | Quick Navigation |
 |---|---|---|
@@ -126,6 +128,8 @@ flowchart TB
 ## 6 · Quick Start (2 Minutes)
 
 Requires **JDK 17 or newer**. The [portable tester](docs/web-validation/CATATLAH-Web-Tester.zip) includes a prebuilt JAR and Windows, macOS and Linux launch instructions. See the [web update and acceptance record](docs/WEB-UPDATE-2026-11-28.md) and the [English walkthrough](docs/web-validation/CATATLAH-English-Walkthrough.mp4).
+
+To try a common case, open the demo book and go to **Afford it?**. Split a RM 30.00 bill evenly between yourself and two friends, select yourself as the payer, and save the split. You should see one RM 10.00 expense and two RM 10.00 amounts owed. The confirmation links take you to each record.
 
 ```sh
 cd catatlah
