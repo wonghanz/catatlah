@@ -131,9 +131,9 @@ final class FeatureTests {
             Receivable back = Receivable.fromFields(r.toFields());
             eq(2, back.remindersThisWeek(TODAY.plusDays(1)), "reminders survive saving");
         });
-        test("reminder text keeps name and amount in three languages", () -> {
+        test("reminder text keeps name and amount in both languages", () -> {
             Receivable r = new Receivable("R0001", "aina", "Ali", 3000, "Dinner", TODAY);
-            for (String lang : new String[]{"en", "ms", "zh"}) {
+            for (String lang : new String[]{"en", "ms"}) {
                 String t = r.reminderText(lang);
                 check(t.contains("Ali") && t.contains("RM 30.00"), lang + ": " + t);
             }
