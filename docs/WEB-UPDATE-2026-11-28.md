@@ -24,7 +24,7 @@ This update preserves the branch's chapter order and text-based Chat history. Th
 
 ## Run the packaged tester
 
-Download and fully extract [CATATLAH-Web-Tester.zip](web-validation/CATATLAH-Web-Tester.zip). Install Java 17 or later and enter the extracted `CATATLAH` directory. On Windows, double-click `start-windows.cmd`. On macOS or Linux, run `sh start.sh`. The platform-independent command is `java -jar out/catatlah.jar`. Open <http://127.0.0.1:8765/> and choose **Explore the sample ledger**, or register a new account. The app creates its own local `data/` directory.
+Download and fully extract [CATATLAH-Web-Tester.zip](web-validation/CATATLAH-Web-Tester.zip). Install Java 17 or later and enter the extracted `CATATLAH` directory. On Windows, double-click `start-windows.cmd`. On macOS or Linux, run `sh start.sh`. The platform-independent command is `java -jar out/catatlah.jar`. Open <http://127.0.0.1:8765/> and choose **Open the test account**, or register a new account. The app creates its own local `data/` directory.
 
 The archive's launch and browser checks ran on macOS. Windows and Linux launch instructions are included for testing on those systems. Browser mobile tests used emulated viewports. Writing tests used a separate ledger, and the Companion was checked in offline mode. The Java figures above refer to successive runs of the same project and are reported individually.
 

@@ -149,6 +149,6 @@ javac --release 17 -encoding UTF-8 -d out\classes src\catatlah\*.java
 java -cp out\classes catatlah.Main
 ```
 
-- **Instant Demo Account:** On the cover page, click **Explore the sample ledger** to open a sample book with a full month of student transactions, BNPL instalments, and receivables.
+- **Test account:** On the cover page, click **Open the test account** to create a sample ledger with a month of transactions, instalments, and receivables. The local cover displays the test login details after the account is created. You can still click the button to enter.
 - **Terminal (`Scanner`) Mode:** `java -jar out/catatlah.jar --console`
 - **Performance Benchmark:** `java -cp out/classes catatlah.Main --bench` (`/api/home` p50 `0.67 ms`, p95 `1.65 ms` on a 500-row book).

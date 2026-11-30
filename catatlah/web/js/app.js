@@ -155,6 +155,10 @@ async function boot() {
   clear($("#cover-ai"));
   if (status.ai.on) $("#cover-ai").append(icon("sparkle"), " AI companion");
   if (status.demo) {
+    const { username, password, exists } = status.demo;
+    if (exists && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)) {
+      $("#demo-label").textContent = `Test account · ${username} / ${password}`;
+    }
     $("#demo-button").classList.remove("hidden");
     $("#demo-button").addEventListener("click", guard(async () => {
       const created = await api("/api/demo", {});

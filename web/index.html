@@ -38,16 +38,16 @@
               <button type="button" class="auth-tab active" data-auth="login" id="tab-login" role="tab" aria-controls="login-form" aria-selected="true"><i data-i="login"></i>Log in</button>
               <button type="button" class="auth-tab" data-auth="register" id="tab-register" role="tab" aria-controls="register-form" aria-selected="false" tabindex="-1"><i data-i="person_add"></i>Sign up</button>
             </div>
-            <form id="login-form" class="auth-form" role="tabpanel" aria-labelledby="tab-login">
+            <form id="login-form" method="post" class="auth-form" role="tabpanel" aria-labelledby="tab-login">
               <label class="icon-field"><i data-i="person"></i>
                 <input name="username" required maxlength="20" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"></label>
               <label class="icon-field"><i data-i="lock"></i>
                 <input name="password" type="password" required autocomplete="current-password" placeholder="Password" aria-label="Password"></label>
               <label class="icon-field"><i data-i="smartphone"></i>
-                <input name="code" type="text" maxlength="11" spellcheck="false" autocapitalize="none" autocomplete="one-time-code" placeholder="2FA code (if enabled)" aria-label="Authenticator or recovery code, if enabled" title="Use an authenticator or a recovery code if two-factor authentication is on"></label>
+                <input name="code" maxlength="11" spellcheck="false" autocapitalize="none" autocomplete="one-time-code" placeholder="2FA code (if enabled)" aria-label="Authenticator or recovery code, if enabled"></label>
               <button class="foil-button" type="submit"><i data-i="login"></i>Open my ledger</button>
             </form>
-            <form id="register-form" class="auth-form hidden" role="tabpanel" aria-labelledby="tab-register">
+            <form id="register-form" method="post" class="auth-form hidden" role="tabpanel" aria-labelledby="tab-register">
               <label class="icon-field"><i data-i="person"></i>
                 <input name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" title="3–20: a–z, 0–9, _"
                        autocomplete="username" autocapitalize="none" placeholder="Username (a–z 0–9 _)" aria-label="Username"></label>
@@ -56,7 +56,7 @@
               <button class="foil-button" type="submit"><i data-i="person_add"></i>Create my ledger</button>
             </form>
           </div>
-          <button type="button" class="demo-button hidden" id="demo-button"><i data-i="bookmark"></i>Explore the sample ledger</button>
+          <button type="button" class="demo-button hidden" id="demo-button"><i data-i="bookmark"></i><span id="demo-label">Open the test account</span></button>
           <p class="auth-error" id="auth-error" role="alert"></p>
         </div>
         <p class="cover-note" id="cover-ai">…</p>
