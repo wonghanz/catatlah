@@ -97,6 +97,13 @@ final class PageTests {
             check(page.contains("needs JavaScript"), "in words, not a blank page");
         });
 
+        suite("Page: the entry point at /");
+        test("the page served at / is the same book as web/index.html", () -> {
+            String book = Files.readString(Path.of("web", "index.html"), StandardCharsets.UTF_8);
+            String entry = Files.readString(Path.of("index.html"), StandardCharsets.UTF_8);
+            eq(book, entry.replace("\"web/", "\""), "the root entry matches the book");
+        });
+
         suite("Page: the book needs nothing from the internet");
         test("the whole front end is under the size budget and loads from the app alone", () -> {
             long total = 0;
