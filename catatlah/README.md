@@ -51,19 +51,21 @@ java -cp out\classes catatlah.Main
 3. Or choose **Sign up**, pick a username and password (`8+` characters), and your row is saved in `data/users.txt`.
 4. **Terminal (`Scanner`) version:** `java -jar out/catatlah.jar --console`
 
-### Settings and AI Key (`config.txt`)
+### Settings and AI Key (`.env`)
 
-Copy `config.example.txt` to `config.txt` and put your AI key in `AI_API_KEY`:
+Copy `config.example.txt` to `.env` and put your AI key in `AI_API_KEY`:
 
 ```sh
-cp config.example.txt config.txt
+cp config.example.txt .env
 ```
+
+`.env` is the name the submission uses; `config.txt` still works as a fallback.
 
 Without a key, the app still works 100% and `Companion` falls back cleanly via `AIServiceException` to the book's own deterministic rules.
 
 | Key | Purpose |
 |---|---|
-| `AI_API_KEY` | Your AI key (`config.txt` is gitignored). Leave empty to run in rule-based fallback mode. |
+| `AI_API_KEY` | Your AI key (`.env` is gitignored). Leave empty to run in rule-based fallback mode. |
 | `AI_API_STYLE` | `anthropic` (ILMU: `https://api.ilmu.ai/anthropic/v1/messages`, model `ilmu-glm-5.3-flash`), `openai` (Z.AI / OpenAI), or `gemini` |
 | `AI_API_URL` | Chat endpoint (`https://` required for remote hosts) |
 | `AI_MODEL` | Model identifier from your provider |
@@ -75,7 +77,7 @@ Without a key, the app still works 100% and `Companion` falls back cleanly via `
 
 1. **File → New Project → Java with Ant → Java Project with Existing Sources**.
 2. Add `src` as Source Package Folder and `test` as Test Package Folder.
-3. Set Main Class to `catatlah.Main` and Working Directory to `catatlah/` (so `config.txt`, `web/`, and `data/` are found).
+3. Set Main Class to `catatlah.Main` and Working Directory to `catatlah/` (so `.env`, `web/`, and `data/` are found).
 4. Run and open `http://127.0.0.1:8080` (or pass `--console` in Program Arguments for the `Scanner` menu).
 
 ![Ruled paper divider](../docs/wiki/assets/ruled-divider.svg)
@@ -110,4 +112,4 @@ flowchart LR
 | **Reports Saved to File & Downloadable** | `ReportWriter` → `data/reports/*.txt`, `GET /api/report/download`, `CsvStatement` (`GET /api/export`) |
 | **One `AIHelper` with `String ask(String)` over `HttpURLConnection`** | `AIHelper.java` (plus `askStream` for live token streaming) |
 | **Hand-Built JSON (`indexOf` / `substring`)** | `JsonText` (parser) and `JsonWriter` (builder) |
-| **API Key in `config.txt` + `AIServiceException` Fallback + `ai_log.txt`** | `ConfigFile`, `AIConfig`, `Companion`, `AiLog` → `data/ai_log.txt` |
+| **API Key in `.env` + `AIServiceException` Fallback + `ai_log.txt`** | `ConfigFile`, `AIConfig`, `Companion`, `AiLog` → `data/ai_log.txt` |

@@ -14,8 +14,8 @@ import java.time.LocalDate;
  *   java -jar catatlah.jar             starts the web book (HTML front end) at http://127.0.0.1:8080
  *   java -jar catatlah.jar --console   the same book in the terminal (Scanner menu)
  *
- * Settings and the AI key come from config.txt (see config.example.txt). Extra options:
- *   -Dledger.config=file       another settings file instead of config.txt
+ * Settings and the AI key come from .env (or config.txt); see config.example.txt. Extra options:
+ *   -Dledger.config=file       another settings file instead of .env
  *   -Dledger.data=folder       where the .txt files are kept (overrides DATA_DIR)
  *   -Dledger.ink=off           console only: no pen-writing effect
  *   -Dledger.today=yyyy-mm-dd  pretend today is this date (demos and tests)
@@ -45,8 +45,21 @@ public final class Main {
         return java.nio.file.Files.exists(nested) ? nested : here;
     }
 
+    /**
+     * The default settings file name: .env when it exists, else config.txt.
+     */
+    private static String settingsName() {
+        for (String name : new String[] {".env", "config.txt"}) {
+            if (java.nio.file.Files.exists(Paths.get(name))
+                    || java.nio.file.Files.exists(Paths.get("catatlah", name))) {
+                return name;
+            }
+        }
+        return "config.txt";
+    }
+
     public static void main(String[] args) {
-        ConfigFile env = ConfigFile.load(resolveDefault(System.getProperty("ledger.config"), "config.txt"));
+        ConfigFile env = ConfigFile.load(resolveDefault(System.getProperty("ledger.config"), settingsName()));
         String dataProp = System.getProperty("ledger.data", env.get("DATA_DIR", ""));
         Path data = resolveDefault(dataProp, "data");
         LocalDate today = null;
@@ -168,7 +181,7 @@ public final class Main {
                 System.out.println("  ! " + warning);
             }
             if (!env.isFileFound()) {
-                System.out.println("  No config.txt: using defaults (copy config.example.txt to config.txt to change them).");
+                System.out.println("  No .env or config.txt: using defaults (copy config.example.txt to .env to change them).");
             }
             System.out.println("  Data folder: " + app.getStore().getDir().toAbsolutePath());
             System.out.println("  " + app.getCompanion().aiStatus());

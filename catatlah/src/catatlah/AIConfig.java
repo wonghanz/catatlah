@@ -3,8 +3,8 @@ package catatlah;
 import java.nio.file.Path;
 
 /**
- * Settings for the AI service and optional Laya System-1 decision model, read from config.txt
- * (never from source code). config.txt is listed in .gitignore; config.example.txt shows every key with no values.
+ * Settings for the AI service and optional Laya System-1 decision model, read from .env
+ * (or config.txt; never from source code). Both are listed in .gitignore; config.example.txt shows every key with no values.
  *
  * Keys: AI_API_KEY, AI_API_URL, AI_MODEL, AI_API_STYLE (openai | anthropic | gemini), AI_TIMEOUT_SECONDS, AI_MAX_TOKENS,
  *       DECISION_AI_API_KEY, DECISION_AI_API_URL, DECISION_AI_MODEL, DECISION_AI_API_STYLE (laya), DECISION_AI_TIMEOUT_SECONDS.
@@ -24,7 +24,7 @@ public final class AIConfig {
     private String decisionModel = "ledger";
     private String decisionStyle = "laya";
     private int decisionTimeoutSeconds = 10;
-    private String decisionProblem = "DECISION_AI_API_KEY is empty in config.txt";
+    private String decisionProblem = "DECISION_AI_API_KEY is empty in .env (or config.txt)";
 
     private AIConfig() {
     }
@@ -52,7 +52,7 @@ public final class AIConfig {
         c.maxTokens = clampInt(env.get("AI_MAX_TOKENS", "800"), 50, 4000, 800);
         c.problem = c.check();
         if (c.problem != null && !env.isFileFound() && c.apiKey.isEmpty()) {
-            c.problem = "no config.txt found (copy config.example.txt to config.txt and add AI_API_KEY)";
+            c.problem = "no .env or config.txt found (copy config.example.txt to .env and add AI_API_KEY)";
         }
 
         c.decisionApiKey = env.get("DECISION_AI_API_KEY", "");
@@ -62,7 +62,7 @@ public final class AIConfig {
         c.decisionTimeoutSeconds = clampInt(env.get("DECISION_AI_TIMEOUT_SECONDS", "10"), 1, 60, 10);
         c.decisionProblem = c.checkDecision();
         if (c.decisionProblem != null && !env.isFileFound() && c.decisionApiKey.isEmpty()) {
-            c.decisionProblem = "no config.txt found (add DECISION_AI_API_KEY to enable Laya)";
+            c.decisionProblem = "no .env or config.txt found (add DECISION_AI_API_KEY to enable Laya)";
         }
         return c;
     }
@@ -77,10 +77,10 @@ public final class AIConfig {
 
     private String check() {
         if (apiKey.isEmpty() || apiKey.toUpperCase().contains("PUT_YOUR") || apiKey.contains(" ")) {
-            return "AI_API_KEY is empty in config.txt";
+            return "AI_API_KEY is empty in .env (or config.txt)";
         }
         if (apiUrl.isEmpty()) {
-            return "AI_API_URL is empty in config.txt";
+            return "AI_API_URL is empty in .env (or config.txt)";
         }
         if (!isAllowedUrl(apiUrl)) {
             return "AI_API_URL must start with https:// (plain http is only allowed for localhost)";
@@ -89,7 +89,7 @@ public final class AIConfig {
             return "AI_API_STYLE must be openai, anthropic or gemini";
         }
         if (!style.equals("gemini") && model.isEmpty()) {
-            return "AI_MODEL is empty in config.txt";
+            return "AI_MODEL is empty in .env (or config.txt)";
         }
         return null;
     }
@@ -97,10 +97,10 @@ public final class AIConfig {
     private String checkDecision() {
         if (decisionApiKey.isEmpty() || decisionApiKey.toUpperCase().contains("PUT_YOUR")
                 || decisionApiKey.contains(" ")) {
-            return "DECISION_AI_API_KEY is empty in config.txt";
+            return "DECISION_AI_API_KEY is empty in .env (or config.txt)";
         }
         if (decisionApiUrl.isEmpty()) {
-            return "DECISION_AI_API_URL is empty in config.txt";
+            return "DECISION_AI_API_URL is empty in .env (or config.txt)";
         }
         if (!isAllowedUrl(decisionApiUrl)) {
             return "DECISION_AI_API_URL must start with https:// (plain http is only allowed for localhost)";
@@ -109,7 +109,7 @@ public final class AIConfig {
             return "DECISION_AI_API_STYLE must be laya";
         }
         if (decisionModel.isEmpty()) {
-            return "DECISION_AI_MODEL is empty in config.txt";
+            return "DECISION_AI_MODEL is empty in .env (or config.txt)";
         }
         return null;
     }

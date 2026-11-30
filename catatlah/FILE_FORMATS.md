@@ -168,9 +168,9 @@ Reports are plain text, saved when the user asks for them:
 | `<user>-report-<yyyy-mm>.txt` | Monthly report: totals, budget, categories with bars, biggest expense, owed money, instalments, every entry, and a short note |
 | `<user>-spendwrap-<yyyy-mm>.txt` | Shareable Spend Wrap card. It shows shares and habits only, never ringgit amounts. |
 
-## config.txt (settings, not data)
+## .env or config.txt (settings, not data)
 
-Copy `config.example.txt` to `config.txt` (a blank `config.txt` is already included). `config.txt` is listed in `.gitignore`. A real environment variable with the same name wins over the file.
+Copy `config.example.txt` to `.env` (or to `config.txt`; both names are read, `.env` first). Both are listed in `.gitignore`. A real environment variable with the same name wins over the file.
 
 | Key | Meaning |
 |---|---|

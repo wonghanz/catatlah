@@ -1,7 +1,7 @@
 # Settings for CATATLAH. A '#' starts a comment; a comment may follow a value
 # (PORT=9090 # the port is fine), and a value may be wrapped in "quotes".
-# CATATLAH settings and AI key. Copy config.example.txt to config.txt and fill it in.
-# config.txt is in .gitignore: never commit it.
+# CATATLAH settings and AI key. Copy config.example.txt to .env (or config.txt) and fill it in.
+# .env and config.txt are in .gitignore: never commit them.
 # Real environment variables with the same names override this file (useful on a server).
 
 # ---- AI (optional: leave AI_API_KEY empty and the app runs on its own rules) ----
