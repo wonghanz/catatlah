@@ -135,10 +135,13 @@ Chapter links keep your place when you refresh. Use your browser's Back button t
 
 ```sh
 cd catatlah
-cp config.example.txt config.txt   # optional: paste AI_API_KEY in config.txt
+cp config.example.txt .env         # optional: paste AI_API_KEY in .env
 ./build.sh                         # compile with -Werror, run test suite, package out/catatlah.jar
 ./run.sh                           # start web book on http://127.0.0.1:8080
 ```
+
+No key is needed to run the book: without `AI_API_KEY`, AI answers fall back to the
+built-in rules, and every page still works.
 
 **On Windows (PowerShell / CMD) or without shell scripts:**
 
