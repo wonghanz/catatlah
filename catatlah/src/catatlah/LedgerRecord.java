@@ -85,24 +85,41 @@ public abstract class LedgerRecord {
         return source;
     }
 
-    /** Fields in entries.txt order: id|username|type|amountSen|extra|description|date|source */
+    /** The receipt photo kept with expense entries, or null for every other line. */
+    public String getReceiptPhoto() {
+        return null;
+    }
+
+    /**
+     * Fields in entries.txt order: id|username|type|amountSen|extra|description|date|source.
+     * A receipt expense adds one more field at the end: the base64 JPEG photo.
+     */
     public String[] toFields() {
-        return new String[]{id, username, typeCode(), Long.toString(amountSen), extraField(), description,
+        String[] plain = {id, username, typeCode(), Long.toString(amountSen), extraField(), description,
                 date.toString(), source};
+        String photo = getReceiptPhoto();
+        if (photo == null || photo.isEmpty()) {
+            return plain;
+        }
+        String[] withPhoto = new String[plain.length + 1];
+        System.arraycopy(plain, 0, withPhoto, 0, plain.length);
+        withPhoto[plain.length] = photo;
+        return withPhoto;
     }
 
     /** Builds the right subclass from one line of entries.txt. */
     public static LedgerRecord fromFields(String[] f) {
         if (f.length < 8) {
-            throw new IllegalArgumentException("Entry line has " + f.length + " fields, expected 8");
+            throw new IllegalArgumentException("Entry line has " + f.length + " fields, expected 8 or 9");
         }
         long amount = Long.parseLong(f[3]);
         LocalDate date = LocalDate.parse(f[6]);
+        String photo = f.length > 8 ? f[8] : "";
         if (f[2].equals("INCOME")) {
             return new IncomeRecord(f[0], f[1], amount, date, f[5], f[4], f[7]);
         }
         if (f[2].equals("EXPENSE")) {
-            return new ExpenseRecord(f[0], f[1], amount, date, f[5], f[4], f[7]);
+            return new ExpenseRecord(f[0], f[1], amount, date, f[5], f[4], f[7], photo);
         }
         throw new IllegalArgumentException("Unknown entry type " + f[2]);
     }

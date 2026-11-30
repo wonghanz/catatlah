@@ -100,8 +100,19 @@
             <button type="button" class="fact-link" data-home-target="#b-summary"><span>Next instalment <i data-i="arrow"></i></span><strong id="t-next">—</strong><small id="t-due"></small></button>
             <button type="button" class="fact-link" data-home-target="#view-owed h3"><span>Owed to me <i data-i="arrow"></i></span><strong id="t-owed">—</strong></button>
           </div>
-          <h3 class="section"><i data-i="pie"></i>Spending by category</h3>
-          <ul class="bars" id="t-cats"></ul>
+          <section id="t-chart" aria-labelledby="t-chart-title">
+            <header>
+              <h3 class="section" id="t-chart-title"><i data-i="pie"></i>Spending by category</h3>
+              <div class="chart-switch" role="group" aria-label="Chart type">
+                <button type="button" data-chart="bar" aria-pressed="true">Bar</button>
+                <button type="button" data-chart="pie" aria-pressed="false">Pie</button>
+              </div>
+            </header>
+            <div class="chart-body">
+              <div class="chart-pie hidden" id="t-pie" aria-hidden="true"></div>
+              <ul class="bars" id="t-cats"></ul>
+            </div>
+          </section>
           <div class="row-between"><h3 class="section"><i data-i="history"></i>Latest entries</h3>
             <button type="button" class="ghost-button small" data-home-target="#w-sentence [name=sentence]"><i data-i="add"></i>Add entry</button></div>
           <ul class="ruled" id="t-recent"></ul>
@@ -111,7 +122,8 @@
         <!-- Ledger -->
         <article class="view hidden" id="view-ledger" data-icon="list" data-title="Ledger">
           <form id="l-form" role="search" aria-label="Find ledger entries">
-            <label class="l-search">Find an entry<input id="l-q" type="search" placeholder="Description, category or ID" maxlength="40" aria-label="Find an entry"></label>
+            <label>Find an entry<input id="l-q" type="search" placeholder="e.g. lunch" maxlength="40" aria-label="Find an entry"></label>
+            <label>Category<select id="l-category" aria-label="Filter by category"><option value="">All categories</option></select></label>
             <label>From<input id="l-from" type="date" aria-label="From"></label>
             <label>Through<input id="l-to" type="date" aria-label="Through"></label>
             <label>Entry type<select id="l-type" aria-label="Entry type"><option value="">All entries</option><option value="EXPENSE">Expenses</option><option value="INCOME">Income</option></select></label>
@@ -161,9 +173,14 @@
           </details>
 
           <details class="fold">
-            <summary><i data-i="receipt"></i>Paste receipt text</summary>
+            <summary><i data-i="receipt"></i>Add a receipt</summary>
             <form id="w-receipt">
-              <textarea name="text" rows="8" maxlength="8000" aria-label="Receipt text" required placeholder="KEDAI MAMAK ALI&#10;Date: 15/11/2026&#10;Nasi Lemak 7.50&#10;Teh Tarik 2.80&#10;TOTAL 10.30"></textarea>
+              <input type="file" id="w-photo" accept="image/jpeg,image/png,image/webp" aria-label="Receipt photo">
+              <label for="w-photo" class="ghost-button small receipt-pick"><i data-i="receipt"></i>Choose receipt photo</label>
+              <p class="muted small" id="w-photo-status" role="status">JPEG, PNG or WebP. The photo is saved with your entry.</p>
+              <div id="w-photo-preview"></div>
+              <label for="w-receipt-text" class="field-label">Paste receipt text (optional with a photo)</label>
+              <textarea id="w-receipt-text" name="text" rows="5" maxlength="8000" aria-label="Receipt text" placeholder="KEDAI MAMAK ALI&#10;Nasi Lemak 7.50&#10;TOTAL 7.50"></textarea>
               <button class="ghost-button" type="submit"><i data-i="receipt"></i>Preview receipt</button>
             </form>
             <div id="w-receipt-out"></div>
@@ -233,28 +250,42 @@
           </details>
         </article>
 
-        <!-- Companion -->
-        <article class="view hidden" id="view-chat" data-icon="chat" data-title="Companion">
-          <p class="muted small row-between"><span id="c-status"></span><span class="usage-pill hidden" id="c-usage" title="AI replies left today"></span></p>
-          <div class="chat-bar">
-            <select id="c-session" aria-label="Chat session"></select>
-            <button class="ghost-button small" id="c-new" type="button" title="New chat"><i data-i="plus"></i>New</button>
-            <button class="ghost-button small" id="c-compress" type="button" title="Compress older messages into memory"><i data-i="sparkle"></i>Compress</button>
-          </div>
-          <p class="memory-banner hidden" id="c-memory"></p>
-          <details class="fold chat-memos" id="c-memos-fold">
-            <summary><i data-i="bookmark"></i>Memos</summary>
-            <ul class="memo-list" id="c-memo-list"></ul>
-            <form class="memo-form" id="c-memo-form" autocomplete="off">
-              <input name="memo" maxlength="160" placeholder="Remember: e.g. Payday on 28th" aria-label="Memo">
-              <button class="ghost-button small" type="submit"><i data-i="plus"></i>Add</button>
-            </form>
-          </details>
-          <div class="chat" id="c-log" aria-live="polite"></div>
+        <!-- Ask -->
+        <article class="view hidden" id="view-chat" data-icon="chat" data-title="Ask Your Ledger">
+          <section id="c-starters" aria-labelledby="c-start-title">
+            <div class="ask-guide-head">
+              <h3 id="c-start-title" tabindex="-1">What to ask</h3>
+              <button class="ghost-button small" id="c-history-open" type="button"><i data-i="history"></i>History</button>
+            </div>
+            <p id="c-guide-copy">Try asking about this month's food spending, your remaining budget, or payments due before payday.</p>
+            <div class="ask-starters">
+              <button type="button"><i data-i="pie"></i>Food this month</button>
+              <button type="button"><i data-i="wallet"></i>Budget left this month</button>
+              <button type="button"><i data-i="calendar"></i>Due before payday</button>
+            </div>
+          </section>
+          <div class="chat hidden" id="c-log" role="log" aria-label="Ledger answers"></div>
           <form class="chat-form" id="c-form" autocomplete="off">
-            <input name="message" maxlength="300" placeholder="Food this month? / lunch RM12.00" required aria-label="Message">
+            <input name="message" maxlength="300" placeholder="Ask about spending…" required aria-label="Question for your ledger">
             <button class="foil-button small icon-only" id="c-send" type="submit" aria-label="Send" title="Send"><i data-i="send"></i></button>
           </form>
+          <dialog class="payment-dialog" id="c-history" aria-labelledby="c-history-title">
+            <h3 id="c-history-title">History</h3>
+            <label class="field-label" for="c-session">Conversation</label>
+            <div class="chat-bar">
+              <select id="c-session" aria-label="Conversation"></select>
+              <button class="ghost-button small" id="c-new" type="button"><i data-i="plus"></i>New</button>
+            </div>
+            <details id="c-memos-fold">
+              <summary>Memos</summary>
+              <ul class="memo-list" id="c-memo-list"></ul>
+              <form class="memo-form" id="c-memo-form" autocomplete="off">
+                <input name="memo" maxlength="160" placeholder="Add a note" aria-label="Memo" required>
+                <button class="ghost-button small" type="submit">Add</button>
+              </form>
+            </details>
+            <form method="dialog"><button class="ghost-button small" type="submit">Done</button></form>
+          </dialog>
         </article>
 
         <!-- Me -->
@@ -277,18 +308,34 @@
           <p class="hand" id="m-ink"></p>
           <p class="muted small">Education, not advice.</p>
 
-          <section class="month-panel" aria-labelledby="m-title">
-            <header>
-              <h3 id="m-title">My month</h3>
-              <input id="m-month" type="month" aria-label="Reporting month">
-            </header>
-            <div class="month-tools">
-              <button class="ghost-button" id="m-report" type="button" title="Preview monthly report"><i data-i="report"></i>Report</button>
-              <button class="ghost-button" id="m-wrap" type="button" title="Preview Spend Wrap"><i data-i="sparkle"></i>Wrap</button>
-              <button class="ghost-button" id="m-csv" type="button" title="Export entries as CSV"><i data-i="download"></i>CSV</button>
-            </div>
-            <div id="m-report-out"></div>
-          </section>
+          <div class="report-periods">
+            <section class="period-panel week-panel" aria-labelledby="m-week-title">
+              <header>
+                <h3 id="m-week-title">My week</h3>
+                <input id="m-week" type="date" aria-label="Choose a day in the reporting week" aria-describedby="m-week-range">
+              </header>
+              <div class="month-tools">
+                <button class="ghost-button" id="m-week-report" type="button" title="Preview weekly report"><i data-i="report"></i>Report</button>
+                <button class="ghost-button" id="m-week-wrap" type="button" title="Preview weekly Spend Wrap"><i data-i="sparkle"></i>Wrap</button>
+                <button class="ghost-button" id="m-week-csv" type="button" title="Export weekly entries as CSV"><i data-i="download"></i>CSV</button>
+              </div>
+              <p class="small muted" id="m-week-range"></p>
+              <div id="m-week-out"></div>
+            </section>
+            <section class="period-panel month-panel" aria-labelledby="m-title">
+              <header>
+                <h3 id="m-title">My month</h3>
+                <input id="m-month" type="month" aria-label="Reporting month">
+              </header>
+              <div class="month-tools">
+                <button class="ghost-button" id="m-report" type="button" title="Preview monthly report"><i data-i="report"></i>Report</button>
+                <button class="ghost-button" id="m-wrap" type="button" title="Preview Spend Wrap"><i data-i="sparkle"></i>Wrap</button>
+                <button class="ghost-button" id="m-csv" type="button" title="Export entries as CSV"><i data-i="download"></i>CSV</button>
+              </div>
+              <p class="small muted" id="m-month-range"></p>
+              <div id="m-report-out"></div>
+            </section>
+          </div>
 
           <details class="fold">
             <summary><i data-i="tune"></i>Settings</summary>

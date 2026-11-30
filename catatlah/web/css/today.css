@@ -30,6 +30,29 @@
   #book #t-room-toggle:focus-visible { outline-color: #ffe797; }
 }
 #t-cats .category-empty { display: block; height: auto; color: var(--ink-2); line-height: 1.45; }
+#t-chart header { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin: 20px 0 6px; }
+#t-chart header .section { margin: 0; line-height: 1.45; }
+.chart-switch { display: flex; padding: 2px; background: var(--paper-2); border-radius: 999px; }
+.chart-switch button { padding: 0 12px; min-height: 44px; border: 0; border-radius: inherit; background: none; font-size: 13px; cursor: pointer; }
+.chart-switch [aria-pressed="true"] { color: var(--paper); background: var(--leather); }
+.chart-pie { width: min(100%, 150px); aspect-ratio: 1; margin: 8px auto 12px; border-radius: 50%; border: 1px solid var(--rule); }
+@property --pie-sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 360deg;
+}
+.pie-animated {
+  mask-image: conic-gradient(#000 0deg var(--pie-sweep), transparent var(--pie-sweep));
+  animation: pie-sweep .7s var(--settle);
+}
+@keyframes pie-sweep { from { --pie-sweep: 0deg; } }
+#t-cats .bar i { background: var(--category, var(--gold)); }
+#t-chart.is-pie #t-cats li:not(.category-empty) { grid-template-columns: 10px minmax(0,1fr) auto; height: auto; }
+.is-pie .bar { display: none; }
+.is-pie #t-cats li:not(.category-empty)::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--category); }
+@media (min-width: 560px) {
+  .is-pie .chart-body:has(.chart-pie:not(.hidden)) { display: grid; grid-template-columns: 160px minmax(0,1fr); gap: 18px; align-items: center; }
+}
 #t-recent li { grid-template-columns: minmax(0,1fr) auto; grid-auto-rows: auto; }
 #t-recent .desc, #t-recent .meta { overflow-wrap: anywhere; }
 #view-today .section { margin-top: 20px; }

@@ -314,8 +314,13 @@ public class LedgerApp {
 
     public ExpenseRecord newExpense(User user, long amountSen, LocalDate date, String description, String category,
                                     String source) {
+        return newExpense(user, amountSen, date, description, category, source, "");
+    }
+
+    public ExpenseRecord newExpense(User user, long amountSen, LocalDate date, String description, String category,
+                                    String source, String receiptPhoto) {
         return new ExpenseRecord(ledger.newId(), user.getUsername(), amountSen, date,
-                Sanitizer.clean(description, 60), Sanitizer.clean(category, 20), source);
+                Sanitizer.clean(description, 60), Sanitizer.clean(category, 20), source, receiptPhoto);
     }
 
     public IncomeRecord newIncome(User user, long amountSen, LocalDate date, String description, String from,

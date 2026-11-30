@@ -39,7 +39,7 @@ Sign up adds a row here (and an empty row in `profiles.txt`). Log in reads the r
 
 ## entries.txt
 
-`id|username|type|amountSen|category-or-from|description|date|source`
+`id|username|type|amountSen|category-or-from|description|date|source[|receipt-photo]`
 
 | Field | Meaning |
 |---|---|
@@ -47,10 +47,12 @@ Sign up adds a row here (and an empty row in `profiles.txt`). Log in reads the r
 | type | `EXPENSE` (an ExpenseRecord) or `INCOME` (an IncomeRecord) |
 | category-or-from | the category for an expense, who it came from for income |
 | source | how it was written: `manual`, `sentence`, `receipt`, `split`, `bnpl`, `companion` |
+| receipt-photo | only on a `receipt` expense that has one: the base64 JPEG the page sent, at most 224,000 characters and 1600 px a side. The field is left out when there is no picture, so older files still load. |
 
 ```
 E00001|aina|EXPENSE|900|Food|Kopi and kuih|2026-11-20|manual
 E00002|aina|INCOME|30000|Mum|Allowance|2026-11-20|manual
+E00003|aina|EXPENSE|1550|Food|Mamak receipt|2026-11-21|receipt|/9j/4AAQSkZJRgABAQ...
 ```
 
 ## profiles.txt

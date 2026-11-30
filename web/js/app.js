@@ -8,7 +8,7 @@ const CATEGORIES = ["Food", "Transport", "Shopping", "Bills", "Study", "Entertai
 const STUDENT_TABS = [
   ["today", "dashboard", "Today"], ["write", "edit", "Write"], ["ledger", "list", "Ledger"],
   ["owed", "group", "Owed"], ["decide", "cart", "Afford"], ["me", "person", "Me"],
-  ["chat", "chat", "Chat"],
+  ["chat", "chat", "Ask"],
 ];
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -18,8 +18,8 @@ let today = new Date().toISOString().slice(0, 10);
 let inkOn = true;
 try { inkOn = localStorage.getItem("catatlah-ink") !== "off"; } catch { /* private mode */ }
 let chatState = {
-  sessionId: "", sessions: [], messages: [], memos: [], memorySummary: "",
-  abort: null, streamId: "", stopPromise: null,
+  sessionId: "", sessions: [], messages: [], memos: [],
+  abort: null, streamId: "", loading: null,
 };
 
 // Helpers
@@ -109,7 +109,6 @@ function guard(fn) {
 const iconButton = (name, label, onClick, extra = {}) =>
   el("button", { class: "icon-button", type: "button", "aria-label": label, title: label, on: { click: onClick }, ...extra }, icon(name));
 
-const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 const ink = (node, text) => writeInk(node, text, { animate: inkOn });
 const clear = (node) => { node.replaceChildren(); return node; };
 
@@ -123,6 +122,7 @@ function entryRow(e, withActions, showDetails = true) {
     el("span", { class: "meta" }, `${e.date} · ${category}${details}`));
   if (withActions) {
     li.append(el("span", { class: "row-actions" },
+      e.hasPhoto ? iconButton("receipt", "View receipt photo", guard(event => viewReceiptPhoto(e, event.currentTarget))) : null,
       iconButton("edit", "Edit", () => editEntry(e)),
       iconButton("delete", "Delete", guard(() => deleteEntry(e, li)))));
   }
@@ -283,6 +283,7 @@ function moveNavPill(animate) {
 
 function go(id, remember = false) {
   if ($("#nav .active")?.dataset.view === id) return Promise.resolve();
+  if (id !== "chat" && $("#c-history").open) $("#c-history").close();
   if (remember) history.pushState(null, "", "#" + id);
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
   for (const t of document.querySelectorAll("#nav .tab")) {
@@ -297,13 +298,6 @@ function go(id, remember = false) {
   clear($("#page-title")).append(icon(view.dataset.icon), view.dataset.title);
   $("#page").scrollTop = 0;
   return Promise.resolve(loaders[id]()).catch((e) => { if (e.status !== 401) toast(e.message); });
-}
-
-function setUsage(ai) {
-  if (!ai) return;
-  const pill = $("#c-usage");
-  pill.classList.toggle("hidden", !ai.on);
-  if (ai.on) clear(pill).append(icon("sparkle"), ` ${ai.remaining}/${ai.limit} today`);
 }
 
 function wireBook() {
@@ -335,6 +329,9 @@ function wireBook() {
     $("#t-calculation").classList.toggle("hidden", !open);
   });
   wireLedger();
+  if (typeof globalThis.CSS?.registerProperty === "function") $("#t-pie").classList.add("pie-animated");
+  $("#t-chart").querySelectorAll("[data-chart]").forEach(button =>
+    button.addEventListener("click", () => showChart(button.dataset.chart)));
   wireWrite();
   wireDecide();
   wireOwed();
@@ -344,11 +341,23 @@ function wireBook() {
 
 // Today
 
+const categoryColors = ["#e99a08", "#009d68", "#e4385e", "#2563eb", "#7c3aed", "#ea6518", "#009ebc", "#bb318e"];
+let chartType = "bar";
+try { if (localStorage.getItem("catatlah-chart") === "pie") chartType = "pie"; } catch { /* private mode */ }
+
+function showChart(type) {
+  chartType = type;
+  try { localStorage.setItem("catatlah-chart", type); } catch { /* private mode */ }
+  $("#t-chart").classList.toggle("is-pie", type === "pie");
+  $("#t-pie").classList.toggle("hidden", type !== "pie" || !$("#t-pie").style.background);
+  $("#t-chart").querySelectorAll("[data-chart]").forEach(button =>
+    button.setAttribute("aria-pressed", String(button.dataset.chart === type)));
+}
+
 async function loadToday() {
   const revision = sessionRevision;
   const h = await api("/api/home");
   if (revision !== sessionRevision || $("#view-today").classList.contains("hidden")) return;
-  setUsage(h.ai);
   const shortfall = h.roomKnown && h.dailyRoom.sen < 0;
   $("#t-room-label").textContent = shortfall ? "Daily shortfall" : "Safe / day";
   $("#t-room").textContent = h.roomKnown ? h.dailyRoom.text.replace(/^-/, "") : "—";
@@ -396,12 +405,22 @@ async function loadToday() {
   $("#t-due").textContent = h.nextInstalment
     ? `${h.nextInstalment.provider} · ${h.nextInstalment.late ? "Overdue since" : "Due"} ${h.nextInstalment.due}` : "";
   $("#t-owed").textContent = h.owedToMe.text;
-  clear($("#t-cats")).append(...h.categories.map((c) => {
+  let share = 0;
+  const slices = [];
+  clear($("#t-cats")).append(...h.categories.map((c, index) => {
+    const color = categoryColors[CATEGORIES.indexOf(c.name)] || categoryColors[index % categoryColors.length];
+    const start = share;
+    share += 100 * c.amount.sen / h.monthSpent.sen;
+    slices.push(`${color} ${start}% ${index === h.categories.length - 1 ? 100 : share}%`);
     const fill = el("i", {});
-    fill.style.width = `${c.percent}%`;
-    return el("li", {}, el("span", {}, c.name), el("span", { class: "bar" }, fill),
+    fill.style.width = `${share - start}%`;
+    const row = el("li", {}, el("span", {}, c.name), el("span", { class: "bar", "aria-hidden": "true" }, fill),
       el("span", { class: "small" }, `${c.amount.text} · ${c.percent}%`));
+    row.style.setProperty("--category", color);
+    return row;
   }));
+  $("#t-pie").style.background = slices.length ? `conic-gradient(${slices.join(",")})` : "";
+  showChart(chartType);
   if (!h.categories.length) $("#t-cats").append(el("li", { class: "category-empty" }, "Your first expense this month will appear here."));
   clear($("#t-recent")).append(...h.recent.map(e => entryRow(e, false, false)));
   $("#t-empty").classList.toggle("hidden", h.recent.length > 0);
@@ -414,6 +433,8 @@ let ledgerTimer;
 let ledgerResults = null;
 
 function wireLedger() {
+  $("#l-category").append(...CATEGORIES.map(category => new Option(category)));
+  $("#l-category").addEventListener("change", loadLedger);
   $("#l-q").addEventListener("input", () => {
     ledgerRequest++;
     ledgerResults = null;
@@ -444,7 +465,9 @@ async function loadLedger() {
   ledgerResults = null;
   try {
     if (from && to && from > to) throw new Error("Choose an end date on or after the start date.");
-    const result = await api("/api/entries?" + new URLSearchParams({ q: $("#l-q").value, from, to }));
+    const result = await api("/api/entries?" + new URLSearchParams({
+      q: $("#l-q").value, category: $("#l-category").value, from, to,
+    }));
     if (request !== ledgerRequest) return;
     ledgerResults = result;
     renderLedger();
@@ -462,7 +485,7 @@ async function loadLedger() {
 function renderLedger() {
   if (!ledgerResults) return;
   const type = $("#l-type").value;
-  const filtered = Boolean(type || $("#l-q").value || $("#l-from").value || $("#l-to").value);
+  const filtered = Boolean(type || $("#l-q").value || $("#l-category").value || $("#l-from").value || $("#l-to").value);
   const byAmount = $("#l-sort").value === "amount";
   const rows = ledgerResults.entries.filter(e => !type || e.type === type);
   if (byAmount) rows.sort((a, b) => b.amount.sen - a.amount.sen);
@@ -527,15 +550,53 @@ async function addEntry(body) {
   }
 }
 
+async function viewReceiptPhoto(entry, opener) {
+  const { photo } = await api("/api/entries/photo?id=" + encodeURIComponent(entry.id));
+  const close = el("button", { type: "submit", class: "ghost-button small", autofocus: true }, "Done");
+  const dialog = el("dialog", { class: "payment-dialog receipt-dialog", "aria-label": "Receipt photo" },
+    el("h3", {}, entry.description),
+    el("img", { src: jpegUrl(photo), alt: `Receipt for ${entry.description}` }),
+    el("form", { method: "dialog" }, close));
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => { dialog.remove(); opener.focus(); }, { once: true });
+  dialog.showModal();
+}
+
 // Write
 
+const jpegUrl = photo => "data:image/jpeg;base64," + photo;
+
+async function prepareReceiptPhoto(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
+    throw new Error("Choose a JPEG, PNG or WebP image up to 20 MB.");
+  }
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { alpha: false });
+    const scale = Math.min(1, 1500 / Math.max(image.width, image.height));
+    for (const size of [scale, scale * .72, scale * .5]) {
+      canvas.width = Math.max(1, Math.round(image.width * size));
+      canvas.height = Math.max(1, Math.round(image.height * size));
+      context.fillStyle = "white";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL("image/jpeg", .76).split(",")[1];
+      if (photo && photo.length <= 224000) return photo;
+    }
+    throw new Error("The photo is too large. Crop it and try again.");
+  } finally {
+    image.close();
+  }
+}
+
 function wireWrite() {
-  function preview(id, result, path, show) {
+  function preview(id, result, load, show) {
     const form = $(id);
     const out = $(result);
     const status = text => el("p", { class: "muted small", role: "status" }, text);
     form.addEventListener("input", () => {
-      if ($("form, .thinking", out)) out.replaceChildren(status("Text changed. Preview it again."));
+      if ($("form, .thinking", out)) out.replaceChildren(status("Details changed. Preview them again."));
     });
     form.addEventListener("submit", async event => {
       event.preventDefault();
@@ -544,7 +605,7 @@ function wireWrite() {
       waiting.setAttribute("role", "status");
       out.replaceChildren(waiting);
       try {
-        const data = await api(path, formData(form));
+        const data = await load(form);
         if (waiting.isConnected) show(data);
       } catch (error) {
         if (waiting.isConnected && error.status !== 401) out.replaceChildren(status(error.message));
@@ -552,7 +613,7 @@ function wireWrite() {
     });
     return form;
   }
-  const sentence = preview("#w-sentence", "#w-draft", "/api/entries/parse", showDraft);
+  const sentence = preview("#w-sentence", "#w-draft", form => api("/api/entries/parse", formData(form)), showDraft);
   attachTypingNib(sentence.sentence, () => inkOn);
   document.querySelectorAll("[data-fill]").forEach((chip) => chip.addEventListener("click", () => {
     sentence.sentence.value = chip.dataset.fill;
@@ -572,7 +633,56 @@ function wireWrite() {
     syncEntryFields();
     toast(`✓ ${r.entry.description} ${r.entry.signed}`);
   }));
-  preview("#w-receipt", "#w-receipt-out", "/api/receipt", showReceipt);
+  const picker = $("#w-photo");
+  const status = $("#w-photo-status");
+  const thumbnail = $("#w-photo-preview");
+  const ready = status.textContent;
+  const upload = $("#w-receipt button[type=submit]");
+  let update = 0;
+  let photo = "";
+  function clearPhoto() {
+    update++;
+    photo = "";
+    status.textContent = ready;
+    upload.disabled = false;
+    clear(thumbnail);
+  }
+  picker.addEventListener("change", async () => {
+    clearPhoto();
+    const revision = update;
+    const file = picker.files[0];
+    if (!file) return;
+    upload.disabled = true;
+    status.textContent = "Preparing receipt photo…";
+    try {
+      const prepared = await prepareReceiptPhoto(file);
+      if (revision !== update) return;
+      photo = prepared;
+      status.textContent = "Photo ready. Preview the receipt to review or enter its details.";
+      thumbnail.append(el("img", { src: jpegUrl(photo), alt: "Selected receipt photo" }),
+        el("button", { type: "button", class: "inline-link", on: { click: () => {
+          picker.value = "";
+          clearPhoto();
+          picker.dispatchEvent(new Event("input", { bubbles: true }));
+        } } }, "Remove photo"));
+    } catch (error) {
+      if (revision !== update) return;
+      picker.value = "";
+      status.textContent = error instanceof DOMException ? "Could not open that image. Choose another photo." : error.message;
+    } finally {
+      if (revision === update) upload.disabled = false;
+    }
+  });
+  const receipt = preview("#w-receipt", "#w-receipt-out", async form => {
+    if (upload.disabled) throw new Error("Wait for the photo to finish preparing.");
+    const text = form.text.value.trim();
+    const attachment = photo;
+    if (!text && !attachment) throw new Error("Add a photo or paste receipt text first.");
+    const result = text ? await api("/api/receipt", { text })
+      : { total: { sen: 0 }, date: today, category: "Other", reasons: [], items: [] };
+    return { ...result, photo: attachment };
+  }, showReceipt);
+  receipt.addEventListener("reset", clearPhoto);
 }
 
 function showDraft(d) {
@@ -584,6 +694,7 @@ function showDraft(d) {
       el("input", { name: "amount", inputmode: "decimal", required: true, value: d.hasAmount ? d.amount.text.replace("RM ", "").replace(/,/g, "") : "" })),
     el("label", { class: "field wide" }, el("span", { class: "field-label" }, "Description"),
       el("input", { name: "description", maxlength: "60", required: true, value: d.description })),
+    d.from ? el("input", { type: "hidden", name: "from", value: d.from }) : null,
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Category"), categorySelect("category", d.category)),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Date"), el("input", { name: "date", type: "date", value: d.date })),
     el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
@@ -594,10 +705,13 @@ function showDraft(d) {
   if (words) ink(words, d.question);
 }
 
-function wirePreviewSave(form, card, source) {
+function wirePreviewSave(form, card, source, photo) {
   form.addEventListener("submit", guard(async () => {
     const body = formData(form);
-    if (source === "receipt") body.type = "expense";
+    if (source === "receipt") {
+      body.type = "expense";
+      if (photo) body.photo = photo;
+    }
     const { entry } = await addEntry({ ...body, source });
     if (!card.isConnected) {
       toast(`Entry saved · ${entry.description}`);
@@ -623,12 +737,13 @@ function showReceipt(r) {
     el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
   const card = el("div", { class: `card v-${cls}` },
     el("div", { class: "verdict" }, el("span", { class: "badge" },
-      cls === "SAFE" ? "Receipt checked" : cls === "OVER_BUDGET" ? "Possible duplicate" : "Check receipt details"), icon("receipt")),
-    el("ul", { class: "reasons" }, r.reasons.map((x) => el("li", {}, x))),
+      cls === "SAFE" ? "Receipt checked" : cls === "OVER_BUDGET" ? "Possible duplicate"
+        : r.verdict ? "Check receipt details" : "Review receipt"), icon("receipt")),
+    r.reasons.length ? el("ul", { class: "reasons" }, r.reasons.map((x) => el("li", {}, x))) : null,
     r.items.length ? el("p", { class: "numbers" }, r.items.map((i) => `${i.name} ${i.amount.text}`).join(" · ")
       + (r.tax.sen ? ` · tax ${r.tax.text}` : "")) : null,
-    form);
-  wirePreviewSave(form, card, "receipt");
+    r.photo ? el("p", { class: "small muted" }, "Receipt photo attached") : null, form);
+  wirePreviewSave(form, card, "receipt", r.photo);
   clear($("#w-receipt-out")).append(card);
 }
 
@@ -656,7 +771,6 @@ function wireDecide() {
     try {
       const v = await api("/api/afford", formData(afford));
       if (!waiting.isConnected) return;
-      setUsage(v.ai);
       const words = el("p", { class: "hand verdict-words" });
       verdict.replaceChildren(el("div", { class: `card v-${v.verdict}` },
         el("div", { class: "verdict" }, el("span", { class: "badge" }, purchaseLabels[v.verdict]), el("span", {}, v.item, " · ", v.cost.text)),
@@ -850,8 +964,8 @@ async function loadOwed() {
 
 function reminder(x) {
   const box = clear($("#o-reminder"));
-  const langSel = el("select", {}, el("option", { value: "en" }, "English"),
-    el("option", { value: "ms" }, "Bahasa Melayu"));
+  const langSel = el("select", {}, el("option", { value: "en" }, "English"), el("option", { value: "ms" }, "Bahasa Melayu"),
+    el("option", { value: "zh" }, "Chinese"));
   const text = el("p", { class: "copy-text" });
   const note = el("p", { class: "muted small" });
   const card = el("div", { class: "card" }, el("h4", {}, icon("bell"), ` ${x.debtor}`),
@@ -876,357 +990,306 @@ function reminder(x) {
   draft().catch((e) => toast(e.message));
 }
 
-// Companion
+// Ask
 
-function parseProposals(raw) {
+function proposals(raw) {
   if (Array.isArray(raw)) return raw;
-  if (!raw) return [];
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const value = JSON.parse(raw);
+    return Array.isArray(value) ? value : [];
   } catch {
     return [];
   }
 }
 
-function hydrateChat(data) {
-  chatState.sessionId = data.active ? data.active.id : "";
-  chatState.sessions = Array.isArray(data.sessions) ? data.sessions : [];
-  chatState.messages = (Array.isArray(data.messages) ? data.messages : []).map((m) => ({
-    ...m,
-    proposals: parseProposals(m.proposals ?? m.proposalsJson),
-  }));
-  chatState.memos = Array.isArray(data.memos) ? data.memos : [];
-  chatState.memorySummary = data.active && data.active.memorySummary ? data.active.memorySummary : "";
-  if (data.ai) setUsage(data.ai);
-  renderSessionControls();
-  renderChatLog();
+function scrollAnswer(node) {
+  if (node && !$("#view-chat").classList.contains("hidden")) node.scrollIntoView({ block: "nearest" });
 }
 
-function renderSessionControls() {
-  const sel = $("#c-session");
-  if (sel) {
-    clear(sel).append(...chatState.sessions.map((s) =>
-      el("option", { value: s.id, selected: s.id === chatState.sessionId }, s.title || "Chat")));
-  }
-  const memBanner = $("#c-memory");
-  if (memBanner) {
-    memBanner.textContent = chatState.memorySummary ? `Memory: ${chatState.memorySummary}` : "";
-    memBanner.classList.toggle("hidden", !chatState.memorySummary);
-  }
-  const memoList = $("#c-memo-list");
-  if (memoList) {
-    clear(memoList).append(...chatState.memos.map((m) =>
-      el("li", {},
-        el("span", {}, m.memo),
-        iconButton("delete", "Delete memo", guard(async () => {
-          const r = await api("/api/chat/memos", { action: "delete", id: m.id, sessionId: chatState.sessionId });
-          chatState.memos = Array.isArray(r.memos) ? r.memos : [];
-          renderSessionControls();
-        })))));
+function syncAskLog() {
+  $("#c-log").classList.toggle("hidden", chatState.messages.length === 0);
+}
+
+async function openRelated(chapter, selector) {
+  await go(chapter, true);
+  const target = $(selector);
+  if (target && !target.closest(".view").classList.contains("hidden")) {
+    if (!target.matches("input, select")) target.tabIndex = -1;
+    target.focus();
   }
 }
 
-function setStreamingUi(on) {
-  const btn = $("#c-send");
-  const form = $("#c-form");
-  if (!btn || !form) return;
-  form.noValidate = on;
-  if (on) {
-    btn.type = "button";
-    btn.classList.add("c-stop");
-    btn.setAttribute("aria-label", "Stop");
-    btn.title = "Stop generation";
-    clear(btn).append(icon("stop"));
-    form.message.disabled = true;
+function askAction(label, click) {
+  return el("button", { type: "button", class: "ask-action", on: { click: guard(click) } }, label, icon("arrow"));
+}
+
+function ledgerCard(message) {
+  let detail;
+  try { detail = JSON.parse(message.note); } catch { return null; }
+  if (!detail || !detail.action) return null;
+  const date = value => new Date(value + "T00:00:00").toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" });
+  let range = "";
+  let action;
+  if (detail.action === "entries") {
+    range = date(detail.to);
+    if (detail.from !== detail.to) {
+      range = detail.from.slice(0, 7) === detail.to.slice(0, 7)
+        ? Number(detail.from.slice(-2)) + "–" + range : date(detail.from) + " – " + range;
+    }
+    action = askAction("View entries", () => {
+      $("#l-form").reset();
+      $("#l-from").value = detail.from;
+      $("#l-to").value = detail.to;
+      $("#l-category").value = detail.category;
+      $("#l-type").value = "EXPENSE";
+      return openRelated("ledger", "#l-totals");
+    });
+  } else if (detail.action === "instalments") {
+    range = "Through " + date(detail.to);
+    action = askAction("View instalments", () => openRelated("owed", "#b-summary"));
   } else {
-    btn.type = "submit";
-    btn.classList.remove("c-stop");
-    btn.setAttribute("aria-label", "Send");
-    btn.title = "Send";
-    clear(btn).append(icon("send"));
-    form.message.disabled = false;
+    const budget = detail.action === "budget";
+    action = askAction(budget ? "Set budget" : "Set payday", () => openRelated("me", budget
+      ? "#m-form [name=budget]" : "#m-form [name=payday]"));
   }
+  return el("div", { class: "bubble answer" },
+    el("strong", { class: "ask-metric" }, message.content),
+    el("p", { class: "ask-detail" }, detail.detail, range ? " · " + range : ""),
+    action);
 }
 
-function makeRegenRow() {
-  return el("div", { class: "regen-row" },
-    el("button", { class: "regen-btn", type: "button", on: { click: () => regenerateLast() } },
-      icon("refresh"), "Regenerate"));
+function reviewProposal(p) {
+  if (p.kind === "ADD_EXPENSE" || p.kind === "ADD_INCOME") {
+    const capture = $("#w-sentence");
+    if ((capture.sentence.value || $("#w-draft form")) && !confirm("Replace the current Write draft?")) return;
+    capture.reset();
+    capture.dispatchEvent(new Event("input"));
+    showDraft({
+      type: p.kind === "ADD_INCOME" ? "income" : "expense", hasAmount: true, amount: { text: p.amount },
+      description: p.text, category: p.extra, date: p.date, from: p.kind === "ADD_INCOME" ? p.extra : "",
+    });
+    return openRelated("write", "#w-draft [name=description]");
+  }
+  if (p.kind === "ADD_OWED") {
+    const form = $("#o-add");
+    form.closest("details").open = true;
+    form.debtor.value = p.text;
+    form.amount.value = p.amount;
+    form.item.value = p.extra;
+    form.due.value = p.date;
+    return openRelated("owed", "#o-add [name=debtor]");
+  }
+  return openRelated("me", "#m-form [name=cash]").then(() => {
+    $("#m-form").cash.value = p.amount;
+    $("#m-form").cash.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
-function attachRegenToLastBubble() {
-  document.querySelectorAll("#c-log .regen-row").forEach((n) => n.remove());
-  const bubbles = $("#c-log").querySelectorAll(".bubble.ai");
-  const last = bubbles[bubbles.length - 1];
-  if (last) last.append(makeRegenRow());
-}
-
-function buildAiBubble(source, content, status, note) {
-  const isAi = source === "AI";
-  const who = el("span", { class: "who" }, icon(isAi ? "sparkle" : "edit"), isAi ? " AI" : " BOOK");
-  const words = el("span", { class: "ai-text" }, content || "");
-  const bubble = el("div", { class: "bubble ai" }, who, words);
-  if (status === "stopped") words.append(el("span", { class: "stopped-tag" }, "Stopped"));
-  if (note) bubble.append(el("span", { class: "note" }, cap(note)));
+function answerBubble(message) {
+  if (message.source === "LEDGER" && message.status === "done") {
+    const card = ledgerCard(message);
+    if (card) return card;
+  }
+  const suggestions = proposals(message.proposals ?? message.proposalsJson);
+  const bubble = el("div", { class: "bubble answer" });
+  const needsGuide = message.status === "done" && message.source === "FALLBACK"
+    && (message.note === "ASK_GUIDE" || message.content === $("#c-guide-copy").textContent);
+  if (needsGuide) {
+    bubble.append(el("p", { class: "answer-text" }, "Try one of the suggested questions."),
+      askAction("View suggestions", () => {
+        $("#c-starters").scrollIntoView({ block: "start" });
+        $("#c-start-title").focus({ preventScroll: true });
+      }));
+  } else if (message.content && (!suggestions.length || message.source === "AI")) {
+    bubble.append(el("p", { class: "answer-text" }, message.content));
+  }
+  if (message.status === "stopped") bubble.append(el("p", { class: "ask-detail" }, "Answer stopped."));
+  for (const p of suggestions) {
+    const entry = p.kind === "ADD_EXPENSE" || p.kind === "ADD_INCOME";
+    const label = entry ? "Review in Write" : p.kind === "ADD_OWED" ? "Review in Owed" : "Review in Me";
+    bubble.append(el("div", { class: "ask-proposal" },
+      el("strong", {}, entry ? p.text + " · RM " + p.amount : p.summary),
+      entry ? el("p", { class: "ask-detail" }, p.kind === "ADD_INCOME" ? "Income" : p.extra, " · ", p.date) : null,
+      askAction(label, () => reviewProposal(p))));
+  }
   return bubble;
 }
 
-function renderChatLog() {
-  const log = $("#c-log");
-  if (!chatState.messages.length) {
-    const hello = el("span", {});
-    clear(log).append(el("div", { class: "bubble ai" }, el("span", { class: "who" }, icon("edit"), " BOOK"), hello));
-    ink(hello, `Hi ${me.username}. Spent anything today?`);
+function renderSessionControls() {
+  clear($("#c-session")).append(...chatState.sessions.map(s =>
+    el("option", { value: s.id, selected: s.id === chatState.sessionId }, s.title || "Conversation")));
+  const memos = chatState.memos.map(m => el("li", {}, el("span", {}, m.memo),
+    iconButton("delete", "Delete memo", guard(async () => {
+      const data = await api("/api/chat/memos", { action: "delete", id: m.id, sessionId: chatState.sessionId });
+      chatState.memos = data.memos;
+      renderSessionControls();
+    }))));
+  clear($("#c-memo-list")).append(...memos);
+}
+
+function hydrateChat(data) {
+  chatState.sessionId = data.active.id;
+  chatState.sessions = data.sessions;
+  chatState.messages = data.messages;
+  chatState.memos = data.memos;
+  renderSessionControls();
+  const log = clear($("#c-log"));
+  log.append(...chatState.messages.map(m => m.role === "user"
+    ? el("div", { class: "bubble user" }, m.content) : answerBubble(m)));
+  syncAskLog();
+}
+
+function fetchConversation() {
+  const query = chatState.sessionId ? "?sessionId=" + encodeURIComponent(chatState.sessionId) : "";
+  return api("/api/chat/sessions" + query);
+}
+
+function loadChat() {
+  if (chatState.abort) return;
+  if (!chatState.loading) {
+    chatState.loading = fetchConversation().then(hydrateChat).finally(() => { chatState.loading = null; });
+  }
+  return chatState.loading;
+}
+
+function streamingUi(on) {
+  const send = $("#c-send");
+  send.type = on ? "button" : "submit";
+  send.classList.toggle("c-stop", on);
+  send.setAttribute("aria-label", on ? "Stop" : "Send");
+  send.title = on ? "Stop answer" : "Send";
+  clear(send).append(icon(on ? "stop" : "send"));
+  $("#c-history-open").disabled = on;
+  for (const starter of document.querySelectorAll(".ask-starters button")) starter.disabled = on;
+  $("#c-log").setAttribute("aria-busy", String(on));
+}
+
+async function retryQuestion(message, cutoff) {
+  const saved = await fetchConversation();
+  hydrateChat(saved);
+  const last = saved.messages.at(-1), previous = saved.messages.at(-2);
+  if (last?.role === "assistant" && previous?.content === message && previous.seq > cutoff) {
+    scrollAnswer($("#c-log").lastElementChild);
     return;
   }
-  clear(log);
-  for (const m of chatState.messages) {
-    if (m.role === "user") {
-      log.append(el("div", { class: "bubble user" }, m.content));
-    } else {
-      log.append(buildAiBubble(m.source || "BOOK", m.content, m.status, m.note));
-      for (const p of parseProposals(m.proposals)) log.append(proposalCard(p));
-    }
-  }
-  if (chatState.messages[chatState.messages.length - 1]?.role === "assistant") {
-    attachRegenToLastBubble();
-  }
-  if (log.lastElementChild) log.lastElementChild.scrollIntoView({ block: "end" });
+  await sendQuestion(message, last?.role === "user" && last.content === message && last.seq > cutoff);
 }
 
-function stopChatStream() {
-  const streamId = chatState.streamId;
-  const ctrl = chatState.abort;
-  if (streamId) {
-    chatState.stopPromise = api("/api/companion/stop", { streamId }).catch(() => {});
-  }
-  if (ctrl) ctrl.abort();
-}
-
-async function sendChatStream(message, reuseLastUser) {
+async function sendQuestion(message, reuse = false) {
+  await chatState.loading;
   if (chatState.abort) return;
+  const cutoff = chatState.messages.at(reuse ? -2 : -1)?.seq || 0;
   const log = $("#c-log");
-  if (!chatState.messages.length) clear(log);
-  document.querySelectorAll("#c-log .regen-row").forEach((n) => n.remove());
-  if (!reuseLastUser) {
-    chatState.messages.push({ role: "user", content: message, status: "done", proposals: [] });
+  $(".ask-error", log)?.remove();
+  if (!reuse) {
+    chatState.messages.push({ role: "user", content: message });
     log.append(el("div", { class: "bubble user" }, message));
   }
-
-  const who = el("span", { class: "who" }, icon("sparkle"), " AI");
-  const textNode = document.createTextNode("");
-  const cursor = el("span", { class: "stream-cursor", "aria-hidden": "true" });
-  const words = el("span", { class: "ai-text" }, textNode, cursor);
-  const bubble = el("div", { class: "bubble ai" }, who, words);
-  log.append(bubble);
-  bubble.scrollIntoView({ behavior: "smooth", block: "end" });
+  syncAskLog();
+  const words = el("p", { class: "answer-text" }, "Checking…");
+  const waiting = el("div", { class: "bubble answer" }, words);
+  log.append(waiting);
+  scrollAnswer(waiting);
 
   const ctrl = new AbortController();
   chatState.abort = ctrl;
-  chatState.streamId = "";
-  setStreamingUi(true);
-
+  streamingUi(true);
+  let final;
   let partial = "";
-  let finalized = false;
-  const finishStopped = (ev) => {
-    if (finalized) return;
-    finalized = true;
-    cursor.remove();
-    const text = (ev && ev.text) ? ev.text : (partial.trim() ? partial : "(stopped)");
-    textNode.nodeValue = text;
-    words.append(el("span", { class: "stopped-tag" }, "Stopped"));
-    if (ev && ev.ai) setUsage(ev.ai);
-    chatState.messages.push({
-      seq: ev ? ev.seq : 0, role: "assistant", content: text,
-      status: "stopped", source: (ev && ev.source) || "AI", note: "", proposals: [],
-    });
-    attachRegenToLastBubble();
-    bubble.scrollIntoView({ behavior: "smooth", block: "end" });
-  };
-
-  try {
-    const res = await fetch("/api/companion/stream", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: chatState.sessionId || "", message, reuseLastUser: !!reuseLastUser }),
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      let msg = `Request failed (${res.status})`;
-      try { const d = await res.json(); if (d && d.error) msg = d.error; } catch { /* ignore */ }
-      if (res.status === 401) showCover();
-      throw new Error(msg);
+  function readEvent(line) {
+    if (!line.trim()) return;
+    const event = JSON.parse(line);
+    if (event.type === "start") {
+      chatState.sessionId = event.sessionId;
+      chatState.streamId = event.streamId;
+    } else if (event.type === "delta") {
+      partial += event.text;
+      words.textContent = partial;
+    } else if (event.type === "done" || event.type === "stopped") {
+      final = { ...event, role: "assistant", status: event.type, content: event.text || partial };
     }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = "";
-    const handleEvent = (line) => {
-      if (!line.trim()) return;
-      let ev;
-      try { ev = JSON.parse(line); } catch { return; }
-      if (ev.type === "start") {
-        if (ev.sessionId) chatState.sessionId = ev.sessionId;
-        chatState.streamId = ev.streamId || "";
-      } else if (ev.type === "delta") {
-        partial += ev.text || "";
-        textNode.nodeValue = partial;
-        bubble.scrollIntoView({ block: "end" });
-      } else if (ev.type === "stopped") {
-        finishStopped(ev);
-      } else if (ev.type === "done") {
-        finalized = true;
-        cursor.remove();
-        const finalText = ev.text || partial;
-        textNode.nodeValue = finalText;
-        const isAi = (ev.source || "AI") === "AI";
-        clear(who).append(icon(isAi ? "sparkle" : "edit"), isAi ? " AI" : " BOOK");
-        if (ev.note) bubble.append(el("span", { class: "note" }, cap(ev.note)));
-        if (ev.ai) setUsage(ev.ai);
-        const props = parseProposals(ev.proposals);
-        for (const p of props) log.append(proposalCard(p));
-        chatState.messages.push({
-          seq: ev.seq || 0, role: "assistant", content: finalText,
-          status: "done", source: ev.source || "BOOK", note: ev.note || "", proposals: props,
-        });
-        attachRegenToLastBubble();
-        if (ev.compressed) {
-          chatState.memorySummary = ev.memorySummary || chatState.memorySummary;
-          toast("Older messages compressed into memory ✓");
-          renderSessionControls();
-        } else if (!chatState.sessions.some((s) => s.id === chatState.sessionId)) {
-          api(`/api/chat/sessions?sessionId=${encodeURIComponent(chatState.sessionId)}`)
-            .then((d) => {
-              chatState.sessions = d.sessions || chatState.sessions;
-              chatState.memos = d.memos || chatState.memos;
-              renderSessionControls();
-            }).catch(() => {});
-        }
-        log.lastElementChild.scrollIntoView({ behavior: "smooth", block: "end" });
-      }
-    };
+  }
+  try {
+    const response = await fetch("/api/companion/stream", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal,
+      body: JSON.stringify({ sessionId: chatState.sessionId, message, reuseLastUser: reuse }),
+    });
+    if (response.status === 401) return showCover();
+    if (!response.ok) throw new Error("The ledger could not answer.");
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
     while (true) {
       const { value, done } = await reader.read();
-      if (value) {
-        buf += decoder.decode(value, { stream: !done });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const line of lines) handleEvent(line);
-      }
-      if (done) {
-        buf += decoder.decode();
-        if (buf.trim()) handleEvent(buf);
-        break;
-      }
+      if (done) break;
+      const lines = (buffer + value).split("\n");
+      buffer = lines.pop();
+      for (const line of lines) readEvent(line);
     }
-    if (!finalized) finishStopped(null);
-  } catch (e) {
-    if (e && e.name === "AbortError") {
-      finishStopped(null);
-    } else {
-      cursor.remove();
-      bubble.remove();
-      toast(e.message || "Chat error");
+    readEvent(buffer);
+    if (!final) throw new Error("The answer was interrupted.");
+  } catch (error) {
+    if (ctrl.signal.aborted) final = { role: "assistant", status: "stopped", content: partial };
+    else {
+      waiting.classList.add("ask-error");
+      words.textContent = error instanceof TypeError ? "Could not reach the ledger." : "The answer could not be completed.";
+      waiting.append(askAction("Try again", () => retryQuestion(message, cutoff)));
     }
   } finally {
     chatState.abort = null;
     chatState.streamId = "";
-    setStreamingUi(false);
-  }
-}
-
-async function regenerateLast() {
-  if (chatState.abort) return;
-  if (chatState.stopPromise) {
-    await chatState.stopPromise;
-    chatState.stopPromise = null;
-  }
-  try {
-    const r = await api("/api/companion/regenerate", { sessionId: chatState.sessionId });
-    if (chatState.messages.length && chatState.messages[chatState.messages.length - 1].role === "assistant") {
-      chatState.messages.pop();
+    if (final) {
+      chatState.messages.push(final);
+      const answer = answerBubble(final);
+      waiting.replaceWith(answer);
+      scrollAnswer(answer);
     }
-    const log = $("#c-log");
-    while (log.lastElementChild && !log.lastElementChild.classList.contains("user")) {
-      log.lastElementChild.remove();
-    }
-    await sendChatStream(r.prompt, true);
-  } catch (e) {
-    if (e.status !== 401) toast(e.message);
+    streamingUi(false);
   }
 }
 
 function wireChat() {
-  $("#c-form").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (chatState.abort) {
-      stopChatStream();
-      return;
-    }
-    const form = ev.currentTarget;
+  const form = $("#c-form");
+  const dialog = $("#c-history");
+  dialog.addEventListener("close", () => {
+    if (!$("#view-chat").classList.contains("hidden")) $("#c-history-open").focus();
+  });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (chatState.abort) return;
     const message = form.message.value.trim();
     if (!message) return;
+    sendQuestion(message).catch(error => { if (error.status !== 401) toast(error.message); });
     form.reset();
-    await sendChatStream(message, false);
   });
   $("#c-send").addEventListener("click", () => {
-    if ($("#c-send").classList.contains("c-stop")) stopChatStream();
+    const ctrl = chatState.abort;
+    if (!ctrl) return;
+    if (chatState.streamId) api("/api/companion/stop", { streamId: chatState.streamId }).catch(() => {});
+    ctrl.abort();
   });
-  $("#c-session").addEventListener("change", guard(async (ev) => {
-    hydrateChat(await api("/api/chat/sessions", { sessionId: ev.currentTarget.value }));
+  $(".ask-starters").querySelectorAll("button").forEach(button =>
+    button.addEventListener("click", guard(() => sendQuestion(button.textContent.trim()))));
+  $("#c-history-open").addEventListener("click", guard(async () => {
+    await loadChat();
+    if (!$("#view-chat").classList.contains("hidden")) dialog.showModal();
+  }));
+  $("#c-session").addEventListener("change", guard(async event => {
+    hydrateChat(await api("/api/chat/sessions", { sessionId: event.currentTarget.value }));
+    dialog.close();
   }));
   $("#c-new").addEventListener("click", guard(async () => {
-    hydrateChat(await api("/api/chat/sessions", { action: "new", title: "" }));
-    $("#c-form").message.focus();
+    hydrateChat(await api("/api/chat/sessions", { action: "new" }));
+    dialog.close();
   }));
-  $("#c-compress").addEventListener("click", guard(async () => {
-    const r = await api("/api/chat/compress", { sessionId: chatState.sessionId });
-    if (r.compressed) {
-      toast(`Compressed ${r.compressedCount} messages ✓`);
-      hydrateChat(await api(`/api/chat/sessions?sessionId=${encodeURIComponent(chatState.sessionId)}`));
-    } else {
-      toast(r.message || "Nothing to compress yet.");
-    }
-  }));
-  $("#c-memo-form").addEventListener("submit", guard(async (ev) => {
-    const form = ev.currentTarget;
-    const memo = form.memo.value.trim();
+  $("#c-memo-form").addEventListener("submit", guard(async event => {
+    const memoForm = event.currentTarget;
+    const memo = memoForm.memo.value.trim();
     if (!memo) return;
-    const r = await api("/api/chat/memos", { action: "add", sessionId: chatState.sessionId, memo });
-    form.reset();
-    chatState.memos = Array.isArray(r.memos) ? r.memos : [];
+    const data = await api("/api/chat/memos", { action: "add", sessionId: chatState.sessionId, memo });
+    memoForm.reset();
+    chatState.memos = data.memos;
     renderSessionControls();
-    toast("Memo saved ✓");
   }));
-}
-
-function proposalCard(p) {
-  const card = el("div", { class: "card proposal" }, el("h4", {}, icon("sparkle"), " Suggested"), el("p", {}, p.summary));
-  const done = (msg) => card.replaceChildren(el("p", { class: "hand" }, msg));
-  card.append(el("div", { class: "btns" },
-    el("button", { class: "foil-button small", type: "button", on: { click: guard(async () => {
-      if (p.kind === "ADD_EXPENSE" || p.kind === "ADD_INCOME") {
-        const r = await addEntry({ type: p.kind === "ADD_EXPENSE" ? "expense" : "income", amount: p.amount, description: p.text,
-          category: p.extra, from: p.extra, date: p.date, source: "companion" });
-        done(`✓ ${r.entry.description} ${r.entry.signed}`);
-      } else if (p.kind === "ADD_OWED") {
-        const r = await api("/api/owed", { debtor: p.text, amount: p.amount, item: p.extra, due: p.date });
-        done(`✓ ${r.id}`);
-      } else {
-        await api("/api/profile", { cash: p.amount });
-        done(`✓ Cash RM ${p.amount}`);
-      }
-    }) } }, icon("check"), "Yes"),
-    el("button", { class: "ghost-button small", type: "button", on: { click: () => done("Skipped") } }, icon("close"), "Skip")));
-  return card;
-}
-
-async function loadChat() {
-  const s = await api("/api/status");
-  clear($("#c-status")).append(icon(s.ai.on ? "sparkle" : "chat"), " Ask, or say “lunch RM12.00”");
-  const q = chatState.sessionId ? `?sessionId=${encodeURIComponent(chatState.sessionId)}` : "";
-  hydrateChat(await api(`/api/chat/sessions${q}`));
 }
 
 // Me
@@ -1291,48 +1354,73 @@ function wireMe() {
     form.reset();
     toast("Password changed ✓");
   }));
-  const monthField = $("#m-month");
-  const preview = $("#m-report-out");
-  const selectedMonth = () => monthField.value || today.slice(0, 7);
+  wirePeriod("week");
+  wirePeriod("month");
+}
+
+function weekOf(value) {
+  const day = new Date(value + "T00:00:00Z");
+  day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
+  return day.toISOString().slice(0, 10);
+}
+
+function updatePeriodRange(period, value) {
+  const weekly = period === "week";
+  const from = new Date((weekly ? value : value + "-01") + "T00:00:00Z");
+  const to = new Date(from);
+  if (weekly) to.setUTCDate(to.getUTCDate() + 6);
+  else to.setUTCMonth(to.getUTCMonth() + 1, 0);
+  const format = new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  $("#m-" + period + "-range").textContent = format.formatRange(from, to);
+}
+
+function wirePeriod(period) {
+  const weekly = period === "week";
+  const prefix = weekly ? "#m-week-" : "#m-";
+  const field = $("#m-" + period);
+  const preview = weekly ? $("#m-week-out") : $("#m-report-out");
+  const selected = () => weekly ? weekOf(field.value || today) : field.value || today.slice(0, 7);
+  const query = value => new URLSearchParams({ [period]: value });
   let previewRevision = 0;
-  monthField.addEventListener("input", () => {
+  field.addEventListener("input", () => {
     previewRevision++;
     clear(preview);
+    updatePeriodRange(period, selected());
   });
-  const report = (kind) => guard(async () => {
-    const revision = ++previewRevision;
-    const label = kind === "wrap" ? "Spend Wrap" : "Monthly report";
-    clear(preview).append(thinking("Preparing preview…"));
-    try {
-      const r = await api(`/api/${kind}`, { month: selectedMonth() });
-      if (revision !== previewRevision || !me) return;
-      const dlName = `${me.username}-${kind === "wrap" ? "spendwrap" : "report"}-${r.month}.txt`;
-      const dlHref = `/api/report/download?kind=${encodeURIComponent(kind)}&month=${encodeURIComponent(r.month)}`;
-      clear(preview).append(
-        el("pre", { class: "paper" }, r.text),
-        el("div", { class: "report-actions" },
-          el("p", { class: "saved-to" }, icon("report"), `${label} · ${r.month}`),
-          el("a", { class: "foil-button small", href: dlHref, download: dlName }, icon("download"), "Download .txt")));
-    } catch (error) {
-      if (revision !== previewRevision) return;
-      clear(preview);
-      throw error;
-    }
-  });
-  $("#m-csv").addEventListener("click", guard(async () => {
-    const month = selectedMonth();
-    const res = await fetch(`/api/export?month=${encodeURIComponent(month)}`, { credentials: "same-origin" });
-    if (!res.ok) {
-      throw new Error("Could not export that month.");
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    el("a", { href: url, download: `catatlah-${month}.csv` }).click();
+  if (weekly) field.addEventListener("change", () => { if (field.value) field.value = selected(); });
+
+  for (const kind of ["report", "wrap"]) {
+    $(prefix + kind).addEventListener("click", guard(async () => {
+      const revision = ++previewRevision;
+      clear(preview).append(thinking("Preparing preview…"));
+      try {
+        const r = await api(`/api/${kind}`, { [period]: selected() });
+        if (revision !== previewRevision || !me) return;
+        const key = r[period];
+        const label = kind === "wrap" ? "Spend Wrap" : weekly ? "Weekly report" : "Monthly report";
+        const href = new URLSearchParams({ kind, [period]: key });
+        clear(preview).append(
+          el("pre", { class: "paper", tabindex: "0", "aria-label": label }, r.text),
+          el("div", { class: "report-actions" },
+            el("p", { class: "saved-to" }, icon("report"), `${label} · ${key}`),
+            el("a", { class: "foil-button small", href: "/api/report/download?" + href,
+              download: r.file.split("/").pop() }, icon("download"), "Download .txt")));
+      } catch (error) {
+        if (revision !== previewRevision) return;
+        clear(preview);
+        throw error;
+      }
+    }));
+  }
+  $(prefix + "csv").addEventListener("click", guard(async () => {
+    const value = selected();
+    const res = await fetch("/api/export?" + query(value), { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`Could not export that ${period}.`);
+    const url = URL.createObjectURL(await res.blob());
+    el("a", { href: url, download: `catatlah-${weekly ? "week-" : ""}${value}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast("CSV downloaded ✓");
   }));
-  $("#m-report").addEventListener("click", report("report"));
-  $("#m-wrap").addEventListener("click", report("wrap"));
 }
 
 function fillProfile(p) {
@@ -1345,7 +1433,6 @@ function fillProfile(p) {
     : "Off — a password is enough.";
   $("#m-2fa-start").classList.toggle("hidden", !!p.twoFactor);
   $("#m-2fa-off-box").classList.toggle("hidden", !p.twoFactor);
-  setUsage(p.ai);
 }
 
 async function loadFirstInk() {
@@ -1385,6 +1472,10 @@ async function loadActivity() {
 
 async function loadMe() {
   if (!$("#m-month").value) $("#m-month").value = today.slice(0, 7);
+  $("#m-week").max = today;
+  if (!$("#m-week").value) $("#m-week").value = weekOf(today);
+  updatePeriodRange("week", weekOf($("#m-week").value));
+  updatePeriodRange("month", $("#m-month").value);
   const revision = profileRevision;
   const profile = api("/api/profile").then(p => {
     if (revision === profileRevision) fillProfile(p);

@@ -109,6 +109,8 @@ final class TestRunner {
         PerformanceTests.run();
         PerformanceTests.runCrash();
         PageTests.run();
+        PhotoTests.run();
+        AnswerTests.run();
         StorageTests.run();
         AiTests.run();
         EndToEndTests.run();

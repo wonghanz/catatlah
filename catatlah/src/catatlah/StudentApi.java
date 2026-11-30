@@ -57,6 +57,9 @@ final class StudentApi {
             case "/api/entries/update":
                 Api.need(r, "POST");
                 return update(r, u);
+            case "/api/entries/photo":
+                Api.need(r, "GET");
+                return entryPhoto(r, u);
             case "/api/entries/delete":
                 Api.need(r, "POST");
                 return delete(r, u);
@@ -172,13 +175,22 @@ final class StudentApi {
         return j.object().field("id", e.getId()).field("type", e.typeCode()).money("amount", e.getAmountSen())
                 .field("signed", MoneyUtil.format(e.signedAmount())).field("description", e.getDescription())
                 .field("extra", e.extraField()).field("date", e.getDate().toString()).field("source", e.getSource())
-                .end();
+                .field("hasPhoto", e.getReceiptPhoto() != null && !e.getReceiptPhoto().isEmpty()).end();
     }
 
     private JsonWriter aiJson(JsonWriter j, User u) {
         return j.name("ai").object().field("on", app.getCompanion().isAiReady())
                 .field("remaining", app.getUsage().remaining(u, app.today()))
                 .field("limit", app.getUsage().dailyLimit(u)).end();
+    }
+
+    /** Without the AI, a program answer that suggests nothing is replaced by the Ask page's own hint. */
+    private static Companion.Reply guideWhenUnhelpful(Companion.Reply reply) {
+        if ("FALLBACK".equals(reply.getSource()) && reply.getProposals().length == 0) {
+            return new Companion.Reply("Try one of the suggested questions.", "FALLBACK", "ASK_GUIDE",
+                    new Companion.Proposal[0]);
+        }
+        return reply;
     }
 
     private static JsonWriter replyJson(JsonWriter j, Companion.Reply reply) {
@@ -296,14 +308,39 @@ final class StudentApi {
                 && app.getLedger().looksDuplicate(u.getUsername(), amount, description, date)) {
             throw new ApiException(409, "You already have the same entry on that day. Add it again?");
         }
+        String photo = ReceiptPhoto.checked(r.raw("photo"));
         LedgerRecord e;
         if (type.equals("income")) {
             e = app.newIncome(u, amount, date, description, r.text("from", 40), source);
         } else {
-            e = app.newExpense(u, amount, date, description, Companion.matchCategory(r.raw("category")), source);
+            e = app.newExpense(u, amount, date, description, Companion.matchCategory(r.raw("category")), source,
+                    receiptPhoto(source, photo));
         }
         app.addEntry(u, e);
         return saved(entryJson(new JsonWriter().object().name("entry"), e));
+    }
+
+    private static String receiptPhoto(String source, String photo) throws ApiException {
+        if (photo.isEmpty()) {
+            return "";
+        }
+        if (!source.equals("receipt")) {
+            throw new ApiException(400, "Photos can be attached to receipt expenses.");
+        }
+        return photo;
+    }
+
+    private ApiReply entryPhoto(ApiRequest r, User u) throws ApiException {
+        String id = r.query("id").trim().toUpperCase();
+        LedgerRecord e = app.getLedger().findForUser(u.getUsername(), id);
+        if (e == null) {
+            throw new ApiException(404, "That entry is not in your ledger.");
+        }
+        String photo = e.getReceiptPhoto();
+        if (photo == null || photo.isEmpty()) {
+            throw new ApiException(404, "This entry has no receipt photo.");
+        }
+        return ApiReply.ok(new JsonWriter().object().field("photo", photo).end());
     }
 
     private ApiReply saved(JsonWriter j) throws ApiException {
@@ -764,7 +801,8 @@ final class StudentApi {
 
     private ApiReply companion(ApiRequest r, User u) throws ApiException {
         String message = r.required("message", 300, "Your message");
-        Companion.Reply reply = app.getCompanion().chat(u, app.facts(u), app.summary(u), message, app.today());
+        Companion.Reply reply = guideWhenUnhelpful(
+                app.getCompanion().chat(u, app.facts(u), app.summary(u), message, app.today()));
         JsonWriter j = replyJson(new JsonWriter().object(), reply).name("proposals");
         proposalsJson(j, reply.getProposals());
         aiJson(j, u);
@@ -961,6 +999,7 @@ final class StudentApi {
         String facts;
         String summary;
         LocalDate today;
+        String autoMemo = null;
         AppLock.lock();
         try {
             today = app.today();
@@ -968,7 +1007,7 @@ final class StudentApi {
             session = store.ensureSession(u.getUsername(), reqSessionId, now);
             if (!reuseLastUser) {
                 store.appendMessage(u.getUsername(), session.id, "user", said, "done", "", "", "[]", now);
-                String autoMemo = Companion.extractMemo(said);
+                autoMemo = Companion.extractMemo(said);
                 if (autoMemo != null) {
                     store.addMemo(u.getUsername(), session.id, autoMemo, now);
                 }
@@ -985,6 +1024,12 @@ final class StudentApi {
         } finally {
             AppLock.unlock();
         }
+
+        // A saved memo, or one of the three ledger questions, is answered without the model.
+        Companion.Reply answered = autoMemo != null
+                ? new Companion.Reply("Note saved. You can find it in History.", "BOOK", "",
+                        new Companion.Proposal[0])
+                : LedgerAnswers.match(app, u, today, said);
 
         // Fast Laya triage outside AppLock (~35-50ms)
         AIHelper.Decision triage = app.getCompanion().triageForUser(u, said);
@@ -1003,6 +1048,10 @@ final class StudentApi {
         try (OutputStream out = ex.getResponseBody()) {
             writeNdjson(out, new JsonWriter().object().field("type", "start")
                     .field("sessionId", session.id).field("streamId", st.id).end().toString());
+            if (answered != null) {
+                streamFixedReply(out, u, session.id, answered, st);
+                return;
+            }
             if (preflight != null) {
                 streamFixedReply(out, u, session.id, preflight, st);
                 return;
@@ -1100,6 +1149,7 @@ final class StudentApi {
                 } else {
                     reply = app.getCompanion().finalizeAiReply(u, allowed.toString(), summary, said, raw, today, true);
                 }
+                reply = guideWhenUnhelpful(reply);
                 String pj = proposalsToJsonString(reply.getProposals());
                 savedMsg = store.appendMessage(u.getUsername(), session.id, "assistant", reply.getText(),
                         "done", reply.getSource(), reply.getNote() == null ? "" : reply.getNote(), pj, nowStamp());
@@ -1129,6 +1179,7 @@ final class StudentApi {
 
     private void streamFixedReply(OutputStream out, User u, String sessionId, Companion.Reply reply, ActiveStream st)
             throws IOException {
+        reply = guideWhenUnhelpful(reply);
         String text = reply.getText();
         int i = 0;
         while (i < text.length() && !st.handle.stopped) {
