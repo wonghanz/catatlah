@@ -508,7 +508,7 @@ the product side: a student (or a judge) can now take the numbers out and check 
 ### Impact 1 · A month can be downloaded as a real CSV
 
 `GET /api/export?month=YYYY-MM` answers with `text/csv` and a download name instead of JSON: a UTF-8 BOM
-(Excel on Windows needs it for Malay and Chinese), a header row, one row per entry with expenses negative,
+(Excel on Windows needs it for Malay), a header row, one row per entry with expenses negative,
 fields quoted when they contain a comma, and three summary rows. `ApiReply` gained a content type and file
 name so any route can answer with a file.
 

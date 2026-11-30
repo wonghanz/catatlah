@@ -339,7 +339,7 @@ public class StudentMenu {
         for (String s : raw) {
             String t = Sanitizer.clean(s, 30);
             if (!t.isEmpty()) {
-                if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya") || t.equals("\u6211")) {
+                if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya")) {
                     t = "me";
                     me = k;
                 }
@@ -428,8 +428,8 @@ public class StudentMenu {
                             + " times this week. Give them a few days.");
                     continue;
                 }
-                String lang = ui.ask("Language: en, ms or zh [en]: ").toLowerCase();
-                if (!lang.equals("ms") && !lang.equals("zh")) {
+                String lang = ui.ask("Language: en or ms [en]: ").toLowerCase();
+                if (!lang.equals("ms")) {
                     lang = "en";
                 }
                 Companion.Reply text = app.getCompanion().reminder(user, r, lang, today);

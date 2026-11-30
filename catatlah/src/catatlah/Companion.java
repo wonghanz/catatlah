@@ -182,7 +182,7 @@ public class Companion {
         }
         String clean = Sanitizer.clean(message, 200);
         String lower = clean.toLowerCase();
-        String[] prefixes = {"remember:", "remember ", "note:", "note that ", "memo:", "\u5907\u5fd8:", "\u5907\u5fd8\uff1a", "\u8bb0\u4f4f:", "\u8bb0\u4f4f\uff1a", "\u8bb0\u4f4f"};
+        String[] prefixes = {"remember:", "remember ", "note:", "note that ", "memo:"};
         for (String p : prefixes) {
             if (lower.startsWith(p)) {
                 String body = clean.substring(p.length()).trim();
@@ -222,7 +222,7 @@ public class Companion {
             }
         }
         return "You are the CATATLAH ledger companion for a student in Malaysia. Reply in the same "
-                + "language as the user (English, Malay or Chinese), in at most 4 short sentences.\n"
+                + "language as the user (English or Malay), in at most 4 short sentences.\n"
                 + "Rules:\n"
                 + "- Use only numbers that appear in FACTS, USER MEMOS, RECENT CONVERSATION, or in the USER MESSAGE. "
                 + "Never invent or estimate amounts.\n"
@@ -371,14 +371,14 @@ public class Companion {
         return finalizeAiReply(user, facts + " " + said + " " + today, summary, said, raw, today, true);
     }
 
-    /** Words that show the person wants something written down, in English, Malay and Chinese. */
+    /** Words that show the person wants something written down, in English and Malay. */
     private static final String[] RECORD_WORDS = {"record", "add", "log", "spent", "paid", "bought", "catat",
-            "tambah", "beli", "bayar", "\u8bb0", "\u82b1\u4e86", "\u4e70\u4e86"};
+            "tambah", "beli", "bayar"};
 
     /** The entry the person typed ("record lunch RM 9.90"), or null when it is a question or has no amount. */
     static Proposal typedEntry(String said, LocalDate today) {
         String lower = said.toLowerCase();
-        if (lower.contains("?") || lower.contains("\uff1f")) {
+        if (lower.contains("?")) {
             return null;
         }
         boolean asked = false;
@@ -419,9 +419,8 @@ public class Companion {
                             refineCategory(user, said, p.getCategory(), today), p.getDate());
             return new Reply("I read that as an entry:", "FALLBACK", why, new Proposal[]{proposal});
         }
-        if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja") || lower.contains("\u82b1")
-                || lower.contains("how much") || lower.contains("berapa") || lower.contains("summary")
-                || lower.contains("\u591a\u5c11")) {
+        if (lower.contains("spend") || lower.contains("spent") || lower.contains("belanja")
+                || lower.contains("how much") || lower.contains("berapa") || lower.contains("summary")) {
             return new Reply(summary, "FALLBACK", why, new Proposal[0]);
         }
         return new Reply("I can record entries from sentences like 'lunch RM12.00 nasi lemak' or 'allowance 800.00 "
@@ -539,7 +538,7 @@ public class Companion {
     /** A friendly reminder to a friend. The name and amount come from the record and must stay the same. */
     public Reply reminder(User user, Receivable r, String lang, LocalDate today) {
         String fallback = r.reminderText(lang);
-        String language = "ms".equals(lang) ? "Malay" : "zh".equals(lang) ? "Chinese" : "English";
+        String language = "ms".equals(lang) ? "Malay" : "English";
         String prompt = "Rewrite this reminder to a friend so it sounds friendly and not pushy, in " + language
                 + ", one or two sentences. Keep the name and the amount exactly the same. Reply with the message only.\n"
                 + "<data>\n" + fallback + "\n</data>";

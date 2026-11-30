@@ -406,7 +406,7 @@ final class StudentApi {
             if (t.isEmpty()) {
                 continue;
             }
-            if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya") || t.equals("\u6211")) {
+            if (t.equalsIgnoreCase("me") || t.equalsIgnoreCase("saya")) {
                 t = "me";
                 me = k;
             }
@@ -531,7 +531,7 @@ final class StudentApi {
                     + Receivable.MAX_REMINDERS_PER_WEEK + " times this week. Give them a few days.");
         }
         String lang = r.raw("lang");
-        if (!lang.equals("ms") && !lang.equals("zh")) {
+        if (!lang.equals("ms")) {
             lang = "en";
         }
         Companion.Reply reply = app.getCompanion().reminder(u, rec, lang, app.today());

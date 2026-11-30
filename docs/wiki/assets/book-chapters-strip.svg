@@ -63,7 +63,7 @@
     <text x="16" y="25" font-family="'Lora', Georgia, serif" font-size="13" font-weight="700" fill="#2A211D">3 · Live Stream · Stop · Memory</text>
     <text x="16" y="52" font-family="'Segoe Print', 'Bradley Hand ITC', Georgia, serif" font-size="13" fill="#19263E">Streaming tokens... ▌</text>
     <rect x="166" y="36" width="80" height="22" rx="11" fill="#F9E7E6" stroke="#A33B38"/>
-    <text x="206" y="51" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="10.5" font-weight="700" fill="#A33B38">已停止 · Stop</text>
+    <text x="206" y="51" text-anchor="middle" font-family="'Lora', Georgia, serif" font-size="10.5" font-weight="700" fill="#A33B38">Stopped</text>
     <text x="16" y="80" font-family="'Lora', Georgia, serif" font-size="12" fill="#5E5148">↻ Regenerate · Memos · Compress</text>
   </g>
 </svg>

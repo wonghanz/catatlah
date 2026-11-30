@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Money owed to the user (待收款). Aging, a verdict, and a reminder cap.
+ * Money owed to the user. Aging, a verdict, and a reminder cap.
  * Reminders are drafts the user sends; nothing is sent automatically.
  */
 public final class Receivables {
@@ -119,7 +119,6 @@ public final class Receivables {
         return switch (lang == null ? "en" : lang) {
             case "ms" -> "Hai " + r.debtor + ", sekadar peringatan mesra tentang " + amount
                     + (item.isEmpty() ? "" : " untuk " + item) + ". Terima kasih!";
-            case "zh" -> "嗨 " + r.debtor + "，温馨提醒一下" + (item.isEmpty() ? "" : item + "的") + " " + amount + "，谢谢！";
             default -> "Hi " + r.debtor + ", a friendly reminder about " + amount
                     + (item.isEmpty() ? "" : " for " + item) + ". Thanks!";
         };

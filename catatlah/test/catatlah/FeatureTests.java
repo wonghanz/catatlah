@@ -194,8 +194,8 @@ final class FeatureTests {
             eq("Transport", p.getCategory(), "category");
             eq(TODAY.minusDays(1), p.getDate(), "semalam");
         });
-        test("Chinese", () -> {
-            CaptureParser p = new CaptureParser("午餐 18块", TODAY);
+        test("currency suffix", () -> {
+            CaptureParser p = new CaptureParser("lunch 18 ringgit", TODAY);
             eq(1800L, p.getAmountSen(), "amount");
             eq("Food", p.getCategory(), "category");
         });

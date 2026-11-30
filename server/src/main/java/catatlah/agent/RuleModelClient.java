@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 public final class RuleModelClient implements ModelClient {
 
     private static final Pattern AFFORD = Pattern.compile(
-            "(?i)(?:can i (?:buy|afford)|should i buy|boleh (?:beli|mampu)|能买|可以买)\\s*(.*)");
+            "(?i)(?:can i (?:buy|afford)|should i buy|boleh (?:beli|mampu))\\s*(.*)");
     private static final Pattern QUERY = Pattern.compile(
             "(?i)(?:how much (?:did i|have i) spen[dt] on|show(?: me)?|find|cari|berapa .* untuk)\\s+(.+?)(?:\\?|$)");
 
@@ -38,10 +38,10 @@ public final class RuleModelClient implements ModelClient {
         String lower = text.toLowerCase(Locale.ROOT);
         LocalDate today = LocalDate.now(zone);
 
-        if (lower.matches("(undo|undo that|undo it|revert|撤销|batalkan)[.!]?")) {
+        if (lower.matches("(undo|undo that|undo it|revert|batalkan)[.!]?")) {
             return new Plan("Rolling back the last change.", List.of(new ToolCall("undo", Map.of(), true)));
         }
-        if (lower.matches("(delete|remove|padam|删掉|删除)\\s*(it|that|the last one|last|yang tadi|那笔|它)?[.!]?")) {
+        if (lower.matches("(delete|remove|padam)\\s*(it|that|the last one|last|yang tadi)?[.!]?")) {
             return new Plan("I can remove the last entry once you approve.",
                     List.of(new ToolCall("delete_entry", Json.map("ref", "last"), true)));
         }
@@ -59,8 +59,7 @@ public final class RuleModelClient implements ModelClient {
             return new Plan("", List.of(new ToolCall("query_entries",
                     Json.map("text", Guard.cleanText(query.group(1), 60)), true)));
         }
-        if (lower.contains("summary") || lower.contains("this month") || lower.contains("bulan ini")
-                || lower.contains("本月")) {
+        if (lower.contains("summary") || lower.contains("this month") || lower.contains("bulan ini")) {
             return new Plan("", List.of(new ToolCall("summary", Map.of(), true)));
         }
         CaptureParser.Draft d = CaptureParser.parse(text, today);

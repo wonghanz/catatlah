@@ -6,7 +6,7 @@ import java.time.YearMonth;
 /**
  * One month of entries as a CSV file a student can open in Excel or Google Sheets.
  * Amounts are written in RM with two decimals (never in sen), expenses negative, plus three summary rows.
- * A UTF-8 BOM is written first so Excel on Windows shows Malay and Chinese text correctly.
+ * A UTF-8 BOM is written first so Excel on Windows shows Malay text correctly.
  */
 public final class CsvStatement {
 

@@ -13,8 +13,8 @@ import java.util.regex.Pattern;
 
 /**
  * Turns one sentence into a draft entry without any model (feature L1's fallback).
- * English, Bahasa Malaysia and simple Chinese phrasing: "lunch RM18 chicken rice",
- * "grab 12.50 semalam", "午餐 18", "salary 3500 income".
+ * English and Bahasa Malaysia phrasing: "lunch RM18 chicken rice",
+ * "grab 12.50 semalam", "salary 3500 income".
  */
 public final class CaptureParser {
 
@@ -26,29 +26,28 @@ public final class CaptureParser {
     }
 
     private static final Pattern MONEY = Pattern.compile(
-            "(?i)(?:\\b(rm|myr)\\s*(\\d+(?:[.,]\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*(rm|ringgit|myr|块|元|令吉)?)");
+            "(?i)(?:\\b(rm|myr)\\s*(\\d+(?:[.,]\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*(rm|ringgit|myr)?)");
     private static final Map<String, List<String>> CATEGORIES = new LinkedHashMap<>();
 
     static {
         CATEGORIES.put("Food", List.of("lunch", "dinner", "breakfast", "brunch", "makan", "nasi", "mee", "roti",
                 "kopi", "coffee", "teh", "tea", "mamak", "hawker", "food", "meal", "snack", "bubble tea", "boba",
-                "午餐", "晚餐", "早餐", "咖啡", "吃", "饭"));
+                "eat", "rice"));
         CATEGORIES.put("Transport", List.of("grab", "taxi", "lrt", "mrt", "bus", "petrol", "minyak", "toll", "tol",
-                "parking", "touch n go", "tng", "train", "ktm", "车费", "油"));
-        CATEGORIES.put("Shopping", List.of("shopee", "lazada", "shopping", "clothes", "baju", "shoes", "kasut",
-                "购物", "衣服"));
+                "parking", "touch n go", "tng", "train", "ktm", "fare"));
+        CATEGORIES.put("Shopping", List.of("shopee", "lazada", "shopping", "clothes", "baju", "shoes", "kasut"));
         CATEGORIES.put("Bills", List.of("unifi", "tnb", "electric", "water", "bil", "bill", "phone", "postpaid",
-                "prepaid", "internet", "rent", "sewa", "房租", "电费"));
-        CATEGORIES.put("Study", List.of("book", "buku", "tuition", "course", "printing", "fees", "yuran", "学费"));
-        CATEGORIES.put("Entertainment", List.of("movie", "wayang", "netflix", "spotify", "game", "concert", "电影"));
+                "prepaid", "internet", "rent", "sewa"));
+        CATEGORIES.put("Study", List.of("book", "buku", "tuition", "course", "printing", "fees", "yuran"));
+        CATEGORIES.put("Entertainment", List.of("movie", "wayang", "netflix", "spotify", "game", "concert"));
         CATEGORIES.put("Health", List.of("clinic", "klinik", "pharmacy", "farmasi", "medicine", "ubat", "doctor"));
     }
 
     private static final List<String> INCOME_WORDS = List.of("salary", "gaji", "income", "allowance", "elaun",
-            "received", "dapat", "refund", "工资", "收入", "零用钱");
+            "received", "dapat", "refund");
     private static final List<String> FILLER = List.of("spent", "spend", "paid", "pay", "bought", "buy", "for",
             "on", "at", "the", "a", "an", "beli", "bayar", "untuk", "di", "today", "hari ini", "yesterday",
-            "semalam", "kelmarin", "今天", "昨天", "花了", "买了", "rm", "myr", "ringgit", "income", "ledger",
+            "semalam", "kelmarin", "rm", "myr", "ringgit", "income", "ledger",
             "add", "log", "record", "catat");
 
     private CaptureParser() {}
@@ -95,7 +94,7 @@ public final class CaptureParser {
         }
 
         LocalDate date = today;
-        if (lower.contains("yesterday") || lower.contains("semalam") || lower.contains("昨天")) {
+        if (lower.contains("yesterday") || lower.contains("semalam")) {
             date = today.minusDays(1);
         } else if (lower.contains("kelmarin")) {
             date = today.minusDays(2);

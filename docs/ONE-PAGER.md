@@ -19,7 +19,7 @@ checked afterwards.
 | Write | One sentence (`lunch RM 1,234.50 nasi lemak`) or a pasted receipt | Amount, category, date — with a question when it is ambiguous |
 | Decide | “Can I afford this?” | A six-rank verdict (SAFE → OVER_BUDGET) from cash, obligations, days to payday and instalments, with the arithmetic shown |
 | Split | A bill, names, equal or percentages | Exact shares in sen, at most n−1 transfers, optional owed records |
-| Owed | Who owes you, by age | Reminder drafts in English/Malay/Chinese, capped per friend |
+| Owed | Who owes you, by age | Reminder drafts in English/Malay, capped per friend |
 | Track | Monthly report, Spend Wrap, CSV | All from the same `.txt` files the student can open |
 | Trust | Two-factor login, history chain | TOTP codes on the JDK; a SHA-256 chain with an anchor the student can re-check |
 

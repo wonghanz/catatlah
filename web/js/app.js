@@ -850,8 +850,8 @@ async function loadOwed() {
 
 function reminder(x) {
   const box = clear($("#o-reminder"));
-  const langSel = el("select", {}, el("option", { value: "en" }, "English"), el("option", { value: "ms" }, "Bahasa Melayu"),
-    el("option", { value: "zh" }, "Chinese"));
+  const langSel = el("select", {}, el("option", { value: "en" }, "English"),
+    el("option", { value: "ms" }, "Bahasa Melayu"));
   const text = el("p", { class: "copy-text" });
   const note = el("p", { class: "muted small" });
   const card = el("div", { class: "card" }, el("h4", {}, icon("bell"), ` ${x.debtor}`),

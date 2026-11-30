@@ -454,7 +454,7 @@ final class HardeningTests {
                 contains(r.type, "text/csv", "the browser is told it is a CSV");
                 contains(r.disposition, "attachment", "it downloads instead of rendering");
                 contains(r.disposition, "aina-catatlah-2026-11.csv", "the file name names the month");
-                check(r.body.startsWith("\uFEFF"), "a BOM so Excel reads Malay and Chinese");
+                check(r.body.startsWith("\uFEFF"), "a BOM so Excel reads Malay");
                 contains(r.body, "Date,Type,Description,Category,Amount (RM),Source,ID", "header row");
                 contains(r.body, "\"Lunch, with Ali\"", "a comma in the description is quoted");
                 contains(r.body, "-12.00", "an expense is negative");

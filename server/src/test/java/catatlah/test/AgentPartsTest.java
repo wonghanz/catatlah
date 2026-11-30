@@ -84,8 +84,8 @@ public class AgentPartsTest {
         eq("Grab", d.description());
     }
 
-    public void testCaptureChineseAndIncome() {
-        CaptureParser.Draft d = CaptureParser.parse("午餐 18块", TODAY);
+    public void testCaptureCurrencySuffixAndIncome() {
+        CaptureParser.Draft d = CaptureParser.parse("lunch 18 ringgit", TODAY);
         eq(Money.myr("18.00"), d.amount());
         eq("Food", d.category());
         CaptureParser.Draft inc = CaptureParser.parse("allowance 800 income", TODAY);

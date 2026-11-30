@@ -38,7 +38,7 @@ flowchart TD
 ## 2. One-Sentence Capture, Receipts & Split Bills
 
 ### Multilingual Capture (`CaptureParser.java`)
-- Supports **English, Bahasa Melayu, and Chinese** (`"lunch RM12 nasi lemak"`, `"grab 15 semalam"`, `"午餐 18块"`).
+- Supports **English and Bahasa Melayu** (`"lunch RM12 nasi lemak"`, `"grab 15 semalam"`).
 - Uses currency-marker priority so `RM 1,234.50` is parsed as `123450` sen (not truncated at the comma), and asks for confirmation whenever two `RM` amounts appear in one sentence.
 
 ### Malaysian Receipt Verification (`ReceiptReader.java`)

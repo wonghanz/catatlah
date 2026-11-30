@@ -1,6 +1,6 @@
 ![CATATLAH: My Ledger Book Cover](assets/book-cover-hero.svg)
 
-> **One-Line Pitch:** **CATATLAH** (*catat* = write it down) is a personal finance ledger built for Malaysian university students. Write what you spent in plain English, Malay, or Chinese, ask *"Can I afford this?"*, split a dinner bill, and review your cash flow — **Java decides every number, the AI only writes the words, and nothing enters your book without your confirmation.**
+> **One-Line Pitch:** **CATATLAH** (*catat* = write it down) is a personal finance ledger built for Malaysian university students. Write what you spent in plain English or Malay, ask *"Can I afford this?"*, split a dinner bill, and review your cash flow — **Java decides every number, the AI only writes the words, and nothing enters your book without your confirmation.**
 
 | Field | Details |
 |---|---|
@@ -27,7 +27,7 @@ Malaysian university students track money across three disconnected places: a ba
 | **1** | **Silent BNPL debt creep** | Youth (`30 and below`) made **37.9%** of BNPL transactions in H1 2026 (**RM 5.4B**), leaving **RM 2.4B** in unpaid balances (*The Star, Oct 2026*). | Tracks upcoming instalments (`instalments.txt`) and subtracts the next **30 days** of due payments inside every purchase check. |
 | **2** | **No RM 1,000 emergency buffer** | **61%** of Malaysians would struggle to raise **RM 1,000** for an emergency (*BNM Deputy Governor, Malay Mail, Nov 2024*). | **First Ink** enforces an ordered readiness gate: **Emergency Buffer (RM 1,000+)** → Clear Late Debt → Active Savings Goal → Learn Investing. |
 | **3** | **Low capital-market awareness** | **58–60%** of Millennials and Gen Z wish they had started investing earlier (*Versa / Business Today, 2026*). | Explains investing steps in plain language once Step 1–3 are met; under-18 students see education-only guidance. |
-| **4** | **Manual tracking fatigue** | Students stop logging after 2 weeks; generic apps misread `RM 1,234.50` or skip Malaysian **SST + 5-sen cash rounding**. | Type one sentence (`"lunch RM12 nasi lemak"`, `"grab 15 semalam"`, `"午餐 18块"`) or paste a receipt — CATATLAH parses, verifies math, and drafts a card. |
+| **4** | **Manual tracking fatigue** | Students stop logging after 2 weeks; generic apps misread `RM 1,234.50` or skip Malaysian **SST + 5-sen cash rounding**. | Type one sentence (`"lunch RM12 nasi lemak"`, `"grab 15 semalam"`, `"lunch 18 ringgit"`) or paste a receipt — CATATLAH parses, verifies math, and drafts a card. |
 | **5** | **AI chatbots invent numbers** | Raw LLMs hallucinate balances or edit records without asking, breaking financial trust. | **Zero-Authority AI**: Java calculates every total, percentage, and verdict; `NumberCheck` blocks any AI reply containing invented numbers. |
 
 ### Problem Statement

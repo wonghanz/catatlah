@@ -1,6 +1,6 @@
 ![CATATLAH: My Ledger Book Cover](docs/wiki/assets/book-cover-hero.svg)
 
-**CATATLAH** is a spending journal for Malaysian university students. Record what you spent, check how much you have left until payday, or keep track of what friends owe you after a shared meal. You can enter expenses in English, Malay, or Chinese. Sentence and receipt entries show a preview so you can correct the details before saving.
+**CATATLAH** is a spending journal for Malaysian university students. Record what you spent, check how much you have left until payday, or keep track of what friends owe you after a shared meal. You can enter expenses in English or Malay. Sentence and receipt entries show a preview so you can correct the details before saving.
 
 Built for WIX1002 and the 2026 FOP Hackathon fintech track. The name comes from the Malay word *catat*, meaning “write it down.”
 

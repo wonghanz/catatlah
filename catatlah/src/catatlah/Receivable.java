@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Money a friend owes the user (待收款). Tracks aging and reminders.
+ * Money a friend owes the user. Tracks aging and reminders.
  * At most two reminders to the same person in any seven days, and the user sends them.
  */
 public class Receivable {
@@ -139,16 +139,13 @@ public class Receivable {
         reminders[reminderCount++] = day;
     }
 
-    /** A polite, fixed reminder in English, Malay or Chinese. Name and amount come from the record. */
+    /** A polite, fixed reminder in English or Malay. Name and amount come from the record. */
     public String reminderText(String lang) {
         String amount = MoneyUtil.format(amountSen);
         String forItem = item.isBlank() ? "" : item;
         if ("ms".equals(lang)) {
             return "Hai " + debtor + ", sekadar peringatan mesra tentang " + amount
                     + (forItem.isEmpty() ? "" : " untuk " + forItem) + ". Terima kasih!";
-        }
-        if ("zh".equals(lang)) {
-            return "嗨 " + debtor + "，温馨提醒一下" + (forItem.isEmpty() ? "" : forItem + "的 ") + amount + "，谢谢！";
         }
         return "Hi " + debtor + ", a friendly reminder about " + amount
                 + (forItem.isEmpty() ? "" : " for " + forItem) + ". Thanks!";
