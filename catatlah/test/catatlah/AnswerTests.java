@@ -51,6 +51,29 @@ final class AnswerTests {
                 TestRunner.contains(done, "\"source\":\"LEDGER\"", "answered from the ledger");
                 TestRunner.contains(done, "due by payday", "the sum");
             });
+            TestRunner.test("the question can be asked the way people type it", () -> {
+                for (String question : new String[]{"how much did i spend on food this month",
+                        "How much have I spent on Food this month?", "food spending this month"}) {
+                    WebTests.Resp r = aina.post("/api/companion/stream",
+                            "{\"message\":\"" + question + "\"}");
+                    TestRunner.eq(200, r.status, r.body);
+                    String done = doneLine(r.body).replace("\\\"", "\"");
+                    TestRunner.contains(done, "\"text\":\"RM 12.50 spent on food\"", question);
+                    TestRunner.contains(done, "\"category\":\"Food\"", "the category keeps its name");
+                }
+            });
+            TestRunner.test("spending this month adds every category", () -> {
+                WebTests.Resp r = aina.post("/api/companion/stream", "{\"message\":\"how much did i spend this month\"}");
+                TestRunner.eq(200, r.status, r.body);
+                String done = doneLine(r.body).replace("\\\"", "\"");
+                TestRunner.contains(done, "\"source\":\"LEDGER\"", "answered from the ledger");
+                TestRunner.contains(done, "\"text\":\"RM 12.50 spent this month\"", "the sum");
+            });
+            TestRunner.test("a word that is not a category points at the suggestions", () -> {
+                WebTests.Resp r = aina.post("/api/companion/stream", "{\"message\":\"groceries this month\"}");
+                TestRunner.eq(200, r.status, r.body);
+                TestRunner.contains(doneLine(r.body), "\"note\":\"ASK_GUIDE\"", "not answered from the ledger");
+            });
             TestRunner.test("a question outside the three points at the suggestions", () -> {
                 WebTests.Resp r = aina.post("/api/companion/stream", "{\"message\":\"food this week\"}");
                 TestRunner.eq(200, r.status, r.body);
