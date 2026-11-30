@@ -1250,6 +1250,10 @@ final class StudentApi {
     }
 
     private ApiReply report(ApiRequest r, User u, boolean wrap) throws ApiException {
+        String rawWeek = !r.raw("week").isBlank() ? r.raw("week").trim() : r.query("week").trim();
+        if (!rawWeek.isEmpty()) {
+            return weekReport(u, wrap, rawWeek);
+        }
         YearMonth now = YearMonth.from(app.today());
         YearMonth month = now;
         String rawMonth = !r.raw("month").isBlank() ? r.raw("month").trim() : r.query("month").trim();
@@ -1291,9 +1295,47 @@ final class StudentApi {
         ApiReply built = report(r, u, wrap);
         String body = built.getBody();
         String text = JsonText.stringValue(body, "text", 0);
-        String month = JsonText.stringValue(body, "month", 0);
-        String fileName = u.getUsername() + (wrap ? "-spendwrap-" : "-report-") + month + ".txt";
+        String week = JsonText.stringValue(body, "week", 0);
+        String period = week != null ? "week-" + week : JsonText.stringValue(body, "month", 0);
+        String fileName = u.getUsername() + (wrap ? "-spendwrap-" : "-report-") + period + ".txt";
         return ApiReply.download(fileName, text == null ? "" : text);
+    }
+
+    /** A report for a week, which must start on a Monday that is not in the future. */
+    private ApiReply weekReport(User u, boolean wrap, String rawWeek) throws ApiException {
+        LocalDate today = app.today();
+        LocalDate monday;
+        try {
+            monday = LocalDate.parse(rawWeek);
+        } catch (RuntimeException e) {
+            throw new ApiException(400, "Choose the Monday of a past or current week.");
+        }
+        if (monday.getDayOfWeek() != java.time.DayOfWeek.MONDAY || monday.isAfter(today)) {
+            throw new ApiException(400, "Choose the Monday of a past or current week.");
+        }
+        LocalDate through = monday.plusDays(6);
+        if (through.isAfter(today)) {
+            through = today;
+        }
+        String text;
+        String fileName;
+        if (wrap) {
+            text = ReportWriter.weekWrap(app, u, monday, through);
+            fileName = u.getUsername() + "-spendwrap-week-" + monday + ".txt";
+        } else {
+            text = ReportWriter.weeklyReport(app, u, monday, through);
+            fileName = u.getUsername() + "-report-week-" + monday + ".txt";
+        }
+        JsonWriter j = new JsonWriter().object();
+        try {
+            Path file = app.getStore().saveReport(fileName, text);
+            j.field("week", monday.toString());
+            j.field("through", through.toString());
+            j.field("file", "reports/" + file.getFileName());
+        } catch (IOException e) {
+            throw new ApiException(500, "Could not save the report.");
+        }
+        return ApiReply.ok(j.field("text", text).end());
     }
 
     ApiReply password(ApiRequest r, User u) throws ApiException {

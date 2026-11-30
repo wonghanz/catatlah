@@ -48,24 +48,52 @@ public final class ReportWriter {
     }
 
     public static String monthlyReport(LedgerApp app, User user, YearMonth month, String note, String noteSource) {
-        String name = user.getUsername();
         LocalDate from = month.atDay(1);
         LocalDate to = lastDay(app, month);
-        long spent = app.getLedger().spent(name, from, to);
-        long received = app.getLedger().received(name, from, to);
-        CategoryTotals cats = CategoryTotals.of(app.getLedger(), name, from, to);
-        Profile p = app.getProfiles().forUser(name);
-
         StringBuilder sb = new StringBuilder();
         sb.append(ConsoleUI.rule('=')).append('\n');
         sb.append(" CATATLAH monthly report: ").append(MONTH.format(month)).append(" | ")
                 .append(user.getUsername()).append('\n');
         sb.append(" Covers ").append(from).append(" to ").append(to).append(", made ").append(app.today()).append('\n');
         sb.append(ConsoleUI.rule('=')).append('\n');
+        period(sb, app, user, from, to, true);
+        if (note != null && !note.isBlank()) {
+            sb.append('\n').append(" Note (").append(noteSource.equals("AI") ? "written by AI, figures checked"
+                    : "written by the program").append("):\n");
+            for (String part : ConsoleUI.wrap(note.replace('\n', ' '), ConsoleUI.WIDTH - 4)) {
+                sb.append("   ").append(part).append('\n');
+            }
+        }
+        sb.append(ConsoleUI.rule('=')).append('\n');
+        return sb.toString();
+    }
+
+    /** A report for the week that starts on Monday and runs through the day asked for. */
+    public static String weeklyReport(LedgerApp app, User user, LocalDate monday, LocalDate through) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(ConsoleUI.rule('=')).append('\n');
+        sb.append(" CATATLAH weekly report: week of ").append(monday).append(" | ")
+                .append(user.getUsername()).append('\n');
+        sb.append(" Covers ").append(monday).append(" to ").append(through).append(", made ")
+                .append(app.today()).append('\n');
+        sb.append(ConsoleUI.rule('=')).append('\n');
+        period(sb, app, user, monday, through, false);
+        sb.append(ConsoleUI.rule('=')).append('\n');
+        return sb.toString();
+    }
+
+    private static void period(StringBuilder sb, LedgerApp app, User user, LocalDate from, LocalDate to,
+            boolean withBudget) {
+        String name = user.getUsername();
+        long spent = app.getLedger().spent(name, from, to);
+        long received = app.getLedger().received(name, from, to);
+        CategoryTotals cats = CategoryTotals.of(app.getLedger(), name, from, to);
+        Profile p = app.getProfiles().forUser(name);
+
         sb.append(line("Money in", MoneyUtil.format(received)));
         sb.append(line("Money out", MoneyUtil.format(spent)));
         sb.append(line("Net", MoneyUtil.format(received - spent)));
-        if (p.getMonthlyBudgetSen() > 0) {
+        if (withBudget && p.getMonthlyBudgetSen() > 0) {
             long left = p.getMonthlyBudgetSen() - spent;
             sb.append(line("Budget", MoneyUtil.format(p.getMonthlyBudgetSen())));
             sb.append(line(left >= 0 ? "Budget left" : "Over budget by", MoneyUtil.format(Math.abs(left))));
@@ -103,14 +131,38 @@ public final class ReportWriter {
         for (LedgerRecord r : rows) {
             sb.append("  ").append(r.describe()).append('\n');
         }
-        if (note != null && !note.isBlank()) {
-            sb.append('\n').append(" Note (").append(noteSource.equals("AI") ? "written by AI, figures checked"
-                    : "written by the program").append("):\n");
-            for (String part : ConsoleUI.wrap(note.replace('\n', ' '), ConsoleUI.WIDTH - 4)) {
-                sb.append("   ").append(part).append('\n');
-            }
+    }
+
+    /** The shareable card for one week; no ringgit amounts, so it is safe to post. */
+    public static String weekWrap(LedgerApp app, User user, LocalDate monday, LocalDate through) {
+        String name = user.getUsername();
+        CategoryTotals cats = CategoryTotals.of(app.getLedger(), name, monday, through);
+        long spent = cats.grandTotal();
+        int noSpend = noSpendDays(app, name, counted(app, monday, user), through);
+        int streak = longestNoSpendStreak(app, name, counted(app, monday, user), through);
+        String persona = persona(cats, noSpend, spent, 0);
+        int entries = app.getLedger().search(name, "", monday, through).length;
+
+        int w = 44;
+        StringBuilder sb = new StringBuilder();
+        sb.append("+").append("-".repeat(w)).append("+\n");
+        sb.append(card("CATATLAH  SPEND WRAP", w));
+        sb.append(card(monday + " to " + through, w));
+        sb.append(card("", w));
+        sb.append(card("I am a...", w));
+        sb.append(card(">> " + persona.toUpperCase() + " <<", w));
+        sb.append(card("", w));
+        for (int i = 0; i < cats.size() && i < 3; i++) {
+            int pct = cats.percent(i);
+            sb.append(card(ConsoleUI.pad(cats.name(i), 14) + ConsoleUI.pad(pct + "%", 5) + bar(pct), w));
         }
-        sb.append(ConsoleUI.rule('=')).append('\n');
+        sb.append(card("", w));
+        sb.append(card(noSpend + " no-spend days, best streak " + streak, w));
+        sb.append(card(entries + (entries == 1 ? " line" : " lines") + " written in my ledger", w));
+        sb.append(card("", w));
+        sb.append(card("#CatatLah  #SpendWrap", w));
+        sb.append("+").append("-".repeat(w)).append("+\n");
+        sb.append("(No ringgit amounts on this card, so it is safe to share.)\n");
         return sb.toString();
     }
 

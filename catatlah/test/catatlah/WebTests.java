@@ -404,6 +404,25 @@ final class WebTests {
                 contains(w.body, "SPEND WRAP", "wrap");
                 eq(400, aina.post("/api/report", json("month", "2099-01")).status, "future month");
             });
+            test("Week reports run from a Monday to the day asked for", () -> {
+                Resp week = aina.post("/api/report", json("week", "2026-11-16"));
+                eq(200, week.status, "week report 200");
+                contains(week.body, "CATATLAH weekly report: week of 2026-11-16", "week heading");
+                contains(week.body, "Covers 2026-11-16 to 2026-11-20", "covers the week so far");
+                check(Files.exists(root.resolve("data").resolve("reports")
+                        .resolve("aina-report-week-2026-11-16.txt")), "week file saved");
+                Resp dl = aina.get("/api/report/download?kind=report&week=2026-11-16");
+                eq(200, dl.status, "week download 200");
+                contains(dl.disposition, "aina-report-week-2026-11-16.txt", "week filename");
+                Resp wrap = aina.post("/api/wrap", json("week", "2026-11-16"));
+                contains(wrap.body, "2026-11-16 to 2026-11-20", "week wrap dates");
+                contains(aina.get("/api/report/download?kind=wrap&week=2026-11-16").disposition,
+                        "aina-spendwrap-week-2026-11-16.txt", "week wrap filename");
+                eq(400, aina.post("/api/report", json("week", "2026-11-18")).status, "not a Monday");
+                eq(400, aina.post("/api/report", json("week", "2099-01-05")).status, "future Monday");
+                contains(aina.post("/api/report", json("week", "2026-11-18")).body,
+                        "Choose the Monday of a past or current week.", "the rule is explained");
+            });
 
             suite("Web: companion with the AI service");
             test("AI words, a checked suggestion and the log", () -> {
