@@ -67,7 +67,7 @@ button, input, textarea { font: inherit; color: inherit; }
     linear-gradient(160deg, var(--leather), var(--leather-dark));
   box-shadow: inset 14px 0 22px -8px rgba(0,0,0,.48), 0 18px 36px rgba(0,0,0,.42);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  text-align: center; padding: 24px 32px; color: #F3E3C3;
+  text-align: center; padding: 32px 28px; color: #F3E3C3;
   overflow-y: auto;
   transform-origin: 0% 50%;
   backface-visibility: hidden;
@@ -82,18 +82,17 @@ button, input, textarea { font: inherit; color: inherit; }
   100% { transform: rotateY(-106deg) translateZ(0); opacity: 0; }
 }
 .foil-border { position: absolute; inset: 18px; border: 2px solid rgba(220,168,66,.55); border-radius: 8px 12px 12px 8px; pointer-events: none; }
-.emblem { font-size: 38px; line-height: 1; margin: auto 0 6px; color: #DCA842; }
+.emblem { font-size: 38px; line-height: 1; color: #DCA842; }
 .cover-title {
   margin: 0; font-size: 40px; line-height: 1.15; letter-spacing: .12em; font-weight: 700;
   background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.cover-sub { margin: 4px 0 20px; font-style: italic; color: #E6CFA6; }
+.cover-sub { font-style: italic; color: #E6CFA6; }
 .cover-note { margin: 18px 0 auto; font-size: 13px; color: #D9C3A0; max-width: 28ch; }
 
 .foil-button {
   border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer;
   background: var(--foil); color: var(--leather-dark); font-weight: 700;
-  box-shadow: 0 2px 8px rgba(181,138,74,.35);
   min-height: 44px;
 }
 .foil-button.small { padding: 10px 16px; }
@@ -230,10 +229,6 @@ textarea {
 .v-OVER_BUDGET .badge { color: var(--berry); background: rgba(163, 59, 56, .08); }
 .v-INSUFFICIENT_DATA .badge { color: var(--ink-2); background: var(--paper-2); }
 .numbers { font-family: var(--mono); font-size: 12px; line-height: 32px; color: var(--ink-2); margin: 0; }
-
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; }
-.tab { border: 1px solid var(--rule); background: rgba(255,255,255,.6); border-radius: 999px; padding: 8px 12px; cursor: pointer; white-space: nowrap; min-height: 40px; font-size: 14px; }
-.tab.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 .steps { padding-left: 22px; margin: 0; }
 .steps li { margin: 0; line-height: 32px; min-height: 32px; color: var(--ink-2); }

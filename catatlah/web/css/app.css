@@ -1,25 +1,18 @@
 /* Additions to book.css for the CATATLAH web book. */
 
-.leather { width: 100%; height: 100%; min-height: 0; padding: 32px 28px; }
-.cover-sub { margin-bottom: 18px; }
-
 /* auth on the cover */
 .auth { width: 100%; max-width: 320px; text-align: left; }
-.auth-tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+.auth-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
 .auth-tab {
   flex: 1; border: 1px solid rgba(220,168,66,.45); background: transparent; color: #E6CFA6;
-  border-radius: 999px; padding: 8px 10px; cursor: pointer; min-height: 40px;
+  border-radius: 999px; padding: 8px 10px; cursor: pointer; min-height: 44px;
 }
-.auth-tab.active { background: rgba(220,168,66,.2); color: #FAD984; font-weight: 700; }
-.auth-form .field-label { color: #D9C3A0; }
-.auth-form input { background: rgba(255,250,240,.94); color: var(--ink); }
-.auth-form .foil-button { width: 100%; margin-top: 8px; }
-.auth-error { color: #FFB4A8; min-height: 1.5em; font-size: 14px; margin: 8px 0 0; }
+.auth-tab.active { font-weight: 700; }
+.auth-form .foil-button { width: 100%; margin-top: 6px; }
+.auth-error { color: #FFB4A8; min-height: 1.5em; font-size: 14px; margin: 10px 0 0; }
 
 /* head and navigation */
 .head-right { display: flex; align-items: center; gap: 8px; }
-.nav { padding: 0 22px 8px; border-bottom: 1px solid var(--rule); }
-.nav .tab { display: inline-flex; align-items: center; gap: 6px; }
 .inline-link { border: 0; background: none; padding: 0; color: var(--berry); text-decoration: underline; cursor: pointer; font: inherit; line-height: 32px; }
 .tip { background: rgba(255,253,248,.65); box-shadow: inset 0 0 0 1px rgba(181,138,74,.55); border-radius: 10px; padding: 0 12px; font-size: 14px; line-height: 32px; min-height: 32px; margin: 0 0 32px; }
 
@@ -40,6 +33,9 @@ select {
 /* lists */
 .ruled li .row-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; height: 32px; align-items: center; }
 .ruled li .row-actions .icon-button { width: 28px; height: 28px; min-height: 28px; }
+:is(#o-list, #b-list) li { grid-auto-rows: auto; padding: 8px 2px; border-bottom: 1px solid var(--rule); }
+:is(#o-list, #b-list) :is(.desc, .meta) { line-height: 1.45; overflow-wrap: anywhere; }
+:is(#o-list, #b-list) .row-actions { height: auto; }
 .ruled .tag { font-size: 11px; line-height: 18px; vertical-align: middle; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; margin-left: 6px; border: 1px solid var(--rule); color: var(--ink-2); }
 .tag.CHASE_NOW, .tag.late { color: var(--berry); border-color: rgba(163,59,56,.4); }
 .tag.CHASE_SOON { color: var(--gold); border-color: rgba(181,138,74,.5); }
@@ -63,7 +59,6 @@ select {
 @keyframes strike-ink { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* write directly on the background ruled paper line (no self-drawn border) */
-#w-sentence { gap: 0; }
 #w-sentence .foil-button { height: 44px; min-height: 44px; margin: 10px 0; }
 .write-nib {
   position: absolute; top: 48px; left: 36px; width: 14px; height: 34px;
@@ -110,6 +105,7 @@ select {
 #view-owed .fold { margin: 0; }
 .proposal { border-left: 3px solid var(--gold); }
 .verdict-words { margin: 0; font-size: 15px; line-height: 32px; }
+.verdict > span { overflow-wrap: anywhere; }
 .copy-text { background: rgba(255, 253, 248, .48); border: 0; box-shadow: inset 0 0 0 1px var(--rule); border-radius: 10px; padding: 0 12px; margin: 0; font-size: 15px; line-height: 32px; }
 
 @media (max-width: 460px) {
@@ -150,7 +146,6 @@ button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-
   height: 64px; min-height: 64px; padding: 32px 30px 0 36px;
 }
 .page #w-sentence .icon-field input:focus { background: transparent; }
-.icon-field .field-label { display: none; }
 .auth-form .icon-field input { background: rgba(255,250,240,.94); color: var(--ink); }
 .auth-form .icon-field > .mi { color: #8A6A3A; }
 
@@ -172,9 +167,9 @@ button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-
 
 /* one-tap test account on the cover */
 .demo-button {
-  width: 100%; margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 0;
-  border: 1px dashed rgba(220,168,66,.6); background: rgba(220,168,66,.08); color: #FAD984;
-  border-radius: 999px; padding: 8px 12px; min-height: 40px; cursor: pointer; font-size: 14px;
+  width: 100%; margin-top: 14px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(220,168,66,.6); background: rgba(220,168,66,.08); color: #FAD984;
+  border-radius: 999px; padding: 8px 12px; min-height: 44px; cursor: pointer; font-size: 14px;
 }
 .demo-button .mi { margin-right: 6px; }
 .demo-button:hover { background: rgba(220,168,66,.18); }

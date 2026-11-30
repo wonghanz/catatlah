@@ -129,7 +129,9 @@ flowchart TB
 
 Requires **JDK 17 or newer**. The [portable tester](docs/web-validation/CATATLAH-Web-Tester.zip) includes a prebuilt JAR and Windows, macOS and Linux launch instructions. See the [web update and acceptance record](docs/WEB-UPDATE-2026-11-28.md) and the [English walkthrough](docs/web-validation/CATATLAH-English-Walkthrough.mp4).
 
-To try a common case, open the demo book and go to **Afford it?**. Split a RM 30.00 bill evenly between yourself and two friends, select yourself as the payer, and save the split. You should see one RM 10.00 expense and two RM 10.00 amounts owed. The confirmation links take you to each record.
+To try a common case, open the demo book and go to **Afford**. Split a RM 30.00 bill evenly between yourself and two friends, select yourself as the payer, and save the split. You should see one RM 10.00 expense and two RM 10.00 amounts owed. The confirmation links take you to each record.
+
+Chapter links keep your place when you refresh. Use your browser's Back button to return to the previous chapter, or bookmark a chapter you open often.
 
 ```sh
 cd catatlah

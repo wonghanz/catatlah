@@ -64,7 +64,7 @@
     </section>
 
     <!-- The book -->
-    <section id="book" class="book hidden" aria-label="Ledger book">
+    <section id="book" class="book hidden" aria-label="Ledger book" tabindex="-1">
       <header class="page-head">
         <div>
           <p class="page-kicker" id="page-kicker"></p>
@@ -75,7 +75,7 @@
           <button class="icon-button" id="logout" type="button" aria-label="Log out" title="Log out"><i data-i="logout"></i></button>
         </div>
       </header>
-      <nav class="tabs nav" id="nav" aria-label="Chapters"></nav>
+      <nav class="nav" id="nav" aria-label="Chapters"></nav>
 
       <div class="page" id="page">
 
@@ -83,7 +83,7 @@
         <article class="view" id="view-today" data-icon="dashboard" data-title="Today">
           <div class="stat-row">
             <button type="button" class="stat room-toggle" id="t-room-toggle" aria-expanded="false" aria-controls="t-calculation">
-              <span class="stat-label"><i data-i="wallet"></i>Safe / day <span aria-hidden="true" class="room-arrow">⌄</span></span>
+              <span class="stat-label"><i data-i="wallet"></i><span id="t-room-label">Safe / day</span> <span aria-hidden="true" class="room-arrow">⌄</span></span>
               <span class="stat-value" id="t-room">—</span>
               <span class="room-period" id="t-period"></span>
             </button>
@@ -102,9 +102,10 @@
           </div>
           <h3 class="section"><i data-i="pie"></i>Spending by category</h3>
           <ul class="bars" id="t-cats"></ul>
-          <h3 class="section"><i data-i="history"></i>Latest</h3>
+          <div class="row-between"><h3 class="section"><i data-i="history"></i>Latest entries</h3>
+            <button type="button" class="ghost-button small" data-home-target="#w-sentence [name=sentence]"><i data-i="add"></i>Add entry</button></div>
           <ul class="ruled" id="t-recent"></ul>
-          <p class="hand muted hidden" id="t-empty"><button type="button" class="inline-link" data-go="write"><i data-i="edit"></i>Write your first line</button></p>
+          <p class="muted hidden" id="t-empty">No entries yet.</p>
         </article>
 
         <!-- Ledger -->
@@ -206,7 +207,7 @@
           <p class="muted hidden" id="o-empty"><i data-i="check_circle"></i>All settled</p>
           <div id="o-reminder"></div>
           <details class="fold">
-            <summary><i data-i="person_add"></i>Add</summary>
+            <summary><i data-i="person_add"></i>Add money owed</summary>
             <form id="o-add" class="grid2" autocomplete="off">
               <label class="icon-field"><i data-i="person"></i><input name="debtor" required maxlength="40" placeholder="Who" aria-label="Who"></label>
               <label class="icon-field"><i data-i="wallet"></i><input name="amount" inputmode="decimal" required placeholder="RM" aria-label="Amount in RM"></label>
@@ -220,7 +221,7 @@
           <p class="muted small" id="b-summary"></p>
           <ul class="ruled" id="b-list"></ul>
           <details class="fold">
-            <summary><i data-i="add"></i>Add plan</summary>
+            <summary><i data-i="add"></i>Add an instalment plan</summary>
             <form id="b-add" class="grid2" autocomplete="off">
               <label class="icon-field"><i data-i="card"></i>
                 <input name="provider" required maxlength="30" placeholder="Shopee PayLater" aria-label="Provider"></label>

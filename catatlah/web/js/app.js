@@ -203,18 +203,17 @@ function wireCover() {
     tab.click();
     tab.focus();
   });
-  const submit = (path) => async (event) => {
-    event.preventDefault();
+  const submit = (path) => guard(async (event) => {
     const form = event.currentTarget;
     $("#auth-error").textContent = "";
     try {
       const data = await api(path, formData(form));
       form.reset();
-      openBook(data.user);
+      await openBook(data.user);
     } catch (e) {
       $("#auth-error").textContent = e.message;
     }
-  };
+  });
   $("#login-form").addEventListener("submit", submit("/api/login"));
   $("#register-form").addEventListener("submit", submit("/api/register"));
 }
@@ -224,11 +223,14 @@ async function openBook(user, animateCover = true) {
   me = user;
   const cover = $("#cover");
   $("#book").classList.remove("hidden");
-  const tabs = STUDENT_TABS;
   const pill = el("span", { class: "nav-pill", "aria-hidden": "true" });
-  clear($("#nav")).append(pill, ...tabs.map(([id, name, label]) =>
-    el("button", { class: "tab", type: "button", "data-view": id, on: { click: () => go(id) } }, icon(name), label)));
-  go(tabs[0][0]);
+  clear($("#nav")).append(pill, ...STUDENT_TABS.map(([id, name, label]) =>
+    el("a", { class: "tab", href: "#" + id, "data-view": id, on: { click: (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      go(id, true);
+    } } }, icon(name), el("span", {}, label))));
+  go(currentChapter());
   const tourStatus = api("/api/tour").catch(() => null);
   if (animateCover && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     cover.classList.add("opening");
@@ -244,7 +246,10 @@ async function openBook(user, animateCover = true) {
 /** Runs the guided tour; finishing or skipping is remembered in profiles.txt. */
 function tour() {
   if (!me) return;
-  startTour({ go, currentView: $("#nav .active")?.dataset.view, name: me.username, onEnd: () => api("/api/tour", { done: true }).catch(() => {}) });
+  startTour({ go, currentView: $("#nav .active")?.dataset.view, name: me.username, onEnd: () => {
+    go(currentChapter());
+    api("/api/tour", { done: true }).catch(() => {});
+  } });
 }
 
 // Navigation
@@ -253,6 +258,7 @@ const loaders = {
   today: loadToday, ledger: loadLedger, write: () => {}, decide: () => {}, owed: loadOwed,
   chat: loadChat, me: loadMe,
 };
+const currentChapter = () => STUDENT_TABS.find(([id]) => "#" + id === location.hash)?.[0] || "today";
 
 function moveNavPill(animate) {
   const nav = $("#nav");
@@ -271,7 +277,9 @@ function moveNavPill(animate) {
   pill.style.opacity = "1";
 }
 
-function go(id) {
+function go(id, remember = false) {
+  if ($("#nav .active")?.dataset.view === id) return Promise.resolve();
+  if (remember) history.pushState(null, "", "#" + id);
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
   for (const t of document.querySelectorAll("#nav .tab")) {
     const active = t.dataset.view === id;
@@ -301,11 +309,17 @@ function wireBook() {
     showCover();
   }));
   window.addEventListener("resize", () => moveNavPill(false));
-  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+  window.addEventListener("hashchange", () => {
+    if (me && !$(".tour[open]")) go(currentChapter());
+  });
+  $(".skip").addEventListener("click", event => {
+    event.preventDefault();
+    $(me ? "#book" : ".auth-tab.active").focus();
+  });
   document.querySelectorAll("[data-home-target]").forEach(button => button.addEventListener("click", async () => {
     const target = $(button.dataset.homeTarget);
     const view = target.closest(".view");
-    await go(view.id.slice(5));
+    await go(view.id.slice(5), true);
     if (!view.classList.contains("hidden") && me) {
       if (!target.matches("input")) target.tabIndex = -1;
       target.focus();
@@ -331,7 +345,9 @@ async function loadToday() {
   const h = await api("/api/home");
   if (revision !== sessionRevision || $("#view-today").classList.contains("hidden")) return;
   setUsage(h.ai);
-  $("#t-room").textContent = h.roomKnown ? h.dailyRoom.text : "—";
+  const shortfall = h.roomKnown && h.dailyRoom.sen < 0;
+  $("#t-room-label").textContent = shortfall ? "Daily shortfall" : "Safe / day";
+  $("#t-room").textContent = h.roomKnown ? h.dailyRoom.text.replace(/^-/, "") : "—";
   $("#t-period").textContent = !h.roomKnown ? "Add cash or income to calculate"
     : h.paydaySet ? `${h.daysToPayday} ${h.daysToPayday === 1 ? "day" : "days"} to payday` : "30-day estimate";
   $("#t-today").textContent = h.spentToday.text;
@@ -349,7 +365,7 @@ async function loadToday() {
   if (hasBudget) {
     const meter = $("#t-meter");
     meter.max = h.budget.sen;
-    meter.value = Math.min(h.monthSpent.sen, h.budget.sen);
+    meter.value = h.monthSpent.sen;
     const caption = `${h.monthSpent.text} spent of ${h.budget.text}`;
     meter.setAttribute("aria-valuetext", caption);
     meter.classList.toggle("over", h.overBudget);
@@ -372,20 +388,18 @@ async function loadToday() {
   $("#t-tip").classList.toggle("hidden", h.cashKnown && h.paydaySet);
   $("#t-tip button").dataset.homeTarget = h.cashKnown ? "#m-form [name=payday]" : "#m-form [name=cash]";
   $("#t-tip span").textContent = h.cashKnown ? "Set your payday" : h.paydaySet ? "Set cash on hand" : "Set cash + payday";
-  $("#t-next").textContent = h.nextInstalment
-    ? `${h.nextInstalment.provider} · ${h.nextInstalment.amount.text}`
-    : "None scheduled";
+  $("#t-next").textContent = h.nextInstalment?.amount.text || "None scheduled";
   $("#t-due").textContent = h.nextInstalment
-    ? `${h.nextInstalment.late ? "Overdue since" : "Due"} ${h.nextInstalment.due}` : "";
+    ? `${h.nextInstalment.provider} · ${h.nextInstalment.late ? "Overdue since" : "Due"} ${h.nextInstalment.due}` : "";
   $("#t-owed").textContent = h.owedToMe.text;
   clear($("#t-cats")).append(...h.categories.map((c) => {
     const fill = el("i", {});
-    fill.style.width = `${Math.max(2, c.percent)}%`; // CSSOM, allowed by the strict CSP (no inline style attribute)
+    fill.style.width = `${c.percent}%`;
     return el("li", {}, el("span", {}, c.name), el("span", { class: "bar" }, fill),
       el("span", { class: "small" }, `${c.amount.text} · ${c.percent}%`));
   }));
   if (!h.categories.length) $("#t-cats").append(el("li", { class: "category-empty" }, "Your first expense this month will appear here."));
-  clear($("#t-recent")).append(...h.recent.map((e) => entryRow(e, false)));
+  clear($("#t-recent")).append(...h.recent.map(e => entryRow(e, false, false)));
   $("#t-empty").classList.toggle("hidden", h.recent.length > 0);
 }
 
@@ -459,7 +473,7 @@ function renderLedger() {
   if (!rows.length) {
     empty.append(el("strong", {}, filtered ? "No matching entries" : "Your ledger is empty"));
     if (filtered) empty.append("Try another search or reset the filters.");
-    else empty.append(el("button", { type: "button", class: "inline-link", on: { click: () => go("write") } }, "Write your first entry"));
+    else empty.append(el("button", { type: "button", class: "inline-link", on: { click: () => go("write", true) } }, "Write your first entry"));
   }
 }
 
@@ -512,14 +526,34 @@ async function addEntry(body) {
 // Write
 
 function wireWrite() {
-  attachTypingNib($("#w-sentence [name=sentence]"), () => inkOn);
+  function preview(id, result, path, show) {
+    const form = $(id);
+    const out = $(result);
+    const status = text => el("p", { class: "muted small", role: "status" }, text);
+    form.addEventListener("input", () => {
+      if ($("form, .thinking", out)) out.replaceChildren(status("Text changed. Preview it again."));
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if ($(".thinking", out)) return;
+      const waiting = thinking("Preparing preview…");
+      waiting.setAttribute("role", "status");
+      out.replaceChildren(waiting);
+      try {
+        const data = await api(path, formData(form));
+        if (waiting.isConnected) show(data);
+      } catch (error) {
+        if (waiting.isConnected && error.status !== 401) out.replaceChildren(status(error.message));
+      }
+    });
+    return form;
+  }
+  const sentence = preview("#w-sentence", "#w-draft", "/api/entries/parse", showDraft);
+  attachTypingNib(sentence.sentence, () => inkOn);
   document.querySelectorAll("[data-fill]").forEach((chip) => chip.addEventListener("click", () => {
-    $("#w-sentence [name=sentence]").value = chip.dataset.fill;
-    $("#w-sentence").requestSubmit();
-  }));
-  $("#w-sentence").addEventListener("submit", guard(async (ev) => {
-    const d = await api("/api/entries/parse", formData(ev.currentTarget));
-    showDraft(d);
+    sentence.sentence.value = chip.dataset.fill;
+    sentence.dispatchEvent(new Event("input"));
+    sentence.requestSubmit();
   }));
   const manual = $("#w-manual");
   function syncEntryFields() {
@@ -534,10 +568,7 @@ function wireWrite() {
     syncEntryFields();
     toast(`✓ ${r.entry.description} ${r.entry.signed}`);
   }));
-  $("#w-receipt").addEventListener("submit", guard(async (ev) => {
-    const r = await api("/api/receipt", formData(ev.currentTarget));
-    showReceipt(r);
-  }));
+  preview("#w-receipt", "#w-receipt-out", "/api/receipt", showReceipt);
 }
 
 function showDraft(d) {
@@ -554,20 +585,26 @@ function showDraft(d) {
     el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
   const words = d.question ? el("p", { class: "hand" }) : null;
   const card = el("div", { class: "card slip" }, el("h4", {}, icon("edit"), " Review entry"), words, form);
-  form.addEventListener("submit", guard(async () => {
-    const r = await addEntry({ ...formData(form), source: "sentence" });
-    showSavedEntry(card, r.entry);
-    $("#w-sentence").reset();
-  }));
+  wirePreviewSave(form, card, "sentence");
   clear($("#w-draft")).append(card);
   if (words) ink(words, d.question);
 }
 
-function showSavedEntry(card, entry) {
-  const row = entryRow(entry, false, false);
-  row.classList.add("entry-fresh");
-  card.replaceChildren(el("h4", {}, icon("check_circle"), " Entry saved"), el("ul", { class: "ruled" }, row));
-  ink(row.querySelector(".desc"), entry.description);
+function wirePreviewSave(form, card, source) {
+  form.addEventListener("submit", guard(async () => {
+    const body = formData(form);
+    if (source === "receipt") body.type = "expense";
+    const { entry } = await addEntry({ ...body, source });
+    if (!card.isConnected) {
+      toast(`Entry saved · ${entry.description}`);
+      return;
+    }
+    $("#w-" + source).reset();
+    const row = entryRow(entry, false, false);
+    row.classList.add("entry-fresh");
+    card.replaceChildren(el("h4", {}, icon("check_circle"), " Entry saved"), el("ul", { class: "ruled" }, row));
+    ink(row.querySelector(".desc"), entry.description);
+  }));
 }
 
 function showReceipt(r) {
@@ -587,11 +624,7 @@ function showReceipt(r) {
     r.items.length ? el("p", { class: "numbers" }, r.items.map((i) => `${i.name} ${i.amount.text}`).join(" · ")
       + (r.tax.sen ? ` · tax ${r.tax.text}` : "")) : null,
     form);
-  form.addEventListener("submit", guard(async () => {
-    const res = await addEntry({ ...formData(form), type: "expense", source: "receipt" });
-    showSavedEntry(card, res.entry);
-    $("#w-receipt").reset();
-  }));
+  wirePreviewSave(form, card, "receipt");
   clear($("#w-receipt-out")).append(card);
 }
 
@@ -607,14 +640,21 @@ const purchaseLabels = {
 };
 
 function wireDecide() {
-  $("#d-afford").addEventListener("submit", guard(async (ev) => {
-    const out = clear($("#d-verdict"));
-    out.append(thinking("Checking…"));
+  const afford = $("#d-afford");
+  const verdict = $("#d-verdict");
+  afford.addEventListener("input", () => clear(verdict));
+  afford.addEventListener("submit", async event => {
+    event.preventDefault();
+    if ($(".thinking", verdict)) return;
+    const waiting = thinking("Checking…");
+    waiting.setAttribute("role", "status");
+    verdict.replaceChildren(waiting);
     try {
-      const v = await api("/api/afford", formData(ev.currentTarget));
+      const v = await api("/api/afford", formData(afford));
+      if (!waiting.isConnected) return;
       setUsage(v.ai);
       const words = el("p", { class: "hand verdict-words" });
-      out.replaceChildren(el("div", { class: `card v-${v.verdict}` },
+      verdict.replaceChildren(el("div", { class: `card v-${v.verdict}` },
         el("div", { class: "verdict" }, el("span", { class: "badge" }, purchaseLabels[v.verdict]), el("span", {}, v.item, " · ", v.cost.text)),
         words,
         v.reasons.length ? el("ul", { class: "reasons" }, v.reasons.map((x) => el("li", {}, x))) : null,
@@ -622,10 +662,11 @@ function wireDecide() {
         v.source === "AI" ? el("p", { class: "muted small" }, "Explanation by Companion") : null));
       ink(words, v.text);
     } catch (e) {
-      out.replaceChildren();
-      throw e;
+      if (!waiting.isConnected) return;
+      clear(verdict);
+      if (e.status !== 401) toast(e.message);
     }
-  }));
+  });
   const split = $("#d-split");
   const out = $("#d-split-out");
   let selectedPayer = "me";
@@ -698,7 +739,7 @@ function splitReceiptLine(view, id, label, amount) {
       $("#l-form").reset();
       $("#l-q").value = id;
     }
-    await go(view);
+    await go(view, true);
     const row = view === "ledger" ? $(`#l-list [data-entry-id="${id}"]`) : $(`#o-list [data-owed-id="${id}"]`);
     if (row) row.focus();
   };
@@ -1186,9 +1227,19 @@ async function loadChat() {
 
 // Me
 
+const profileEdits = new Set();
+let profileRevision = 0;
+
 function wireMe() {
-  $("#m-form").addEventListener("submit", guard(async (ev) => {
-    const p = await api("/api/profile", formData(ev.currentTarget));
+  const profile = $("#m-form");
+  profile.addEventListener("input", event => profileEdits.add(event.target.name));
+  profile.addEventListener("submit", guard(async () => {
+    const fields = formData(profile);
+    const p = await api("/api/profile", fields);
+    profileRevision++;
+    for (const [name, value] of Object.entries(fields)) {
+      if (profile.elements[name].value.trim() === value) profileEdits.delete(name);
+    }
     fillProfile(p);
     toast("Saved ✓");
     await loadFirstInk();
@@ -1283,9 +1334,8 @@ function wireMe() {
 function fillProfile(p) {
   const f = $("#m-form");
   for (const k of ["cash", "payday", "budget", "emergency", "goalTitle", "goalTarget", "goalSaved", "goalDeadline", "age"]) {
-    if (f[k]) f[k].value = p[k] ?? "";
+    if (!profileEdits.has(k)) f[k].value = k === "payday" ? p[k] || "" : p[k] ?? "";
   }
-  if (!p.payday) f.payday.value = "";
   $("#m-2fa-state").textContent = p.twoFactor
     ? `On — a code after the password, ${p.recoveryCodesLeft} recovery codes left.`
     : "Off — a password is enough.";
@@ -1331,7 +1381,11 @@ async function loadActivity() {
 
 async function loadMe() {
   if (!$("#m-month").value) $("#m-month").value = today.slice(0, 7);
-  await Promise.all([api("/api/profile").then(fillProfile), loadFirstInk(), loadAudit(), loadActivity()]);
+  const revision = profileRevision;
+  const profile = api("/api/profile").then(p => {
+    if (revision === profileRevision) fillProfile(p);
+  });
+  await Promise.all([profile, loadFirstInk(), loadAudit(), loadActivity()]);
 }
 
 boot();
