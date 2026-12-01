@@ -234,15 +234,18 @@ async function openBook(user, animateCover = true) {
       event.preventDefault();
       go(id, true);
     } } }, icon(name), el("span", {}, label))));
-  go(currentChapter());
+  const chapter = currentChapter();
   const tourStatus = api("/api/tour").catch(() => null);
-  if (animateCover && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const animated = animateCover && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (animated) {
     cover.classList.add("opening");
     await Promise.allSettled($(".leather", cover).getAnimations().map(animation => animation.finished));
   }
   if (me !== user) return;
   cover.classList.add("hidden");
   cover.classList.remove("opening");
+  // Load the first chapter only once the cover is away, so its ink animation is seen, not spent hidden.
+  go(chapter);
   const status = await tourStatus;
   if (me === user && status && !status.done && $("#view-today:not(.hidden)")) tour();
 }

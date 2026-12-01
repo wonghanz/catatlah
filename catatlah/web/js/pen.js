@@ -19,7 +19,13 @@ export function writeInk(el, text, { animate = true } = {}) {
   activeWriting.get(el)?.();
   el.textContent = text;
   el.classList.add("ink-host");
-  if (!animate || reduceMotion() || !text || !el.getClientRects().length) return Promise.resolve();
+  if (!animate || reduceMotion() || !text) return Promise.resolve();
+  // The first view can still be mid-layout on page load; wait for it to be measurable before writing.
+  if (!el.getClientRects().length) {
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      resolve(writeInk(el, text, { animate }));
+    })));
+  }
 
   const chars = [...text].map(ch => {
     const node = document.createElement(ch === "\n" ? "br" : "span");
