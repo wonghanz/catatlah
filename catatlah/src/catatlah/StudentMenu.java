@@ -190,7 +190,7 @@ public class StudentMenu {
     private void viewMonth() {
         LocalDate today = app.today();
         LocalDate from = today.withDayOfMonth(1);
-        LedgerRecord[] rows = app.getLedger().search(user.getUsername(), "", from, today);
+        LedgerRecord[] rows = app.getLedger().search(user.getUsername(), "", "", from, today);
         ui.section("This month: " + from + " to " + today);
         printRows(rows);
         ui.say("  Money out " + MoneyUtil.format(app.getLedger().spent(user.getUsername(), from, today))
@@ -221,7 +221,7 @@ public class StudentMenu {
                 to = t;
             }
         }
-        LedgerRecord[] rows = app.getLedger().search(user.getUsername(), keyword, from, to);
+        LedgerRecord[] rows = app.getLedger().search(user.getUsername(), keyword, "", from, to);
         printRows(rows);
         long out = 0;
         long in = 0;

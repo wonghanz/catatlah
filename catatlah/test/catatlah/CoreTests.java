@@ -110,16 +110,26 @@ final class CoreTests {
         });
         test("search sorts newest first, filters by user, word and date", () -> {
             Ledger l = sample();
-            LedgerRecord[] all = l.search("aina", "", null, null);
+            LedgerRecord[] all = l.search("aina", "", "", null, null);
             eq(4, all.length, "aina has 4");
             eq("E00001", all[0].getId(), "newest first");
             for (int k = 1; k < all.length; k++) {
                 check(!all[k].getDate().isAfter(all[k - 1].getDate()), "sorted");
             }
-            eq(1, l.search("aina", "grab", null, null).length, "keyword");
-            eq(2, l.search("aina", "food", null, null).length, "category keyword");
-            eq(2, l.search("aina", "", TODAY.minusDays(1), TODAY).length, "date range");
-            eq(1, l.search("bala", "", null, null).length, "other user");
+            eq(1, l.search("aina", "grab", "", null, null).length, "keyword");
+            eq(2, l.search("aina", "food", "", null, null).length, "category keyword");
+            eq(2, l.search("aina", "", "", TODAY.minusDays(1), TODAY).length, "date range");
+            eq(1, l.search("bala", "", "", null, null).length, "other user");
+        });
+        test("exact category filter matches only that category's expenses", () -> {
+            Ledger l = sample();
+            LedgerRecord[] food = l.search("aina", "", "Food", null, null);
+            eq(2, food.length, "two food entries");
+            for (LedgerRecord r : food) {
+                eq("Food", r.extraField(), "each is Food");
+            }
+            eq(0, l.search("bala", "", "Food", null, null).length, "income has no category, so nothing matches");
+            eq(4, l.search("aina", "", "", null, null).length, "empty category matches everything");
         });
         test("totals and delete with gap closing", () -> {
             Ledger l = sample();
@@ -140,7 +150,7 @@ final class CoreTests {
             ledger.replace(new ExpenseRecord("E9", "aina", 300, TODAY, "Book edited", "Study", "manual"));
             // The undo path appends the deleted entry back to storage.
             ledger.add(ledger.delete("aina", "E9"));
-            LedgerRecord[] rows = ledger.search("aina", "", null, null);
+            LedgerRecord[] rows = ledger.search("aina", "", "", null, null);
             eq("E00010", rows[0].getId(), "new income is ahead of the earlier expense");
             eq("E9", rows[1].getId(), "editing and restoring do not promote an old entry");
             eq("imported", rows[2].getId(), "legacy IDs without an issued number remain readable");

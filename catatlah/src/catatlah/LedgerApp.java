@@ -665,10 +665,10 @@ public class LedgerApp {
         // calculate. NumberCheck then only lets through numbers that appear in this list.
         sb.append("Today: ").append(today).append('\n');
         sb.append("Spent today: ").append(MoneyUtil.plain(spentToday)).append(" in ")
-                .append(ledger.search(name, "", today, today).length).append(" lines\n");
+                .append(ledger.search(name, "", "", today, today).length).append(" lines\n");
         sb.append("Received today: ").append(MoneyUtil.plain(ledger.received(name, today, today))).append('\n');
         sb.append("Spent this month: ").append(MoneyUtil.plain(spentMonth)).append(" in ")
-                .append(ledger.search(name, "", monthStart, today).length).append(" lines\n");
+                .append(ledger.search(name, "", "", monthStart, today).length).append(" lines\n");
         sb.append("Received this month: ").append(MoneyUtil.plain(ledger.received(name, monthStart, today))).append('\n');
         sb.append("Average spent per day this month: ")
                 .append(MoneyUtil.plain(spentMonth / today.getDayOfMonth())).append('\n');
@@ -710,7 +710,7 @@ public class LedgerApp {
         sb.append("Owed to me (open): ").append(MoneyUtil.plain(receivables.openTotal(name))).append('\n');
         sb.append("Instalments due before payday: ").append(MoneyUtil.plain(instalments.unpaidDueBy(name,
                 p.nextPayday(today)))).append('\n');
-        LedgerRecord[] recent = ledger.search(name, "", null, null);
+        LedgerRecord[] recent = ledger.search(name, "", "", null, null);
         for (int i = 0; i < recent.length && i < 8; i++) {
             LedgerRecord r = recent[i];
             sb.append("Recent: ").append(r.getDate()).append(' ').append(r.isSpending() ? "spent " : "received ")

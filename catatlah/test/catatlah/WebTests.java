@@ -276,6 +276,10 @@ final class WebTests {
                         "date", "2040-01-01")).status, "date too far");
                 Resp list = aina.get("/api/entries?q=lemak");
                 contains(list.body, "\"count\":2", "search");
+                Resp food = aina.get("/api/entries?category=Food");
+                contains(food.body, "\"count\":2", "category filter keeps only food expenses");
+                contains(food.body, "\"extra\":\"Food\"", "each row is Food");
+                eq(400, aina.get("/api/entries?category=Snacks").status, "unknown category refused");
                 String file = Files.readString(root.resolve("data").resolve("entries.txt"), StandardCharsets.UTF_8);
                 contains(file, "|1250|Food|Nasi \\p lemak <b>|2026-11-20|manual", "pipe escaped in entries.txt");
             });

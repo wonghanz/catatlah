@@ -109,7 +109,7 @@ public final class ReportWriter {
                     .append(ConsoleUI.pad(pct + "%", 5)).append(bar(pct)).append('\n');
         }
         LedgerRecord biggest = null;
-        LedgerRecord[] rows = app.getLedger().search(name, "", from, to);
+        LedgerRecord[] rows = app.getLedger().search(name, "", "", from, to);
         for (LedgerRecord r : rows) {
             if (r.isSpending() && (biggest == null || r.getAmountSen() > biggest.getAmountSen())) {
                 biggest = r;
@@ -141,7 +141,7 @@ public final class ReportWriter {
         int noSpend = noSpendDays(app, name, counted(app, monday, user), through);
         int streak = longestNoSpendStreak(app, name, counted(app, monday, user), through);
         String persona = persona(cats, noSpend, spent, 0);
-        int entries = app.getLedger().search(name, "", monday, through).length;
+        int entries = app.getLedger().search(name, "", "", monday, through).length;
 
         int w = 44;
         StringBuilder sb = new StringBuilder();
@@ -259,7 +259,7 @@ public final class ReportWriter {
         int streak = longestNoSpendStreak(app, name, counted(app, from, user), to);
         long budget = app.getProfiles().forUser(name).getMonthlyBudgetSen();
         String persona = persona(cats, noSpend, spent, budget);
-        int entries = app.getLedger().search(name, "", from, to).length;
+        int entries = app.getLedger().search(name, "", "", from, to).length;
 
         int w = 44;
         StringBuilder sb = new StringBuilder();

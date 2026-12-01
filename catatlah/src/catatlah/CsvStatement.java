@@ -16,7 +16,7 @@ public final class CsvStatement {
     public static String month(Ledger ledger, String username, YearMonth month) {
         LocalDate from = month.atDay(1);
         LocalDate to = month.atEndOfMonth();
-        LedgerRecord[] rows = ledger.search(username, "", from, to);
+        LedgerRecord[] rows = ledger.search(username, "", "", from, to);
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append("Date,Type,Description,Category,Amount (RM),Source,ID\r\n");
         long spent = 0;

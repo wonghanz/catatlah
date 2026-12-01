@@ -495,6 +495,16 @@ public class Companion {
         return "Other";
     }
 
+    /** True when the text names one of the ledger categories exactly. */
+    static boolean isCategory(String text) {
+        for (String c : CATEGORIES) {
+            if (c.equalsIgnoreCase(text.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String cleanText(String s) {
         String t = Sanitizer.clean(s, 60);
         return t.isEmpty() ? "Entry" : t;

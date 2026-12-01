@@ -109,21 +109,21 @@ public class Ledger {
     }
 
     /**
-     * Records of one user, newest first, optionally filtered by a keyword (description or category)
-     * and a date range. Either bound may be null.
+     * Records of one user, newest first, optionally filtered by a keyword (description, category or
+     * id), an exact category and a date range. Bounds may be null; an empty category matches all.
      */
-    public LedgerRecord[] search(String username, String keyword, LocalDate from, LocalDate to) {
+    public LedgerRecord[] search(String username, String keyword, String category, LocalDate from, LocalDate to) {
         String needle = keyword == null ? "" : keyword.trim().toLowerCase();
         int matches = 0;
         for (int i = 0; i < recordCount; i++) {
-            if (matches(records[i], username, needle, from, to)) {
+            if (matches(records[i], username, needle, category, from, to)) {
                 matches++;
             }
         }
         LedgerRecord[] out = new LedgerRecord[matches];
         int k = 0;
         for (int i = 0; i < recordCount; i++) {
-            if (matches(records[i], username, needle, from, to)) {
+            if (matches(records[i], username, needle, category, from, to)) {
                 out[k++] = records[i];
             }
         }
@@ -131,7 +131,8 @@ public class Ledger {
         return out;
     }
 
-    private static boolean matches(LedgerRecord r, String username, String needle, LocalDate from, LocalDate to) {
+    private static boolean matches(LedgerRecord r, String username, String needle, String category,
+                                   LocalDate from, LocalDate to) {
         if (!r.getUsername().equals(username)) {
             return false;
         }
@@ -139,6 +140,11 @@ public class Ledger {
             return false;
         }
         if (to != null && r.getDate().isAfter(to)) {
+            return false;
+        }
+        // Income has no category, so an exact category filter only ever matches expenses.
+        if (category != null && !category.isEmpty()
+                && !(r instanceof ExpenseRecord && ((ExpenseRecord) r).getCategory().equals(category))) {
             return false;
         }
         if (needle.isEmpty()) {

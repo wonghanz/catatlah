@@ -228,7 +228,7 @@ final class StudentApi {
             j.object().field("name", cats.name(i)).money("amount", cats.total(i)).field("percent", cats.percent(i)).end();
         }
         j.end();
-        LedgerRecord[] recent = ledger.search(name, "", null, null);
+        LedgerRecord[] recent = ledger.search(name, "", "", null, null);
         j.name("recent").array();
         for (int i = 0; i < recent.length && i < 6; i++) {
             entryJson(j, recent[i]);
@@ -262,7 +262,12 @@ final class StudentApi {
             from = to;
             to = t;
         }
-        LedgerRecord[] rows = app.getLedger().search(u.getUsername(), Sanitizer.clean(r.query("q"), 40), from, to);
+        String category = r.query("category");
+        if (!category.isEmpty() && !Companion.isCategory(category)) {
+            throw new ApiException(400, "Unknown category.");
+        }
+        LedgerRecord[] rows = app.getLedger().search(u.getUsername(), Sanitizer.clean(r.query("q"), 40),
+                category.isEmpty() ? "" : category, from, to);
         long out = 0;
         long in = 0;
         JsonWriter j = new JsonWriter().object().name("entries").array();

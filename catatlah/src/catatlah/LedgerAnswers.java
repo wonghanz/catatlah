@@ -85,7 +85,7 @@ final class LedgerAnswers {
         boolean all = category.isEmpty();
         long total = 0;
         int count = 0;
-        for (LedgerRecord record : app.getLedger().search(name, "", from, to)) {
+        for (LedgerRecord record : app.getLedger().search(name, "", "", from, to)) {
             if (record.isSpending() && (all || category.equalsIgnoreCase(record.extraField()))) {
                 total += record.getAmountSen();
                 count++;
