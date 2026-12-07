@@ -173,6 +173,31 @@ public class Companion {
         return mayCallDecision(user) ? AppLock.offLock(() -> ai.triageChat(said)) : null;
     }
 
+    /** Extracts receipt text from a base64 JPEG photo using the configured OCR model, or null if unavailable. */
+    public String ocrReceipt(User user, String base64Jpeg, LocalDate today) {
+        if (base64Jpeg == null || base64Jpeg.isBlank()) {
+            return null;
+        }
+        String why = whyNoAi(user, today);
+        if (why != null) {
+            log.save(user.getUsername(), "ocr", "FALLBACK", why);
+            return null;
+        }
+        try {
+            String raw = AppLock.offLockAi(() -> ai.ocrReceipt(base64Jpeg));
+            String text = Sanitizer.cleanKeepLines(raw, 4000);
+            if (text.isEmpty()) {
+                log.save(user.getUsername(), "ocr", "FALLBACK", "Empty OCR result");
+                return null;
+            }
+            log.save(user.getUsername(), "ocr", "AI", text);
+            return text;
+        } catch (AIServiceException e) {
+            log.save(user.getUsername(), "ocr", "FALLBACK", e.getMessage());
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- chat & context window
 
     /** Detects an explicit memo (such as "remember ...") in a user message, or null. */

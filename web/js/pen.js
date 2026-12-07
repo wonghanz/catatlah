@@ -165,3 +165,52 @@ export function attachTypingNib(input, isEnabled = () => true) {
     input.form.addEventListener("reset", () => setTimeout(() => update(false), 0));
   }
 }
+
+let audioCtx = null;
+function getAudio() {
+  if (reduceMotion()) return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  return audioCtx;
+}
+
+/** Synthesizes a soft paper-turn rustle using filtered noise (no external audio files). */
+export function playPageSound(enabled) {
+  if (!enabled) return;
+  const ctx = getAudio();
+  if (!ctx) return;
+  const dur = 0.14;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const env = Math.sin((i / data.length) * Math.PI);
+    data[i] = (Math.random() * 2 - 1) * env * 0.08;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.value = 1400;
+  filter.Q.value = 0.8;
+  src.connect(filter).connect(ctx.destination);
+  src.start();
+}
+
+/** Synthesizes a subtle nib-on-paper tick. */
+export function playInkSound(enabled) {
+  if (!enabled) return;
+  const ctx = getAudio();
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(520, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.035);
+  gain.gain.setValueAtTime(0.035, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.04);
+}

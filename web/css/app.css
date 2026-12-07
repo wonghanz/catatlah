@@ -33,8 +33,10 @@ select {
 /* lists */
 .ruled li .row-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; height: 32px; align-items: center; }
 .ruled li .row-actions .icon-button { width: 28px; height: 28px; min-height: 28px; }
-:is(#o-list, #b-list) li { grid-auto-rows: auto; padding: 8px 2px; border-bottom: 1px solid var(--rule); }
-:is(#o-list, #b-list) :is(.desc, .meta) { line-height: 1.45; overflow-wrap: anywhere; }
+:is(#o-list, #b-list) li { grid-auto-rows: 32px; padding: 0 2px; }
+:is(#o-list, #b-list) :is(.desc, .meta) { line-height: 32px; overflow-wrap: anywhere; }
+.meta-inline { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.meta-inline .mi { width: 13px; height: 13px; margin: 0; }
 :is(#o-list, #b-list) .row-actions { height: auto; }
 .ruled .tag { font-size: 11px; line-height: 18px; vertical-align: middle; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 1px 8px; margin-left: 6px; border: 1px solid var(--rule); color: var(--ink-2); }
 .tag.CHASE_NOW, .tag.late { color: var(--berry); border-color: rgba(163,59,56,.4); }
@@ -86,7 +88,7 @@ select {
 }
 .period-panel header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .period-panel h3 { margin: 0; font-size: 20px; }
-.period-panel header input { max-width: 100%; min-height: 44px; padding: 0 6px; font: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--gold); }
+.period-panel header input { max-width: 100%; min-height: 32px; padding: 0 6px; font: inherit; color: var(--ink); background: transparent; border: 0; }
 #m-week-range, #m-month-range { margin: 8px 0 0; line-height: 1.4; }
 .month-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .month-tools button { border-radius: 8px; padding: 6px 2px; }
@@ -277,15 +279,17 @@ button .mi, summary .mi, .section .mi, .stat-label .mi, .field-label .mi, .page-
 .room-toggle .stat-label, .room-toggle .stat-value { display: block; }
 .room-arrow { float: right; color: var(--ink-2); }
 .room-toggle[aria-expanded="true"] .room-arrow { transform: rotate(180deg); }
-.room-calculation { margin: -18px 0 24px; padding: 10px 14px; border-left: 2px solid var(--gold); background: var(--paper-2); font-size: 14px; line-height: 1.5; }
-.room-calculation p { margin: 4px 0 0; }
+.room-calculation { margin: -16px 0 32px; padding: 0 14px; border-left: 2px solid var(--gold); background: rgba(237, 227, 213, .45); font-size: 14px; line-height: 32px; }
+.room-calculation p { margin: 0; line-height: 32px; }
 .room-row { display: flex; justify-content: space-between; gap: 10px; }
 .room-row strong, .room-equation .nowrap { white-space: nowrap; }
-.room-equation { border-top: 1px solid var(--rule); padding-top: 6px; font-variant-numeric: tabular-nums; }
-.sticky #t-note { font-size: 17px; font-weight: 600; }
-.note-category { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.4; }
-.split-receipt { flex: 1; min-width: 0; padding: 8px 0; }
-.receipt-line { display: flex; gap: 8px; align-items: center; text-align: left; width: 100%; padding: 6px 2px; min-height: 40px; background: transparent; border: 0; border-top: 1px solid var(--rule); color: var(--ink); font: inherit; cursor: pointer; }
+.room-equation { padding-top: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.sticky #t-note { font-size: 17px; font-weight: 700; }
+.note-category { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 32px; }
+.split-receipt { flex: 1; min-width: 0; padding: 0; }
+.split-receipt strong .mi { margin-right: 4px; color: var(--sage); }
+.receipt-line { display: flex; gap: 8px; align-items: center; text-align: left; width: 100%; padding: 0 2px; min-height: 32px; line-height: 32px; background: transparent; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.receipt-line .mi { width: 14px; height: 14px; margin: 0; color: var(--gold); }
 .receipt-line strong { margin-left: auto; white-space: nowrap; }
 .receipt-line:hover, .receipt-line:focus-visible { color: var(--berry); }
 .ruled li[tabindex="-1"]:focus { outline: 2px solid var(--gold); outline-offset: -2px; }

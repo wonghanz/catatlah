@@ -113,15 +113,6 @@ final class StudentApi {
                 }
                 return ApiReply.ok(new JsonWriter().object()
                         .field("done", app.getProfiles().forUser(u.getUsername()).isTourDone()).end());
-            case "/api/2fa/setup":
-                Api.need(r, "POST");
-                return twoFactorSetup(u);
-            case "/api/2fa/enable":
-                Api.need(r, "POST");
-                return twoFactorEnable(r, u);
-            case "/api/2fa/disable":
-                Api.need(r, "POST");
-                return twoFactorDisable(r, u);
             case "/api/audit":
                 Api.need(r, "GET");
                 return audit();
@@ -650,8 +641,24 @@ final class StudentApi {
 
     private ApiReply receipt(ApiRequest r, User u) throws ApiException {
         String text = r.raw("text");
+        String photo = ReceiptPhoto.checked(r.raw("photo"));
+        String ocrText = "";
         if (text.isBlank()) {
-            throw new ApiException(400, "Paste the receipt text first.");
+            if (photo.isEmpty()) {
+                throw new ApiException(400, "Paste the receipt text or choose a receipt photo first.");
+            }
+            String ocr = app.getCompanion().ocrReceipt(u, photo, app.today());
+            if (ocr == null || ocr.isBlank()) {
+                JsonWriter fallback = new JsonWriter().object().field("verdict", "NEEDS_REVIEW")
+                        .field("merchant", "").field("date", app.today().toString())
+                        .money("total", 0).money("tax", 0).money("serviceCharge", 0)
+                        .field("category", "Other")
+                        .strings("reasons", new String[]{"Could not read text from the receipt photo automatically; enter the details below."})
+                        .name("items").array().end();
+                return ApiReply.ok(fallback.end());
+            }
+            text = ocr;
+            ocrText = ocr;
         }
         if (text.length() > 8000) {
             throw new ApiException(400, "That receipt text is too long.");
@@ -666,7 +673,11 @@ final class StudentApi {
                 .field("date", reader.getDate() == null ? null : reader.getDate().toString())
                 .money("total", Math.max(0, reader.getTotalSen())).money("tax", reader.getTaxSen())
                 .money("serviceCharge", reader.getServiceChargeSen())
-                .field("category", category).strings("reasons", reader.getReasons()).name("items").array();
+                .field("category", category).strings("reasons", reader.getReasons());
+        if (!ocrText.isEmpty()) {
+            j.field("ocrText", ocrText);
+        }
+        j.name("items").array();
         for (int i = 0; i < reader.getItemCount(); i++) {
             j.object().field("name", reader.getItemName(i)).money("amount", reader.getItemSen(i)).end();
         }
@@ -686,7 +697,6 @@ final class StudentApi {
                 .field("goalSaved", MoneyUtil.plain(p.getGoalSavedSen()))
                 .field("goalDeadline", p.getGoalDeadline() == null ? "" : p.getGoalDeadline().toString())
                 .field("emergency", MoneyUtil.plain(p.getEmergencySavedSen())).field("age", p.getAge())
-                .field("twoFactor", u.hasTotp()).field("recoveryCodesLeft", u.recoveryCodesLeft())
                 .field("daysToPayday", ChronoUnit.DAYS.between(app.today(), p.nextPayday(app.today())));
         aiJson(j, u);
         return ApiReply.ok(j.end());
@@ -728,40 +738,6 @@ final class StudentApi {
             throw new ApiException(500, "Could not save. Please try again.");
         }
         return profile(u);
-    }
-
-    /** Starts two-factor setup and returns the key plus the otpauth:// link the app reads. */
-    private ApiReply twoFactorSetup(User u) throws ApiException {
-        String secret = app.twoFactorSetup(u);
-        return ApiReply.ok(new JsonWriter().object().field("secret", secret)
-                .field("uri", Totp.uri(u.getUsername(), secret))
-                .field("digits", Totp.DIGITS).field("period", Totp.PERIOD_SECONDS)
-                .field("enabled", false).end());
-    }
-
-    private ApiReply twoFactorEnable(ApiRequest r, User u) throws ApiException {
-        String[] codes;
-        try {
-            codes = app.twoFactorEnable(u, r.raw("code"));
-        } catch (IllegalStateException e) {
-            throw new ApiException(400, e.getMessage());
-        }
-        if (codes == null) {
-            throw new ApiException(400, "That code is not right. Check the clock on your phone and try again.");
-        }
-        JsonWriter j = new JsonWriter().object().field("enabled", true).field("recoveryCodesLeft", codes.length)
-                .name("recoveryCodes").array();
-        for (String code : codes) {
-            j.value(code);
-        }
-        return ApiReply.ok(j.end().end());
-    }
-
-    private ApiReply twoFactorDisable(ApiRequest r, User u) throws ApiException {
-        if (!app.twoFactorDisable(u, r.password("password"), r.raw("code"))) {
-            throw new ApiException(403, "The password or the code is not right.");
-        }
-        return ApiReply.ok(new JsonWriter().object().field("enabled", false).end());
     }
 
     /** The student's own last few actions, in words, for the Settings page. */

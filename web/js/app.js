@@ -1,6 +1,6 @@
 // CATATLAH web book. Talks only to the Java backend at /api (same site, cookie session).
 // Every piece of user data is written with textContent, never parsed as HTML.
-import { writeInk, thinking, attachTypingNib } from "./pen.js";
+import { writeInk, thinking, attachTypingNib, playPageSound, playInkSound } from "./pen.js";
 import { icon, iconize } from "./icons.js";
 import { startTour } from "./tour.js";
 
@@ -69,9 +69,11 @@ async function api(path, body) {
   return data;
 }
 
-function toast(message) {
+function toast(message, iconName = null) {
   const t = $("#toast");
-  t.textContent = message;
+  clear(t);
+  if (iconName) t.append(icon(iconName));
+  t.append(document.createTextNode(message));
   t.classList.remove("hidden");
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.add("hidden"), 3200);
@@ -163,7 +165,7 @@ async function boot() {
     $("#demo-button").addEventListener("click", guard(async () => {
       const created = await api("/api/demo", {});
       await openBook(created.user);
-      toast("Sample book ready ✓");
+      toast("Sample book ready", "check");
     }));
   }
   // Login may have completed while the initial status response was in flight.
@@ -281,11 +283,21 @@ function moveNavPill(animate) {
   pill.style.opacity = "1";
 }
 
+let soundOn = false;
+try { soundOn = localStorage.getItem("catatlah-sound") === "on"; } catch { /* private mode */ }
+
 function go(id, remember = false) {
-  if ($("#nav .active")?.dataset.view === id) return Promise.resolve();
+  const prevId = $("#nav .active")?.dataset.view;
+  if (prevId === id) return Promise.resolve();
   if (id !== "chat" && $("#c-history").open) $("#c-history").close();
   if (remember) history.pushState(null, "", "#" + id);
-  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("hidden", v.id !== `view-${id}`));
+  const views = [...document.querySelectorAll(".view")];
+  const prevIdx = views.findIndex((v) => v.id === `view-${prevId}`);
+  const nextIdx = views.findIndex((v) => v.id === `view-${id}`);
+  views.forEach((v) => {
+    v.classList.remove("flip-in-next", "flip-in-prev");
+    v.classList.toggle("hidden", v.id !== `view-${id}`);
+  });
   for (const t of document.querySelectorAll("#nav .tab")) {
     const active = t.dataset.view === id;
     t.classList.toggle("active", active);
@@ -294,6 +306,10 @@ function go(id, remember = false) {
   }
   moveNavPill(true);
   const view = $(`#view-${id}`);
+  if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx) {
+    view.classList.add(nextIdx > prevIdx ? "flip-in-next" : "flip-in-prev");
+    playPageSound(soundOn);
+  }
   $("#page-kicker").textContent = new Date(`${today}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
   clear($("#page-title")).append(icon(view.dataset.icon), view.dataset.title);
   $("#page").scrollTop = 0;
@@ -301,6 +317,18 @@ function go(id, remember = false) {
 }
 
 function wireBook() {
+  const soundBtn = $("#sound-toggle");
+  const syncSound = () => {
+    clear(soundBtn).append(icon(soundOn ? "volume_up" : "volume_off"));
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+  };
+  syncSound();
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem("catatlah-sound", soundOn ? "on" : "off"); } catch { /* private mode */ }
+    syncSound();
+    if (soundOn) playInkSound(true);
+  });
   $("#tour-btn").addEventListener("click", () => tour());
   $("#logout").addEventListener("click", guard(async () => {
     await api("/api/logout", {});
@@ -424,6 +452,28 @@ async function loadToday() {
   if (!h.categories.length) $("#t-cats").append(el("li", { class: "category-empty" }, "Your first expense this month will appear here."));
   clear($("#t-recent")).append(...h.recent.map(e => entryRow(e, false, false)));
   $("#t-empty").classList.toggle("hidden", h.recent.length > 0);
+  renderSparkline(h.recent);
+}
+
+function renderSparkline(recent) {
+  const wrap = clear($("#t-spark-wrap"));
+  const expenses = recent.filter((e) => e.type === "EXPENSE").slice(0, 7).reverse();
+  if (expenses.length < 2) { wrap.classList.add("hidden"); return; }
+  wrap.classList.remove("hidden");
+  const max = Math.max(...expenses.map((e) => e.amount.sen), 1);
+  const w = 320, h = 52, pad = 6;
+  const pts = expenses.map((e, i) => [
+    pad + (i * (w - pad * 2)) / (expenses.length - 1),
+    h - pad - ((e.amount.sen / max) * (h - pad * 2)),
+  ]);
+  const d = pts.map(([x, y], i) => (i ? `L${x.toFixed(1)},${y.toFixed(1)}` : `M${x.toFixed(1)},${y.toFixed(1)}`)).join(" ");
+  const area = `${d} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("class", "ink-spark");
+  svg.innerHTML = `<path class="area" d="${area}"/><path class="line" d="${d}"/>`
+    + pts.map(([x, y]) => `<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`).join("");
+  wrap.append(svg);
 }
 
 // Ledger
@@ -521,7 +571,7 @@ function editEntry(e) {
   form.addEventListener("submit", guard(async () => {
     await api("/api/entries/update", { id: e.id, ...formData(form) });
     card.remove();
-    toast("Saved ✓");
+    toast("Saved", "check");
     await loadLedger();
     focusRow();
   }));
@@ -631,7 +681,7 @@ function wireWrite() {
     const r = await addEntry(formData(manual));
     manual.reset();
     syncEntryFields();
-    toast(`✓ ${r.entry.description} ${r.entry.signed}`);
+    toast(`${r.entry.description} ${r.entry.signed}`, "check");
   }));
   const picker = $("#w-photo");
   const status = $("#w-photo-status");
@@ -678,8 +728,10 @@ function wireWrite() {
     const text = form.text.value.trim();
     const attachment = photo;
     if (!text && !attachment) throw new Error("Add a photo or paste receipt text first.");
-    const result = text ? await api("/api/receipt", { text })
-      : { total: { sen: 0 }, date: today, category: "Other", reasons: [], items: [] };
+    const result = await api("/api/receipt", { text, photo: attachment });
+    if (result.ocrText && !form.text.value.trim()) {
+      form.text.value = result.ocrText;
+    }
     return { ...result, photo: attachment };
   }, showReceipt);
   receipt.addEventListener("reset", clearPhoto);
@@ -709,8 +761,8 @@ function wirePreviewSave(form, card, source, photo) {
   form.addEventListener("submit", guard(async () => {
     const body = formData(form);
     if (source === "receipt") {
-      body.type = "expense";
-      if (photo) body.photo = photo;
+      if (body.type !== "income" && body.type !== "expense") body.type = "expense";
+      if (photo && body.type === "expense") body.photo = photo;
     }
     const { entry } = await addEntry({ ...body, source });
     if (!card.isConnected) {
@@ -728,10 +780,13 @@ function wirePreviewSave(form, card, source, photo) {
 function showReceipt(r) {
   const cls = r.verdict === "OCR_CONFIRMED" ? "SAFE" : r.verdict === "DUPLICATE_SUSPECT" ? "OVER_BUDGET" : "CAUTION";
   const form = el("form", { class: "grid2" },
-    el("label", { class: "field wide" }, el("span", { class: "field-label" }, "Shop"),
-      el("input", { name: "description", required: true, maxlength: "60", value: r.merchant || "" })),
+    el("label", { class: "field" }, el("span", { class: "field-label" }, "Type"),
+      el("select", { name: "type" }, el("option", { value: "expense", selected: true }, "Expense"),
+        el("option", { value: "income" }, "Income"))),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Total (RM)"),
       el("input", { name: "amount", required: true, inputmode: "decimal", value: r.total.sen > 0 ? r.total.text.replace("RM ", "").replace(/,/g, "") : "" })),
+    el("label", { class: "field wide" }, el("span", { class: "field-label" }, "Shop"),
+      el("input", { name: "description", required: true, maxlength: "60", value: r.merchant || "" })),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Date"), el("input", { name: "date", type: "date", value: r.date || today })),
     el("label", { class: "field" }, el("span", { class: "field-label" }, "Category"), categorySelect("category", r.category)),
     el("button", { class: "foil-button", type: "submit" }, icon("check"), "Save entry"));
@@ -831,7 +886,7 @@ function wireDecide() {
           click: guard(async (event) => {
             const button = event.currentTarget;
             const saved = await api("/api/split", { ...body, draftId, save: true, recordOwed: payerIsMe, what: body.what || "Shared bill" });
-            const receipt = el("div", { class: "split-receipt" }, el("strong", { role: "status" }, "✓ Split saved"));
+            const receipt = el("div", { class: "split-receipt" }, el("strong", { role: "status" }, icon("check"), " Split saved"));
             if (saved.entry) {
               receipt.append(splitReceiptLine("ledger", saved.entry.id, "My expense", saved.entry.amount.text));
             } else {
@@ -842,7 +897,7 @@ function wireDecide() {
               receipt.append(splitReceiptLine("owed", id, "Owed by " + transfer.from, transfer.amount.text));
             });
             button.replaceWith(receipt);
-            if (!receipt.isConnected) toast("Split saved ✓");
+            if (!receipt.isConnected) toast("Split saved", "check");
           }),
         },
       }, icon("check"), payerIsMe ? "Save split" : "Save my share")));
@@ -862,7 +917,7 @@ function splitReceiptLine(view, id, label, amount) {
     if (row) row.focus();
   };
   return el("button", { type: "button", class: "receipt-line", on: { click: jump } },
-    el("span", {}, label), el("strong", {}, amount), el("span", { "aria-hidden": "true" }, "→"));
+    el("span", {}, label), el("strong", {}, amount), icon("arrow"));
 }
 
 // Owed and instalments
@@ -897,14 +952,14 @@ function wireOwed() {
     const form = ev.currentTarget; // read before the await: the browser clears currentTarget afterwards
     await api("/api/owed", formData(form));
     form.reset();
-    toast("Added ✓");
+    toast("Added", "check");
     await loadOwed();
   }));
   $("#b-add").addEventListener("submit", guard(async (ev) => {
     const form = ev.currentTarget;
     const r = await api("/api/instalments", formData(form));
     form.reset();
-    toast(`+${r.ids.length} payments ✓`);
+    toast(`+${r.ids.length} payments`, "check");
     await loadOwed();
   }));
 }
@@ -917,8 +972,8 @@ async function loadOwed() {
       el("span", { class: "desc" }, x.debtor, el("span", { class: `tag ${x.status === "OPEN" ? x.verdict : x.status}` },
         x.status === "OPEN" ? x.verdict.replace(/_/g, " ") : x.status.replace("_", " "))),
       el("span", { class: "amt in" }, x.amount.text),
-      el("span", { class: "meta" }, `${x.item ? x.item + " · " : ""}${x.due} · ${x.id}`
-        + (x.status === "OPEN" ? ` · 🔔 ${x.remindersThisWeek}/2` : "")));
+      el("span", { class: "meta" }, `${x.item ? x.item + " · " : ""}${x.due} · ${x.id}`,
+        x.status === "OPEN" ? el("span", { class: "meta-inline" }, " · ", icon("bell"), `${x.remindersThisWeek}/2`) : null));
     if (x.status === "OPEN") {
       li.append(el("span", { class: "row-actions" },
         iconButton("bell", "Remind", () => reminder(x), { disabled: !x.canRemind }),
@@ -929,7 +984,7 @@ async function loadOwed() {
             o.cashKnown ? "Mark paid + add to cash" : null);
           if (choice !== "linked" && choice !== "only") return;
           await api("/api/owed/paid", { id: x.id, addToCash: choice === "linked" });
-          toast(`${x.debtor} paid ✓`);
+          toast(`${x.debtor} paid`, "check");
           await loadOwed();
           if (document.activeElement === document.body) $(`#o-list [data-owed-id="${x.id}"]`)?.focus({ preventScroll: true });
         })),
@@ -952,7 +1007,7 @@ async function loadOwed() {
         `${x.provider} · Due ${x.due}`, "Mark paid + record expense");
       if (choice !== "linked" && choice !== "only") return;
       await api("/api/instalments/paid", { id: x.id, recordExpense: choice === "linked" });
-      toast("Paid ✓");
+      toast("Paid", "check");
       await loadOwed();
       if (document.activeElement === document.body) {
         $("#b-summary").tabIndex = -1;
@@ -973,12 +1028,12 @@ function reminder(x) {
     text, note,
     el("div", { class: "btns" },
       el("button", { class: "ghost-button small", type: "button", on: { click: async () => {
-        try { await navigator.clipboard.writeText(text.textContent.trim()); toast("Copied ✓"); } catch { toast("Select the text to copy."); }
+        try { await navigator.clipboard.writeText(text.textContent.trim()); toast("Copied", "check"); } catch { toast("Select the text to copy."); }
       } } }, icon("copy"), "Copy"),
       el("button", { class: "foil-button small", type: "button", on: { click: guard(async () => {
         await api("/api/owed/sent", { id: x.id });
         box.replaceChildren();
-        toast("Sent ✓ · max 2/week");
+        toast("Sent · max 2/week", "check");
         await loadOwed();
       }) } }, icon("send"), "Sent")));
   async function draft() {
@@ -1308,7 +1363,7 @@ function wireMe() {
       if (profile.elements[name].value.trim() === value) profileEdits.delete(name);
     }
     fillProfile(p);
-    toast("Saved ✓");
+    toast("Saved", "check");
     await loadFirstInk();
   }));
   $("#m-ink-toggle").checked = inkOn;
@@ -1318,7 +1373,7 @@ function wireMe() {
   });
   $("#m-audit-check").addEventListener("click", guard(async () => {
     const [ok] = await Promise.all([loadAudit(), loadActivity()]);
-    if (ok) toast("History checked ✓");
+    if (ok) toast("History checked", "check");
   }));
   $("#m-2fa-start").addEventListener("click", guard(async () => {
     const r = await api("/api/2fa/setup", {});
@@ -1338,7 +1393,7 @@ function wireMe() {
       $("#m-2fa-setup").classList.add("hidden");
       $("#m-2fa-state").textContent = "On — a code is needed after the password.";
     }
-    toast("Two-factor is on ✓");
+    toast("Two-factor is on", "check");
   }));
   $("#m-2fa-off").addEventListener("click", guard(async () => {
     await api("/api/2fa/disable", { password: $("#m-2fa-password").value, code: $("#m-2fa-off-code").value });
@@ -1352,7 +1407,7 @@ function wireMe() {
     const form = ev.currentTarget;
     await api("/api/password", formData(form));
     form.reset();
-    toast("Password changed ✓");
+    toast("Password changed", "check");
   }));
   wirePeriod("week");
   wirePeriod("month");
@@ -1419,7 +1474,7 @@ function wirePeriod(period) {
     const url = URL.createObjectURL(await res.blob());
     el("a", { href: url, download: `catatlah-${weekly ? "week-" : ""}${value}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("CSV downloaded ✓");
+    toast("CSV downloaded", "check");
   }));
 }
 

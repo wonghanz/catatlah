@@ -63,7 +63,17 @@
 }
 .facts { align-items: start; }
 .facts .section { margin-top: 0; }
-.view { animation: page-in .55s cubic-bezier(.22, .78, .28, 1); }
+.view { animation: page-in .5s var(--settle); transform-origin: 0% 50%; backface-visibility: hidden; }
+.view.flip-in-next { animation: flip-next .48s cubic-bezier(.22, .82, .32, 1); }
+.view.flip-in-prev { animation: flip-prev .48s cubic-bezier(.22, .82, .32, 1); }
+@keyframes flip-next {
+  0% { opacity: .25; transform: rotateY(-14deg) translateX(18px); filter: brightness(.95); }
+  100% { opacity: 1; transform: rotateY(0deg) translateX(0); filter: none; }
+}
+@keyframes flip-prev {
+  0% { opacity: .25; transform: rotateY(10deg) translateX(-14px); filter: brightness(.95); }
+  100% { opacity: 1; transform: rotateY(0deg) translateX(0); filter: none; }
+}
 
 /* tour button + paper tour card */
 .tour-button { color: var(--ink); border-color: rgba(181, 138, 74, .55); }

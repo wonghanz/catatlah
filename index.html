@@ -27,7 +27,7 @@
       <div class="leather">
         <div class="foil-border"></div>
         <div class="cover-mark">
-          <p class="emblem" aria-hidden="true">✒︎</p>
+          <p class="emblem" aria-hidden="true"><i data-i="pen_nib"></i></p>
           <h1 class="cover-title">CATATLAH</h1>
           <p class="cover-sub">A student ledger for life between paydays.</p>
         </div>
@@ -43,8 +43,6 @@
                 <input name="username" required maxlength="20" autocomplete="username" autocapitalize="none" placeholder="Username" aria-label="Username"></label>
               <label class="icon-field"><i data-i="lock"></i>
                 <input name="password" type="password" required autocomplete="current-password" placeholder="Password" aria-label="Password"></label>
-              <label class="icon-field"><i data-i="smartphone"></i>
-                <input name="code" maxlength="11" spellcheck="false" autocapitalize="none" autocomplete="one-time-code" placeholder="2FA code (if enabled)" aria-label="Authenticator or recovery code, if enabled"></label>
               <button class="foil-button" type="submit"><i data-i="login"></i>Open my ledger</button>
             </form>
             <form id="register-form" method="post" class="auth-form hidden" role="tabpanel" aria-labelledby="tab-register">
@@ -71,6 +69,7 @@
           <h2 class="page-title" id="page-title"></h2>
         </div>
         <div class="head-right">
+          <button class="icon-button" id="sound-toggle" type="button" aria-label="Toggle paper and pen sound" title="Paper and pen sound"><i data-i="volume_off"></i></button>
           <button class="ghost-button small tour-button" id="tour-btn" type="button" title="Guided tour"><i data-i="school"></i>Tour</button>
           <button class="icon-button" id="logout" type="button" aria-label="Log out" title="Log out"><i data-i="logout"></i></button>
         </div>
@@ -83,7 +82,7 @@
         <article class="view" id="view-today" data-icon="dashboard" data-title="Today">
           <div class="stat-row">
             <button type="button" class="stat room-toggle" id="t-room-toggle" aria-expanded="false" aria-controls="t-calculation">
-              <span class="stat-label"><i data-i="wallet"></i><span id="t-room-label">Safe / day</span> <span aria-hidden="true" class="room-arrow">⌄</span></span>
+              <span class="stat-label"><i data-i="wallet"></i><span id="t-room-label">Safe / day</span> <span aria-hidden="true" class="room-arrow"><i data-i="chevron_down"></i></span></span>
               <span class="stat-value" id="t-room">—</span>
               <span class="room-period" id="t-period"></span>
             </button>
@@ -100,6 +99,7 @@
             <button type="button" class="fact-link" data-home-target="#b-summary"><span>Next instalment <i data-i="arrow"></i></span><strong id="t-next">—</strong><small id="t-due"></small></button>
             <button type="button" class="fact-link" data-home-target="#view-owed h3"><span>Owed to me <i data-i="arrow"></i></span><strong id="t-owed">—</strong></button>
           </div>
+          <div id="t-spark-wrap" class="ink-spark-wrap hidden" aria-hidden="true"></div>
           <section id="t-chart" aria-labelledby="t-chart-title">
             <header>
               <h3 class="section" id="t-chart-title"><i data-i="pie"></i>Spending by category</h3>
@@ -347,30 +347,6 @@
                 <input name="next" type="password" required minlength="8" autocomplete="new-password" placeholder="New password" aria-label="New password"></label>
               <button class="ghost-button" type="submit"><i data-i="check"></i>Change</button>
             </form>
-            <div class="card">
-              <h4><i data-i="smartphone"></i> Two-factor login</h4>
-              <p class="meta small" id="m-2fa-state">Off — a password is enough.</p>
-              <button class="ghost-button" id="m-2fa-start" type="button"><i data-i="smartphone"></i>Set up</button>
-              <div id="m-2fa-setup" class="hidden">
-                <p class="meta small">Add this key to your authenticator app, then type the code it shows.</p>
-                <p class="copy-text" id="m-2fa-secret"></p>
-                <label class="icon-field"><i data-i="lock"></i>
-                  <input id="m-2fa-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="6-digit code"></label>
-                <button class="foil-button small" id="m-2fa-enable" type="button"><i data-i="check"></i>Turn on</button>
-                <div id="m-2fa-codes" class="hidden">
-                  <p class="meta small">Write these down now: they are shown once, and one of them logs you in
-                    if you lose the phone.</p>
-                  <pre id="m-2fa-code-list" class="copy-text"></pre>
-                </div>
-              </div>
-              <div id="m-2fa-off-box" class="hidden">
-                <label class="icon-field"><i data-i="lock"></i>
-                  <input id="m-2fa-password" type="password" placeholder="Password" aria-label="Password"></label>
-                <label class="icon-field"><i data-i="lock"></i>
-                  <input id="m-2fa-off-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="6-digit code"></label>
-                <button class="ghost-button" id="m-2fa-off" type="button"><i data-i="close"></i>Turn off</button>
-              </div>
-            </div>
             <h4>Recent activity</h4>
             <ul class="steps-log small" id="m-activity" aria-live="polite"></ul>
             <p class="meta small" id="m-audit">History: checking the chain…</p>

@@ -12,11 +12,11 @@
   --leather: #4A3528;
   --leather-dark: #2D1F17;
   --foil: linear-gradient(135deg, #FAD984, #DCA842 50%, #B5832E);
-  --serif: "Lora", "Palatino Linotype", Georgia, "Noto Serif SC", "Songti SC", "Times New Roman", serif;
-  --pen: "Segoe Print", "Bradley Hand ITC", "KaiTi", "STKaiti", "Noto Serif SC", cursive, serif;
-  --pen-ink: rgba(25, 38, 62, .92);
-  --pen-shadow: 0 0 .45px rgba(25, 38, 62, .26);
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --pen: "Bradley Hand", "Segoe Print", "Bradley Hand ITC", "Chalkboard SE", "KaiTi", "STKaiti", cursive, serif;
+  --serif: var(--pen);
+  --mono: var(--pen);
+  --pen-ink: rgba(25, 38, 62, .94);
+  --pen-shadow: 0 0 .45px rgba(25, 38, 62, .24);
   --radius: 14px;
   --settle: cubic-bezier(.2, .8, .2, 1);
 }
@@ -26,9 +26,11 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--desk);
   color: var(--ink);
-  font-family: var(--serif);
+  font-family: var(--pen);
   font-size: 16px;
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; color: inherit; }
@@ -109,17 +111,26 @@ button, input, textarea { font: inherit; color: inherit; }
   position: relative;
   z-index: 1;
   display: flex; flex-direction: column;
-  background: var(--paper);
+  background:
+    radial-gradient(120% 90% at 85% 15%, rgba(255, 250, 240, .5), transparent 60%),
+    var(--paper);
   border-radius: 6px 18px 18px 6px;
-  border-left: 8px solid var(--leather-dark);
+  border-left: 10px solid var(--leather-dark);
   box-shadow:
-    inset 16px 0 22px -12px rgba(45, 31, 23, .36),
+    inset 18px 0 24px -12px rgba(45, 31, 23, .42),
     3px 3px 0 0 #E7DAC8,
-    4px 4px 0 0 rgba(45, 31, 23, .20),
+    4px 4px 0 0 rgba(45, 31, 23, .22),
     7px 7px 0 0 #DED0BC,
-    8px 8px 0 0 rgba(45, 31, 23, .22),
-    0 30px 64px rgba(0, 0, 0, .55);
+    8px 8px 0 0 rgba(45, 31, 23, .24),
+    11px 11px 0 0 #D5C5AE,
+    0 32px 68px rgba(0, 0, 0, .62);
   overflow: hidden;
+}
+.book::before {
+  content: ""; position: absolute; top: 0; right: 28px; width: 18px; height: 42px; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, #8B2624, #A33B38 75%, #751E1C);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 3px 6px rgba(0,0,0,.25);
 }
 .book::after {
   content: ""; position: absolute; right: 0; bottom: 0; width: 42px; height: 42px; pointer-events: none; z-index: 3;
@@ -135,8 +146,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .page {
   flex: 1; overflow-y: auto; padding: 8px 22px 32px 40px;
   line-height: 32px;
+  perspective: 1800px;
   background-image:
-    linear-gradient(to right, transparent 0 28px, rgba(163, 59, 56, .20) 28px 29px, transparent 29px),
+    linear-gradient(to right, transparent 0 27px, rgba(163, 59, 56, .22) 27px 28px, transparent 28px 30px, rgba(163, 59, 56, .14) 30px 31px, transparent 31px),
     repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule) 31px 32px);
   background-position: 0 0, 0 3px;
   background-attachment: local;
@@ -151,10 +163,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .sticky {
   position: relative;
   background: #FEF08A; border-radius: 4px;
-  padding: 8px 14px; margin: 0 0 32px; transform: rotate(-.6deg);
+  padding: 0 14px; margin: 0 0 32px; transform: rotate(-.5deg);
   box-shadow: 0 6px 14px rgba(42, 33, 29, .14), inset 0 0 0 1px rgba(181, 138, 74, .45);
 }
-.sticky .hand { line-height: 1.4; }
+.sticky .hand { line-height: 32px; }
 .sticky::before {
   content: ""; position: absolute; top: -6px; left: 50%; transform: translateX(-50%) rotate(1.5deg);
   width: 52px; height: 12px; background: rgba(255, 250, 232, .65);
@@ -218,11 +230,16 @@ textarea {
 
 .verdict { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; line-height: 32px; min-height: 32px; letter-spacing: .02em; }
 .verdict .badge {
-  border-radius: 8px; padding: 1px 10px; font-size: 12px; line-height: 20px; font-weight: 700; letter-spacing: .06em;
-  border: 2px solid currentColor; background: rgba(255, 253, 248, .55); transform: rotate(-1.5deg);
-  animation: stamp-in .35s var(--settle);
+  border-radius: 6px; padding: 2px 12px; font-size: 12px; line-height: 22px; font-weight: 800; letter-spacing: .08em;
+  border: 2px solid currentColor; outline: 1px solid currentColor; outline-offset: -4px;
+  background: rgba(255, 253, 248, .65); transform: rotate(-2deg);
+  animation: stamp-in .4s var(--settle);
 }
-@keyframes stamp-in { from { opacity: 0; transform: scale(1.16) rotate(-4deg); } to { opacity: 1; transform: rotate(-1.5deg); } }
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(1.35) rotate(-7deg); }
+  70% { opacity: 1; transform: scale(.96) rotate(-1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
 .v-SAFE .badge { color: var(--sage); background: rgba(59, 122, 87, .08); }
 .v-CAUTION .badge, .v-DELAYS_GOAL .badge, .v-DEFER_TO_PAYDAY .badge { color: #8C6223; background: rgba(181, 138, 74, .12); }
 .v-OVER_BUDGET .badge { color: var(--berry); background: rgba(163, 59, 56, .08); }
@@ -258,9 +275,11 @@ textarea {
 
 .toast {
   position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: 90vw; z-index: 50; pointer-events: none;
-  background: var(--ink); color: var(--paper); border-radius: 999px; padding: 10px 18px; font-size: 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--ink); color: var(--paper); border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 600;
   box-shadow: 0 8px 18px rgba(0,0,0,.35); animation: page-in .3s var(--settle);
 }
+.toast .mi { width: 16px; height: 16px; color: #FAD984; flex: none; }
 
 @media (max-width: 460px) {
   .page {

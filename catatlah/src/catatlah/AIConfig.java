@@ -14,6 +14,7 @@ public final class AIConfig {
     private String apiKey = "";
     private String apiUrl = "";
     private String model = "";
+    private String ocrModel = "ilmu-v3.1";
     private String style = "openai";
     private int timeoutSeconds = 20;
     private int maxTokens = 800;
@@ -47,6 +48,8 @@ public final class AIConfig {
         c.apiKey = env.get("AI_API_KEY", "");
         c.apiUrl = env.get("AI_API_URL", "");
         c.model = env.get("AI_MODEL", "");
+        String ocr = env.get("OCR_MODEL", "ilmu-v3.1");
+        c.ocrModel = ocr.isEmpty() ? "ilmu-v3.1" : ocr;
         c.style = env.get("AI_API_STYLE", "openai").toLowerCase();
         c.timeoutSeconds = clampInt(env.get("AI_TIMEOUT_SECONDS", "20"), 3, 120, 20);
         c.maxTokens = clampInt(env.get("AI_MAX_TOKENS", "800"), 50, 4000, 800);
@@ -142,6 +145,10 @@ public final class AIConfig {
 
     public String getModel() {
         return model;
+    }
+
+    public String getOcrModel() {
+        return ocrModel;
     }
 
     public String getStyle() {

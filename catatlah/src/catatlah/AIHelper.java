@@ -72,6 +72,49 @@ public class AIHelper {
         boolean gemini = style.equals("gemini");
         boolean anthropic = style.equals("anthropic");
         String body = gemini ? geminiBody(prompt) : anthropic ? anthropicBody(prompt) : openAiBody(prompt);
+        return postToAi(body);
+    }
+
+    /** Extracts plain receipt text from a base64 JPEG image using the configured OCR model (e.g. ilmu-v3.1). */
+    public String ocrReceipt(String base64Jpeg) throws AIServiceException {
+        if (!config.isReady()) {
+            throw new AIServiceException("AI is off: " + config.getProblem());
+        }
+        if (base64Jpeg == null || base64Jpeg.isBlank()) {
+            throw new AIServiceException("No receipt photo provided");
+        }
+        String ocrPrompt = "Transcribe this Malaysian receipt photo into plain text lines only (no markdown, no explanation). "
+                + "Put the merchant name on the first line, the date as YYYY-MM-DD, each item with its price, "
+                + "any SST/tax or service charge line, and the final line as TOTAL <amount>.";
+        String ocrModel = config.getOcrModel().isBlank() ? config.getModel() : config.getOcrModel();
+        String style = config.getStyle();
+        String body;
+        if (style.equals("gemini")) {
+            body = "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":" + JsonText.quote(ocrPrompt)
+                    + "},{\"inlineData\":{\"mimeType\":\"image/jpeg\",\"data\":" + JsonText.quote(base64Jpeg) + "}}]}]"
+                    + ",\"generationConfig\":{\"temperature\":0.1,\"maxOutputTokens\":" + config.getMaxTokens() + "}}";
+        } else if (style.equals("anthropic")) {
+            body = "{\"model\":" + JsonText.quote(ocrModel) + ",\"max_tokens\":" + config.getMaxTokens()
+                    + ",\"temperature\":0.1,\"messages\":[{\"role\":\"user\",\"content\":["
+                    + "{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/jpeg\",\"data\":"
+                    + JsonText.quote(base64Jpeg) + "}},"
+                    + "{\"type\":\"text\",\"text\":" + JsonText.quote(ocrPrompt) + "}"
+                    + "]}]}";
+        } else {
+            body = "{\"model\":" + JsonText.quote(ocrModel)
+                    + ",\"messages\":[{\"role\":\"user\",\"content\":["
+                    + "{\"type\":\"text\",\"text\":" + JsonText.quote(ocrPrompt) + "},"
+                    + "{\"type\":\"image_url\",\"image_url\":{\"url\":"
+                    + JsonText.quote("data:image/jpeg;base64," + base64Jpeg) + "}}"
+                    + "]}],\"temperature\":0.1,\"max_tokens\":" + config.getMaxTokens() + "}";
+        }
+        return postToAi(body);
+    }
+
+    private String postToAi(String body) throws AIServiceException {
+        String style = config.getStyle();
+        boolean gemini = style.equals("gemini");
+        boolean anthropic = style.equals("anthropic");
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) URI.create(config.getApiUrl()).toURL().openConnection();
