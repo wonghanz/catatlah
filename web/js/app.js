@@ -172,14 +172,6 @@ async function boot() {
   if (sessionRevision === revision && status.user) openBook(status.user, false);
 }
 
-function clearTwoFactorSetup() {
-  $("#m-2fa-code-list").textContent = "";
-  $("#m-2fa-secret").textContent = "";
-  $("#m-2fa-setup").classList.add("hidden");
-  $("#m-2fa-codes").classList.add("hidden");
-  for (const id of ["m-2fa-code", "m-2fa-off-code", "m-2fa-password"]) $("#" + id).value = "";
-}
-
 function showCover() {
   if (!me) return;
   sessionRevision++;
@@ -468,11 +460,20 @@ function renderSparkline(recent) {
   ]);
   const d = pts.map(([x, y], i) => (i ? `L${x.toFixed(1)},${y.toFixed(1)}` : `M${x.toFixed(1)},${y.toFixed(1)}`)).join(" ");
   const area = `${d} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.setAttribute("class", "ink-spark");
-  svg.innerHTML = `<path class="area" d="${area}"/><path class="line" d="${d}"/>`
-    + pts.map(([x, y]) => `<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`).join("");
+  const svgEl = (tag, attrs) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+  svg.append(
+    svgEl("path", { class: "area", d: area }),
+    svgEl("path", { class: "line", d }),
+    ...pts.map(([x, y]) => svgEl("circle", { class: "dot", cx: x.toFixed(1), cy: y.toFixed(1), r: "3" }))
+  );
   wrap.append(svg);
 }
 
@@ -1375,34 +1376,6 @@ function wireMe() {
     const [ok] = await Promise.all([loadAudit(), loadActivity()]);
     if (ok) toast("History checked", "check");
   }));
-  $("#m-2fa-start").addEventListener("click", guard(async () => {
-    const r = await api("/api/2fa/setup", {});
-    $("#m-2fa-secret").textContent = r.secret;
-    $("#m-2fa-setup").classList.remove("hidden");
-    $("#m-2fa-start").classList.add("hidden");
-    toast("Key ready — add it to your app");
-  }));
-  $("#m-2fa-enable").addEventListener("click", guard(async () => {
-    const r = await api("/api/2fa/enable", { code: $("#m-2fa-code").value });
-    $("#m-2fa-off-box").classList.remove("hidden");
-    if (r.recoveryCodes && r.recoveryCodes.length) {
-      $("#m-2fa-code-list").textContent = r.recoveryCodes.join("\n");
-      $("#m-2fa-codes").classList.remove("hidden");
-      $("#m-2fa-state").textContent = `On — a code after the password, ${r.recoveryCodesLeft} recovery codes left.`;
-    } else {
-      $("#m-2fa-setup").classList.add("hidden");
-      $("#m-2fa-state").textContent = "On — a code is needed after the password.";
-    }
-    toast("Two-factor is on", "check");
-  }));
-  $("#m-2fa-off").addEventListener("click", guard(async () => {
-    await api("/api/2fa/disable", { password: $("#m-2fa-password").value, code: $("#m-2fa-off-code").value });
-    $("#m-2fa-off-box").classList.add("hidden");
-    $("#m-2fa-start").classList.remove("hidden");
-    clearTwoFactorSetup();
-    $("#m-2fa-state").textContent = "Off — a password is enough.";
-    toast("Two-factor is off");
-  }));
   $("#m-password").addEventListener("submit", guard(async (ev) => {
     const form = ev.currentTarget;
     await api("/api/password", formData(form));
@@ -1483,11 +1456,6 @@ function fillProfile(p) {
   for (const k of ["cash", "payday", "budget", "emergency", "goalTitle", "goalTarget", "goalSaved", "goalDeadline", "age"]) {
     if (!profileEdits.has(k)) f[k].value = k === "payday" ? p[k] || "" : p[k] ?? "";
   }
-  $("#m-2fa-state").textContent = p.twoFactor
-    ? `On — a code after the password, ${p.recoveryCodesLeft} recovery codes left.`
-    : "Off — a password is enough.";
-  $("#m-2fa-start").classList.toggle("hidden", !!p.twoFactor);
-  $("#m-2fa-off-box").classList.toggle("hidden", !p.twoFactor);
 }
 
 async function loadFirstInk() {

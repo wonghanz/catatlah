@@ -1,0 +1,29 @@
+CATATLAH - Quick Start (Windows & Mac)
+======================================
+
+1. Extract this entire ZIP folder first (do not run from inside the ZIP preview).
+
+2. Launch CATATLAH:
+   - Windows: Double-click  RUN_CATATLAH.bat
+   - Mac:     Double-click  RUN_CATATLAH_MAC.command
+              (If macOS asks for permission on first open: Right-click -> Open,
+               or in Terminal run: chmod +x RUN_CATATLAH_MAC.command && ./RUN_CATATLAH_MAC.command)
+
+3. Your browser will open automatically to:
+      http://127.0.0.1:8080
+   (If it does not open automatically, copy and paste http://127.0.0.1:8080 into your browser.)
+
+4. Click "Open the test account" on the cover (or log in with: test / 12345678).
+5. Keep the terminal/command window open while using the app. Press Ctrl+C to stop.
+
+Requirements:
+- Java 17 or newer (https://adoptium.net/temurin/releases/?version=17)
+
+Optional Terminal Mode:
+- Windows: RUN_CATATLAH.bat --console
+- Mac:     ./RUN_CATATLAH_MAC.command --console
+
+Reference Docs for Lecturers / Evaluators:
+- README.md
+- catatlah/README.md
+- docs/wiki/Home.md

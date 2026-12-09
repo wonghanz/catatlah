@@ -22,3 +22,7 @@ config.txt
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Local submission archives (may contain local .env)
+/CATATLAH-Submission.zip
+/catatlah-local.zip

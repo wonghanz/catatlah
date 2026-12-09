@@ -1,8 +1,15 @@
 ![CATATLAH: My Ledger Book Cover](docs/wiki/assets/book-cover-hero.svg)
 
-**CATATLAH** is a spending journal for Malaysian university students. Record what you spent, check how much you have left until payday, or keep track of what friends owe you after a shared meal. You can enter expenses in English or Malay. Sentence and receipt entries show a preview so you can correct the details before saving.
+# CATATLAH — Malaysian Student Personal Finance Ledger & Guarded AI Companion
 
-Built for WIX1002 and the 2026 FOP Hackathon fintech track. The name comes from the Malay word *catat*, meaning “write it down.”
+[![Java 17+](https://img.shields.io/badge/Java-17%2B-B58A4A?style=flat-square&logo=openjdk)](https://adoptium.net/)
+[![Dependencies](https://img.shields.io/badge/External%20JARs-0-2A211D?style=flat-square)](#4--technical-architecture-58-java-classes--zero-external-libraries)
+[![License: MIT](https://img.shields.io/badge/License-MIT-5E5148?style=flat-square)](LICENSE)
+[![UN SDGs](https://img.shields.io/badge/UN%20SDGs-1%20%C2%B7%204%20%C2%B7%208%20%C2%B7%2012-B58A4A?style=flat-square)](#1--why-catatlah-malaysian-student-pain-points)
+
+**CATATLAH** is a pure-Java spending journal and financial decision book for Malaysian university students (`0` external JARs, plain arrays only, `.txt` atomic database with SHA-256 audit log). Record expenses and income in English or Malay, scan Malaysian receipts with vision OCR, check affordability before payday with BNPL obligations factored in, split bills to the exact sen, and chat with a guarded AI companion.
+
+Built for **WIX1002** and the **2026 FOP Hackathon** fintech track. The name comes from the Malay word *catat*, meaning “write it down.”
 
 | Team **CatatLAH** | Role & UM SiswaMail | Quick Navigation |
 |---|---|---|
@@ -134,6 +141,10 @@ To try a common case, open the demo book and go to **Afford**. Split a RM 30.00 
 Chapter links keep your place when you refresh. Use your browser's Back button to return to the previous chapter, or bookmark a chapter you open often.
 
 ```sh
+# 1-Click Launchers (from repo root):
+#   Windows: double-click RUN_CATATLAH.bat
+#   macOS:   double-click RUN_CATATLAH_MAC.command
+
 cd catatlah
 cp config.example.txt .env         # optional: paste AI_API_KEY in .env
 ./build.sh                         # compile with -Werror, run test suite, package out/catatlah.jar
