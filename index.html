@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATATLAH · My Ledger — Pure Java Student Finance &amp; 记账应用</title>
+  <meta name="description" content="CATATLAH (My Ledger) is a pure Java 17+ student personal finance ledger &amp; 记账 app with zero external libraries. Track cash until payday, scan receipts with OCR, manage BNPL instalments, split bills fairly, and chat with a guarded AI companion.">
+  <meta name="keywords" content="CATATLAH, My Ledger, 记账, 学生记账本, Malaysia student budget, BNPL tracker, Java 17, receipt OCR, split bill, WIX1002">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://wonghanz.github.io/catatlah/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://wonghanz.github.io/catatlah/">
+  <meta property="og:title" content="CATATLAH · My Ledger — Student Finance Ledger &amp; 记账应用">
+  <meta property="og:description" content="Pure Java 17+ spending journal for life between paydays. Receipt OCR, BNPL tracking, split bills &amp; guarded AI companion.">
+  <meta property="og:image" content="https://i.ytimg.com/vi/ZELTAGIrIpI/hqdefault.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CATATLAH · My Ledger">
+  <meta name="twitter:description" content="Pure Java 17+ student personal finance ledger with receipt OCR, BNPL tracking, split bills &amp; guarded AI.">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://wonghanz.github.io/catatlah/#app",
+      "name": "CATATLAH · My Ledger",
+      "alternateName": [
+        "CATATLAH",
+        "My Ledger",
+        "CATATLAH 记账本"
+      ],
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Windows, macOS, Linux (Java 17+)",
+      "description": "CATATLAH (My Ledger) is a pure-Java 17+ Malaysian student personal finance ledger and 记账 app with zero external libraries. Features BNPL instalment tracking, receipt OCR, Largest-Remainder bill splitting, SHA-256 audit chain, and a guarded AI companion.",
+      "url": "https://wonghanz.github.io/catatlah/",
+      "downloadUrl": "https://github.com/wonghanz/catatlah/releases",
+      "softwareVersion": "1.0.0",
+      "license": "https://github.com/wonghanz/catatlah/blob/main/LICENSE",
+      "programmingLanguage": "Java",
+      "sameAs": [
+        "https://github.com/wonghanz/catatlah",
+        "https://github.com/wonghanz/catatlah/wiki",
+        "https://www.youtube.com/watch?v=ZELTAGIrIpI",
+        "https://xhslink.com/o/5w7LpTryTor"
+      ],
+      "author": {
+        "@type": "Organization",
+        "name": "Team CatatLAH",
+        "url": "https://github.com/wonghanz/catatlah"
+      }
+    },
+    {
+      "@type": "VideoObject",
+      "name": "CATATLAH · My Ledger Demo",
+      "description": "Live demonstration of CATATLAH (My Ledger): daily safe spend, Malaysian receipt OCR, BNPL tracking, split bill, and guarded AI companion.",
+      "thumbnailUrl": "https://i.ytimg.com/vi/ZELTAGIrIpI/hqdefault.jpg",
+      "uploadDate": "2026-12-08T00:00:00+08:00",
+      "contentUrl": "https://www.youtube.com/watch?v=ZELTAGIrIpI",
+      "embedUrl": "https://www.youtube.com/embed/ZELTAGIrIpI"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is CATATLAH (My Ledger)?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "CATATLAH (My Ledger) is an open-source student personal finance ledger built in pure Java 17+ with zero external libraries. It helps university students track expenses and income, scan receipts with OCR, monitor BNPL instalments before payday, and split shared bills fairly."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "CATATLAH 是什么记账工具？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "CATATLAH（My Ledger）是一款专为大学生打造的开源记账本应用，支持中英马来语一句话记账、收据 OCR 扫描、发薪日前可用额度计算、分期（BNPL）管理、AA 分账以及受 Java 护栏保护的 AI 记账助手。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does CATATLAH prevent AI from inventing financial numbers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Java handles 100% of calculations in integer sen. The AI companion only explains verified ledger figures inside strict Java guardrails (Sanitizer, NumberCheck, daily allowance limits, confirmation cards, and automatic offline fallback)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I find CATATLAH on GitHub, YouTube, and Xiaohongshu?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Source code on GitHub: https://github.com/wonghanz/catatlah | Demo video on YouTube: https://www.youtube.com/watch?v=ZELTAGIrIpI | Showcase on Xiaohongshu (小红书): https://xhslink.com/o/5w7LpTryTor"
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <style>
+    :root {
+      --bg: #FAF5EC;
+      --ink: #241D18;
+      --muted: #5E5148;
+      --dark: #1C1917;
+      --gold: #B58A4A;
+      --gold-soft: #F2D29B;
+      --card: #FFFFFF;
+      --border: #E2D6C5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    .hero {
+      background: var(--dark);
+      color: #FAF5EC;
+      padding: 52px 20px;
+      border-bottom: 4px solid var(--gold);
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .kicker {
+      color: var(--gold-soft);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 8px 0 12px;
+      font-size: clamp(1.9rem, 4vw, 2.7rem);
+      line-height: 1.15;
+    }
+    .lead {
+      max-width: 720px;
+      color: #DDD5CA;
+      font-size: 1.05rem;
+      margin: 0 0 24px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      text-decoration: none;
+      border: 1px solid var(--gold);
+    }
+    .btn-primary {
+      background: var(--gold);
+      color: #1C1917;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: #FAF5EC;
+    }
+    main {
+      padding: 36px 20px 56px;
+    }
+    h2 {
+      font-size: 1.4rem;
+      margin: 32px 0 14px;
+      border-left: 4px solid var(--gold);
+      padding-left: 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 1.02rem;
+      color: #1C1917;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+    .links-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    .link-card {
+      display: block;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .link-card strong {
+      display: block;
+      color: #7D561E;
+      margin-bottom: 4px;
+    }
+    .link-card span {
+      font-size: 0.85rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .faq details {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+    }
+    .faq summary {
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .faq p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="kicker">WIX1002 &amp; FOP Hackathon 2026 · Team CatatLAH</div>
+      <h1>CATATLAH · My Ledger</h1>
+      <p class="lead">
+        A tactile, pure Java 17+ personal finance ledger (学生记账本) built for life between paydays.
+        Zero external libraries, plain arrays only, atomic <code>.txt</code> storage, Malaysian receipt OCR,
+        BNPL obligation tracking, and a guarded AI companion.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/wonghanz/catatlah">GitHub Source &amp; Download</a>
+        <a class="btn btn-ghost" href="https://www.youtube.com/watch?v=ZELTAGIrIpI">Watch YouTube Demo</a>
+        <a class="btn btn-ghost" href="https://xhslink.com/o/5w7LpTryTor">小红书 / Xiaohongshu</a>
+        <a class="btn btn-ghost" href="https://github.com/wonghanz/catatlah/wiki">Project Wiki</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h2>Official Channels &amp; Links · 官方链接</h2>
+    <div class="links-box">
+      <a class="link-card" href="https://github.com/wonghanz/catatlah">
+        <strong>GitHub Repository</strong>
+        <span>github.com/wonghanz/catatlah</span>
+      </a>
+      <a class="link-card" href="https://www.youtube.com/watch?v=ZELTAGIrIpI">
+        <strong>YouTube Walkthrough</strong>
+        <span>youtube.com/watch?v=ZELTAGIrIpI</span>
+      </a>
+      <a class="link-card" href="https://xhslink.com/o/5w7LpTryTor">
+        <strong>小红书 · Xiaohongshu</strong>
+        <span>xhslink.com/o/5w7LpTryTor</span>
+      </a>
+      <a class="link-card" href="https://github.com/wonghanz/catatlah/wiki">
+        <strong>Documentation Wiki</strong>
+        <span>github.com/wonghanz/catatlah/wiki</span>
+      </a>
+    </div>
+
+    <h2>6 + 1 Chapters · 核心功能</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1 · Today (Safe / Day)</h3>
+        <p>Computes daily spending room before payday after reserving upcoming BNPL instalments.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Write &amp; Receipt OCR</h3>
+        <p>Log expenses or income in English/Malay in one sentence, or scan a receipt photo with vision OCR and deterministic math checks.</p>
+      </div>
+      <div class="card">
+        <h3>3 · Ledger &amp; 20-Step Undo</h3>
+        <p>Polymorphic Expense &amp; Income records stored in plain Java arrays with instant filtering and atomic undo.</p>
+      </div>
+      <div class="card">
+        <h3>4 · Owed &amp; BNPL</h3>
+        <p>Track friend debts (capped at 2 reminders/week) alongside Shopee PayLater / instalment plans.</p>
+      </div>
+      <div class="card">
+        <h3>5 · Afford it? &amp; Split Bill</h3>
+        <p>6-verdict purchase ladder plus Largest-Remainder bill splitting down to the exact sen in at most n - 1 transfers.</p>
+      </div>
+      <div class="card">
+        <h3>6 · Me &amp; SHA-256 Audit</h3>
+        <p>First Ink investing readiness check, .txt/.csv monthly reports, and a tamper-evident SHA-256 audit log.</p>
+      </div>
+      <div class="card">
+        <h3>+1 · Guarded AI Companion</h3>
+        <p>Live streaming pen-pal inside Java guardrails (Sanitizer, NumberCheck, confirmation cards, and automatic offline fallback).</p>
+      </div>
+    </div>
+
+    <h2>FAQ · 常见问题</h2>
+    <div class="faq">
+      <details open>
+        <summary>What is CATATLAH (My Ledger)?</summary>
+        <p>CATATLAH (My Ledger) is an open-source pure-Java student personal finance ledger and 记账 application designed around Malaysian campus spending, BNPL instalments, and payday budgeting.</p>
+      </details>
+      <details>
+        <summary>CATATLAH 是什么记账应用？</summary>
+        <p>CATATLAH（My Ledger）是由马来亚大学学生团队开发的纯 Java 开源记账本，支持中英马来语自然语言记账、收据 OCR 自动识别、分期账单扣除、AA 均摊算账以及带防幻觉护栏的 AI 助手。</p>
+      </details>
+      <details>
+        <summary>How does CATATLAH guarantee accurate numbers?</summary>
+        <p>All amounts are stored in integer <code>sen</code> and computed strictly in Java. The AI companion never writes to the ledger directly and every numeric reply is checked against verified ledger facts.</p>
+      </details>
+    </div>
+  </main>
+
+  <footer>
+    CATATLAH · My Ledger &middot; MIT License &middot; Team CatatLAH (Universiti Malaya)
+  </footer>
+</body>
+</html>
