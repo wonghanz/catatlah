@@ -13,10 +13,10 @@ Built for **WIX1002** and the **2026 FOP Hackathon** fintech track. The name com
 
 | Team **CatatLAH** | Role & UM SiswaMail | Quick Navigation |
 |---|---|---|
-| **WONG HANZ** | Project Lead & Full-Stack Integrator (`25099463@siswa.um.edu.my`) | [**Live GitHub Wiki Showcase**](https://github.com/wonghanz/catatlah/wiki) |
-| **SUN QINRUI** | Core Domain & Hardening (`25008034@siswa.um.edu.my`) | [catatlah/README.md](catatlah/README.md) · [catatlah/FILE_FORMATS.md](catatlah/FILE_FORMATS.md) |
-| **Zuo Xiangnan** | Decision & Ledger Modules (`25007724@siswa.um.edu.my`) | [docs/ONE-PAGER.md](docs/ONE-PAGER.md) · [docs/DEMO.md](docs/DEMO.md) |
-| **CHEN KAIYU** | Verification & Workflows (`25008060@siswa.um.edu.my`) | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) · [docs/IMPACT_LOG.md](docs/IMPACT_LOG.md) |
+| **WONG HANZ** | Project Lead & Full-Stack Integrator (`25099463@siswa.um.edu.my`) | [**Official Site**](https://wonghanz.github.io/catatlah/) · [**GitHub Wiki**](https://github.com/wonghanz/catatlah/wiki) |
+| **SUN QINRUI** | Core Domain & Hardening (`25008034@siswa.um.edu.my`) | [**YouTube Demo**](https://www.youtube.com/watch?v=ZELTAGIrIpI) · [**小红书 / Xiaohongshu**](https://xhslink.com/o/5w7LpTryTor) |
+| **Zuo Xiangnan** | Decision & Ledger Modules (`25007724@siswa.um.edu.my`) | [catatlah/README.md](catatlah/README.md) · [catatlah/FILE_FORMATS.md](catatlah/FILE_FORMATS.md) |
+| **CHEN KAIYU** | Verification & Workflows (`25008060@siswa.um.edu.my`) | [docs/ONE-PAGER.md](docs/ONE-PAGER.md) · [docs/DEMO.md](docs/DEMO.md) |
 
 ![Ruled paper divider](docs/wiki/assets/ruled-divider.svg)
 
@@ -166,3 +166,19 @@ java -cp out\classes catatlah.Main
 - **Test account:** On the cover page, click **Open the test account** to create a sample ledger with a month of transactions, instalments, and receivables. The local cover displays the test login details after the account is created. You can still click the button to enter.
 - **Terminal (`Scanner`) Mode:** `java -jar out/catatlah.jar --console`
 - **Performance Benchmark:** `java -cp out/classes catatlah.Main --bench` (`/api/home` p50 `0.67 ms`, p95 `1.65 ms` on a 500-row book).
+
+![Ruled paper divider](docs/wiki/assets/ruled-divider.svg)
+
+## 7 · Frequently Asked Questions (FAQ · 常见问题)
+
+**What is CATATLAH (My Ledger)?**
+CATATLAH (*"My Ledger"*) is an open-source personal finance and bookkeeping app (学生记账本) built in pure Java 17+ with zero external libraries. It helps Malaysian university students track daily expenses and income, scan receipts with OCR, monitor BNPL instalments before payday, and split shared bills down to the exact sen.
+
+**How does CATATLAH prevent AI from hallucinating financial numbers?**
+Java performs 100% of the arithmetic (`MoneyUtil`, `PurchaseCheck`, `SplitBill`, `LedgerAnswers`) in integer `sen`. The AI companion only explains verified facts inside strict guardrails (`Sanitizer`, `UsageLimiter`, `NumberCheck`, mandatory confirmation cards, and automatic offline `AIServiceException` fallback).
+
+**Where can I watch the demo or follow CATATLAH?**
+- **GitHub Repository:** https://github.com/wonghanz/catatlah
+- **Official Web Page:** https://wonghanz.github.io/catatlah/
+- **YouTube Demo Video:** https://www.youtube.com/watch?v=ZELTAGIrIpI
+- **Xiaohongshu (小红书记账分享):** https://xhslink.com/o/5w7LpTryTor
