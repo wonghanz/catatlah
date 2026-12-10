@@ -33,5 +33,4 @@ ENV HOST=0.0.0.0 \
     DEMO_PASSWORD=12345678
 
 EXPOSE 8080
-VOLUME ["/app/data"]
 CMD ["java", "-jar", "/app/catatlah.jar"]
