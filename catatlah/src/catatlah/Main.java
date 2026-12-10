@@ -60,7 +60,8 @@ public final class Main {
 
     public static void main(String[] args) {
         ConfigFile env = ConfigFile.load(resolveDefault(System.getProperty("ledger.config"), settingsName()));
-        String dataProp = System.getProperty("ledger.data", env.get("DATA_DIR", ""));
+        String dataProp = System.getProperty("ledger.data",
+                env.get("DATA_DIR", env.get("RAILWAY_VOLUME_MOUNT_PATH", "")));
         Path data = resolveDefault(dataProp, "data");
         LocalDate today = null;
         String fixed = System.getProperty("ledger.today");

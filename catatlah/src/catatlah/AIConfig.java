@@ -51,6 +51,19 @@ public final class AIConfig {
         String ocr = env.get("OCR_MODEL", "ilmu-v3.1");
         c.ocrModel = ocr.isEmpty() ? "ilmu-v3.1" : ocr;
         c.style = env.get("AI_API_STYLE", "openai").toLowerCase();
+        if (c.apiKey.isEmpty() && !env.get("ANTHROPIC_API_KEY", "").isEmpty()) {
+            c.apiKey = env.get("ANTHROPIC_API_KEY", "");
+            String base = env.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com");
+            if (c.apiUrl.isEmpty()) {
+                c.apiUrl = (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/v1/messages";
+            }
+            if (c.model.isEmpty()) {
+                c.model = env.get("ANTHROPIC_MODEL", "ilmu-glm-5.3-flash");
+            }
+            if (env.get("AI_API_STYLE", "").isEmpty()) {
+                c.style = "anthropic";
+            }
+        }
         c.timeoutSeconds = clampInt(env.get("AI_TIMEOUT_SECONDS", "20"), 3, 120, 20);
         c.maxTokens = clampInt(env.get("AI_MAX_TOKENS", "800"), 50, 4000, 800);
         c.problem = c.check();

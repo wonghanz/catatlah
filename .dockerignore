@@ -1,0 +1,12 @@
+.git
+.jdk
+*.zip
+*.log
+*.tmp
+.DS_Store
+catatlah/.env
+catatlah/config.txt
+catatlah/data
+catatlah/out
+out
+docs/web-validation
