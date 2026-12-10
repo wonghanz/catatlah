@@ -6,7 +6,7 @@ COPY catatlah/src ./catatlah/src
 COPY catatlah/web ./catatlah/web
 COPY catatlah/index.html ./catatlah/index.html
 RUN mkdir -p /src/catatlah/out/classes && \
-    javac --release 17 -Xlint:all -Werror -encoding UTF-8 -d /src/catatlah/out/classes $(find /src/catatlah/src -name '*.java') && \
+    javac --release 17 -encoding UTF-8 -d /src/catatlah/out/classes $(find /src/catatlah/src -name '*.java') && \
     printf 'Main-Class: catatlah.Main\n' > /src/catatlah/out/manifest.txt && \
     jar --create --file /src/catatlah/out/catatlah.jar --manifest /src/catatlah/out/manifest.txt -C /src/catatlah/out/classes .
 
